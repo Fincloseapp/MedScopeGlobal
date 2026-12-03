@@ -1,0 +1,335 @@
+import type { DiagramId } from "@/lib/protocols/build";
+
+/** 2D skeletal joints for a single keyframe (viewBox ~ 0–160 × 0–200). */
+export type FigureJoints = {
+  head: { x: number; y: number };
+  neck: { x: number; y: number };
+  shoulder: { x: number; y: number };
+  hip: { x: number; y: number };
+  elbow: { x: number; y: number };
+  wrist: { x: number; y: number };
+  knee: { x: number; y: number };
+  ankle: { x: number; y: number };
+  toe: { x: number; y: number };
+};
+
+export type FigureProp =
+  | { kind: "mat"; y: number }
+  | { kind: "wall"; x: number }
+  | { kind: "door"; x: number }
+  | { kind: "dumbbells" }
+  | { kind: "band" }
+  | { kind: "towel" }
+  | { kind: "bike" }
+  | { kind: "none" };
+
+/**
+ * Body stance at frame A — each exercise starts in its real teaching position.
+ * standing-side | standing-front | wall-or-door | supine-side | side-lying | quadruped-side | bike-side
+ */
+export type BodyStance =
+  | "standing-side"
+  | "standing-front"
+  | "wall-or-door"
+  | "supine-side"
+  | "side-lying"
+  | "quadruped-side"
+  | "bike-side";
+
+export type ViewAngle = "side" | "front" | "three-quarter" | "isometric-floor";
+
+export type FigureClip = {
+  a: FigureJoints;
+  b: FigureJoints;
+  prop: FigureProp;
+  stance: BodyStance;
+  viewAngle: ViewAngle;
+  plantFeet?: boolean;
+  /** Front-view: far leg stays on the A pose so only the near leg lifts. */
+  stillFar?: boolean;
+};
+
+function J(
+  hx: number,
+  hy: number,
+  nx: number,
+  ny: number,
+  sx: number,
+  sy: number,
+  px: number,
+  py: number,
+  ex: number,
+  ey: number,
+  wx: number,
+  wy: number,
+  kx: number,
+  ky: number,
+  ax: number,
+  ay: number,
+  tx: number,
+  ty: number
+): FigureJoints {
+  return {
+    head: { x: hx, y: hy },
+    neck: { x: nx, y: ny },
+    shoulder: { x: sx, y: sy },
+    hip: { x: px, y: py },
+    elbow: { x: ex, y: ey },
+    wrist: { x: wx, y: wy },
+    knee: { x: kx, y: ky },
+    ankle: { x: ax, y: ay },
+    toe: { x: tx, y: ty },
+  };
+}
+
+/**
+ * Stance map:
+ * - standing-side: squat, hinge, calf, zone2 walk, calm walk, scapular walk, towel squeeze
+ * - standing-front: standing abduction, single-leg stand (+ ankle/sitstand)
+ * - wall-or-door: wall push-up, wall slide, towel door pull
+ * - supine-side: glute bridge, dead bug
+ * - side-lying: thoracic rotation, side-lying abduction (alt of abduct)
+ * - quadruped-side: cat-camel, bird-dog
+ * - bike-side: zone2 bike (alt)
+ */
+export const FIGURE_CLIPS: Record<DiagramId, FigureClip> = {
+  squat: {
+    stance: "standing-side",
+    viewAngle: "side",
+    plantFeet: true,
+    prop: { kind: "mat", y: 166 },
+    a: J(82, 26, 82, 38, 82, 48, 82, 94, 74, 72, 78, 100, 84, 128, 80, 164, 98, 168),
+    b: J(88, 58, 84, 68, 80, 76, 64, 112, 104, 74, 128, 72, 104, 132, 80, 164, 98, 168),
+  },
+  hinge: {
+    stance: "standing-side",
+    viewAngle: "side",
+    plantFeet: true,
+    prop: { kind: "mat", y: 166 },
+    a: J(82, 26, 82, 38, 82, 48, 82, 94, 74, 72, 78, 100, 84, 128, 80, 164, 98, 168),
+    b: J(126, 74, 116, 78, 106, 82, 78, 100, 112, 104, 118, 126, 92, 134, 80, 164, 98, 168),
+  },
+  calf: {
+    stance: "standing-side",
+    viewAngle: "side",
+    plantFeet: false,
+    prop: { kind: "mat", y: 166 },
+    a: J(82, 26, 82, 38, 82, 48, 82, 94, 74, 72, 78, 100, 84, 128, 80, 164, 98, 168),
+    b: J(82, 12, 82, 24, 82, 34, 82, 80, 70, 56, 74, 82, 86, 114, 90, 148, 106, 166),
+  },
+  walk: {
+    stance: "standing-side",
+    viewAngle: "side",
+    plantFeet: false,
+    prop: { kind: "none" },
+    a: J(72, 26, 72, 38, 74, 48, 76, 94, 90, 70, 96, 98, 62, 126, 54, 162, 70, 166),
+    b: J(108, 26, 108, 38, 106, 48, 100, 94, 88, 72, 84, 100, 118, 124, 128, 160, 146, 164),
+  },
+  interval: {
+    stance: "standing-side",
+    viewAngle: "side",
+    plantFeet: false,
+    prop: { kind: "none" },
+    a: J(68, 30, 68, 42, 70, 52, 74, 96, 88, 74, 92, 102, 58, 120, 50, 158, 66, 164),
+    b: J(112, 22, 112, 34, 110, 44, 104, 90, 92, 58, 88, 82, 122, 112, 132, 148, 148, 152),
+  },
+  carry: {
+    stance: "standing-side",
+    viewAngle: "side",
+    plantFeet: false,
+    prop: { kind: "none" },
+    a: J(74, 26, 74, 38, 74, 48, 74, 94, 66, 70, 62, 96, 70, 128, 66, 164, 82, 168),
+    b: J(106, 26, 106, 38, 106, 48, 104, 94, 96, 68, 92, 94, 112, 126, 116, 164, 132, 168),
+  },
+  grip: {
+    stance: "standing-side",
+    viewAngle: "side",
+    plantFeet: true,
+    prop: { kind: "towel" },
+    a: J(86, 26, 86, 38, 86, 48, 86, 94, 70, 70, 58, 92, 84, 128, 80, 164, 98, 168),
+    b: J(86, 26, 86, 38, 86, 48, 86, 94, 78, 66, 74, 86, 84, 128, 80, 164, 98, 168),
+  },
+  zone2: {
+    stance: "standing-side",
+    viewAngle: "side",
+    plantFeet: false,
+    prop: { kind: "none" },
+    a: J(70, 26, 70, 38, 72, 48, 74, 94, 88, 70, 94, 98, 60, 128, 52, 164, 68, 168),
+    b: J(106, 26, 106, 38, 104, 48, 98, 94, 86, 72, 82, 100, 116, 124, 126, 160, 144, 164),
+  },
+  balance: {
+    stance: "standing-front",
+    viewAngle: "front",
+    plantFeet: false,
+    stillFar: true,
+    prop: { kind: "mat", y: 166 },
+    a: J(80, 26, 80, 38, 80, 48, 80, 94, 58, 70, 50, 100, 68, 128, 66, 164, 78, 168),
+    b: J(80, 26, 80, 38, 80, 48, 80, 94, 58, 70, 50, 100, 104, 96, 108, 72, 112, 68),
+  },
+  sitstand: {
+    stance: "standing-front",
+    viewAngle: "front",
+    plantFeet: true,
+    prop: { kind: "mat", y: 166 },
+    a: J(80, 74, 80, 86, 80, 94, 80, 118, 62, 110, 54, 128, 66, 144, 64, 164, 78, 168),
+    b: J(80, 26, 80, 38, 80, 48, 80, 94, 58, 70, 50, 100, 68, 128, 66, 164, 78, 168),
+  },
+  press: {
+    stance: "wall-or-door",
+    viewAngle: "side",
+    plantFeet: true,
+    prop: { kind: "wall", x: 12 },
+    a: J(70, 58, 64, 68, 56, 76, 96, 110, 40, 80, 26, 78, 108, 134, 122, 164, 106, 168),
+    b: J(46, 82, 44, 90, 40, 98, 90, 120, 32, 102, 24, 98, 106, 140, 122, 164, 106, 168),
+  },
+  ankle: {
+    stance: "standing-front",
+    viewAngle: "front",
+    plantFeet: false,
+    prop: { kind: "mat", y: 166 },
+    a: J(80, 26, 80, 38, 80, 48, 80, 94, 58, 70, 50, 100, 70, 130, 68, 164, 82, 168),
+    b: J(80, 26, 80, 38, 80, 48, 80, 94, 58, 70, 50, 100, 78, 132, 96, 156, 112, 154),
+  },
+  wallslide: {
+    stance: "wall-or-door",
+    viewAngle: "side",
+    plantFeet: true,
+    prop: { kind: "wall", x: 58 },
+    a: J(92, 28, 88, 40, 84, 50, 86, 96, 70, 38, 62, 22, 84, 130, 80, 164, 96, 168),
+    b: J(92, 28, 88, 40, 84, 50, 86, 96, 68, 80, 58, 106, 84, 130, 80, 164, 96, 168),
+  },
+  row: {
+    stance: "wall-or-door",
+    viewAngle: "side",
+    plantFeet: true,
+    prop: { kind: "door", x: 22 },
+    a: J(114, 52, 106, 62, 98, 72, 88, 104, 74, 78, 48, 80, 82, 136, 74, 164, 58, 168),
+    b: J(116, 50, 108, 60, 100, 70, 90, 104, 104, 64, 116, 58, 84, 136, 74, 164, 58, 168),
+  },
+  bridge: {
+    stance: "supine-side",
+    viewAngle: "side",
+    plantFeet: true,
+    prop: { kind: "mat", y: 124 },
+    a: J(40, 112, 54, 112, 70, 114, 108, 120, 86, 112, 102, 116, 132, 98, 150, 120, 162, 118),
+    b: J(42, 108, 56, 104, 72, 100, 116, 76, 92, 96, 112, 98, 136, 94, 150, 120, 162, 118),
+  },
+  deadbug: {
+    stance: "supine-side",
+    viewAngle: "side",
+    plantFeet: false,
+    prop: { kind: "mat", y: 120 },
+    a: J(38, 108, 52, 108, 68, 108, 104, 114, 84, 86, 98, 66, 126, 96, 142, 108, 152, 104),
+    b: J(38, 108, 52, 108, 68, 108, 104, 114, 46, 104, 22, 102, 128, 108, 158, 96, 172, 94),
+  },
+  thoracic: {
+    stance: "side-lying",
+    viewAngle: "isometric-floor",
+    plantFeet: true,
+    stillFar: true,
+    prop: { kind: "mat", y: 148 },
+    a: J(46, 104, 60, 102, 74, 100, 104, 112, 94, 96, 116, 100, 122, 128, 140, 148, 154, 146),
+    b: J(46, 100, 60, 100, 76, 98, 104, 112, 112, 72, 134, 48, 122, 128, 140, 148, 154, 146),
+  },
+  abduct: {
+    stance: "standing-front",
+    viewAngle: "front",
+    plantFeet: false,
+    stillFar: true,
+    prop: { kind: "mat", y: 166 },
+    a: J(80, 26, 80, 38, 80, 48, 80, 94, 58, 70, 50, 100, 68, 128, 66, 164, 78, 168),
+    b: J(80, 26, 80, 38, 80, 48, 80, 94, 58, 70, 50, 100, 118, 118, 136, 146, 150, 144),
+  },
+  catcamel: {
+    stance: "quadruped-side",
+    viewAngle: "side",
+    plantFeet: true,
+    prop: { kind: "mat", y: 152 },
+    a: J(124, 112, 114, 108, 104, 108, 78, 112, 112, 128, 122, 150, 78, 132, 64, 152, 50, 154),
+    b: J(134, 82, 120, 92, 106, 100, 78, 116, 114, 112, 124, 148, 78, 134, 64, 154, 50, 156),
+  },
+  bird: {
+    stance: "quadruped-side",
+    viewAngle: "side",
+    plantFeet: true,
+    stillFar: true,
+    prop: { kind: "mat", y: 150 },
+    a: J(128, 100, 118, 102, 108, 104, 80, 106, 116, 124, 126, 150, 80, 130, 66, 150, 52, 152),
+    b: J(140, 92, 128, 94, 116, 96, 86, 104, 138, 92, 158, 90, 52, 98, 32, 96, 20, 96),
+  },
+};
+
+/** Second teaching view for exercises whose name is “or” (stand/side, walk/bike). */
+export const FIGURE_ALT: Partial<Record<DiagramId, FigureClip>> = {
+  abduct: {
+    stance: "side-lying",
+    viewAngle: "isometric-floor",
+    plantFeet: true,
+    stillFar: true,
+    prop: { kind: "mat", y: 148 },
+    a: J(44, 108, 58, 106, 74, 104, 104, 114, 92, 92, 108, 86, 122, 130, 140, 148, 154, 146),
+    b: J(44, 108, 58, 106, 74, 104, 104, 114, 92, 92, 108, 86, 118, 96, 132, 72, 144, 66),
+  },
+  zone2: {
+    stance: "bike-side",
+    viewAngle: "side",
+    plantFeet: false,
+    prop: { kind: "bike" },
+    a: J(100, 64, 94, 74, 88, 82, 80, 108, 66, 88, 50, 98, 72, 130, 60, 154, 74, 158),
+    b: J(100, 64, 94, 74, 88, 82, 80, 108, 66, 88, 50, 98, 104, 122, 118, 148, 130, 150),
+  },
+};
+
+export function mixJoints(a: FigureJoints, b: FigureJoints, t: number): FigureJoints {
+  const keys = Object.keys(a) as (keyof FigureJoints)[];
+  const out = {} as FigureJoints;
+  for (const key of keys) {
+    out[key] = {
+      x: a[key].x + (b[key].x - a[key].x) * t,
+      y: a[key].y + (b[key].y - a[key].y) * t,
+    };
+  }
+  return out;
+}
+
+export function mixJointsPlanted(
+  a: FigureJoints,
+  b: FigureJoints,
+  t: number,
+  plantFeet: boolean
+): FigureJoints {
+  const mixed = mixJoints(a, b, t);
+  if (!plantFeet) return mixed;
+  return { ...mixed, ankle: { ...a.ankle }, toe: { ...a.toe } };
+}
+
+export function cubicBezierEase(t: number, x1 = 0.4, y1 = 0, x2 = 0.2, y2 = 1): number {
+  let u = t;
+  for (let i = 0; i < 6; i += 1) {
+    const cx = 3 * x1;
+    const bx = 3 * (x2 - x1) - cx;
+    const ax = 1 - cx - bx;
+    const x = ((ax * u + bx) * u + cx) * u - t;
+    const dx = (3 * ax * u + 2 * bx) * u + cx;
+    if (Math.abs(dx) < 1e-6) break;
+    u -= x / dx;
+  }
+  const cy = 3 * y1;
+  const by = 3 * (y2 - y1) - cy;
+  const ay = 1 - cy - by;
+  return ((ay * u + by) * u + cy) * u;
+}
+
+/** A→B with ~0.6s hold at B. */
+export function phaseFromClock(elapsedMs: number): number {
+  const go = 1050;
+  const holdB = 600;
+  const back = 1050;
+  const holdA = 350;
+  const total = go + holdB + back + holdA;
+  const c = ((elapsedMs % total) + total) % total;
+  if (c < go) return cubicBezierEase(c / go);
+  if (c < go + holdB) return 1;
+  if (c < go + holdB + back) return 1 - cubicBezierEase((c - go - holdB) / back);
+  return 0;
+}
