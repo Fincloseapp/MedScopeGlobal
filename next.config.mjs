@@ -45,6 +45,11 @@ const nextConfig = {
     ignoreDuringBuilds: true,
   },
 
+  experimental: {
+    // Cut RSC prefetch storms that amplify Workers Free CPU (Error 1102).
+    optimisticClientCache: false,
+  },
+
   serverExternalPackages: ["pdf-parse", "mammoth", "tesseract.js", "edge-tts-universal"],
 
   outputFileTracingIncludes: {
@@ -450,13 +455,13 @@ const nextConfig = {
       {
         source: "/article/:path*",
         headers: [
-          { key: "Cache-Control", value: "private, no-cache, no-store, must-revalidate" },
+          { key: "Cache-Control", value: "public, s-maxage=3600, stale-while-revalidate=86400" },
         ],
       },
       {
         source: "/:locale/article/:path*",
         headers: [
-          { key: "Cache-Control", value: "private, no-cache, no-store, must-revalidate" },
+          { key: "Cache-Control", value: "public, s-maxage=3600, stale-while-revalidate=86400" },
         ],
       },
       {

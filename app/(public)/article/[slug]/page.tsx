@@ -90,7 +90,9 @@ import { aktualityChip } from "@/lib/i18n/aktuality-chrome";
 import { isNovinkyArticle } from "@/lib/v271/news-desks";
 import { localeToPathSegment } from "@/lib/i18n/locale-path";
 
-export const dynamic = "force-dynamic";
+// Magazine host (vialongevita.com) serves articles via edge renderDbArticle + pay gate.
+// Keep ISR hint for platform /article routes; cookies()/headers() still dynamize this page.
+export const revalidate = 3600;
 
 type Props = { params: Promise<{ slug: string }> };
 

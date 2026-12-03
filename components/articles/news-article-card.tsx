@@ -80,7 +80,7 @@ export function NewsArticleThumb({
 export function NewsHeadlineRow({ article, locale = "cs" }: { article: DisplayArticle; locale?: string }) {
   const date = formatArticleDateLabel(article, locale);
   return (
-    <Link href={articleHref(article.slug, locale)} className="group flex gap-3 py-2.5">
+    <Link prefetch={false} href={articleHref(article.slug, locale)} className="group flex gap-3 py-2.5">
       <NewsArticleThumb article={article} sizes="96px" />
       <div className="min-w-0">
         <p className="text-[10px] font-semibold uppercase tracking-wide text-[#005B96]">
@@ -144,7 +144,7 @@ export function NewsMagazineCard({
             featured ? "text-2xl sm:text-3xl" : "text-lg"
           }`}
         >
-          <Link href={articleHref(article.slug, locale)}>{article.title}</Link>
+          <Link prefetch={false} href={articleHref(article.slug, locale)}>{article.title}</Link>
         </h2>
         {article.excerpt ? (
           <p className={`mt-2 text-sm leading-6 text-slate-600 ${featured ? "line-clamp-5" : "line-clamp-3"}`}>
@@ -158,6 +158,7 @@ export function NewsMagazineCard({
           </p>
         ) : null}
         <Link
+          prefetch={false}
           href={articleHref(article.slug, locale)}
           className="mt-4 inline-flex text-sm font-semibold text-[#005B96] hover:underline"
         >

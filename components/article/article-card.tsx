@@ -50,7 +50,7 @@ export function ArticleCard({
 
   return (
     <Card className="group overflow-hidden rounded-[26px] border border-slate-200/80 bg-white/95 shadow-[0_16px_50px_-28px_rgba(2,30,57,0.55)] transition-all duration-200 hover:-translate-y-1 hover:border-primary/40 hover:shadow-[0_24px_70px_-28px_rgba(0,91,150,0.6)]">
-      <Link href={href} className="block">
+      <Link prefetch={false} href={href} className="block">
         <div className="relative aspect-[16/10] w-full overflow-hidden bg-slate-950">
           {coverUrl ? (
             <>

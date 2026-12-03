@@ -27,7 +27,7 @@ export function VerejnostArticleCard({
     return (
       <Link
         href={href}
-        prefetch
+        prefetch={false}
         className="group flex gap-4 rounded-xl border border-slate-200 bg-white p-4 transition hover:border-[#005B96]/40 hover:shadow-md"
       >
         <div className="relative h-16 w-24 shrink-0 overflow-hidden rounded-lg bg-slate-100">
@@ -47,7 +47,7 @@ export function VerejnostArticleCard({
   return (
     <Link
       href={href}
-      prefetch
+      prefetch={false}
       className="group overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
     >
       <div className="relative aspect-[16/10] bg-slate-100">

@@ -161,7 +161,27 @@ export async function middleware(request: NextRequest) {
 
   const outbound = (response: NextResponse) => {
     if (incoming) stampAiRefCookie(response, incoming.agent);
-    return wrapWithSecurityHeaders(response, pathname);
+    const secured = wrapWithSecurityHeaders(response, pathname);
+    // Anonymous public HTML — allow CDN/R2 caching. Never cache /api or authed sessions.
+    const cookie = request.headers.get("cookie") || "";
+    const hasAuth =
+      Boolean(request.headers.get("authorization")) ||
+      /(?:^|;\s*)(sb-.*-auth-token|vlv_sess)=/i.test(cookie);
+    const isPublicGet =
+      request.method === "GET" &&
+      !pathname.startsWith("/api") &&
+      !pathname.startsWith("/admin") &&
+      !pathname.startsWith("/account") &&
+      !pathname.startsWith("/checkout") &&
+      !hasAuth;
+    if (isPublicGet && !secured.headers.has("set-cookie")) {
+      secured.headers.set(
+        "Cache-Control",
+        "public, s-maxage=3600, stale-while-revalidate=86400"
+      );
+      secured.headers.delete("Vary");
+    }
+    return secured;
   };
 
   const securityBlock = await applyV30SecurityMiddleware(request);
