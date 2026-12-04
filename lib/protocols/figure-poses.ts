@@ -441,9 +441,10 @@ export const BIKE_BAR = { x: 118, y: 96 };
 
 /** Shared handlebar grip — both arms reach forward to the bars; only the legs pedal. */
 function bikeHands(shoulder: { x: number; y: number }): Pick<FigureJoints, "elbow" | "wrist"> {
-  // Bike faces right: long forward reach onto the stem bars (elbow stays ahead of shoulder).
+  // Bike faces right: drop the elbow then reach forward onto the stem bars
+  // (classic seated grip — never fold the forearm back toward the hips).
   const wrist = pt(BIKE_BAR.x - 1, BIKE_BAR.y + 1);
-  const elbow = pt(shoulder.x + 16, shoulder.y + 6);
+  const elbow = pt(shoulder.x + 11, shoulder.y + 16);
   return { elbow, wrist };
 }
 
