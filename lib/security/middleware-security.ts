@@ -2,8 +2,8 @@ import { NextResponse, type NextRequest } from "next/server";
 import { getClientIp } from "@/lib/security/client-ip";
 import {
   checkPublicPageRateLimit,
+  isCrawlRateLimitExempt,
   isNextJsSubRequest,
-  isRateLimitExemptPath,
 } from "@/lib/security/rate-limit";
 import { shouldBlockScraper } from "@/lib/security/scraper-filter";
 import { logSecurityEvent } from "@/lib/security/security-log";
@@ -26,10 +26,16 @@ export async function applySecurityMiddleware(
     return new NextResponse("Forbidden", { status: 403 });
   }
 
+  const host = request.nextUrl.hostname;
+  const localDev =
+    process.env.NODE_ENV === "development" &&
+    (host === "localhost" || host === "127.0.0.1" || host === "::1");
+
   if (
+    !localDev &&
     !pathname.startsWith("/api/") &&
     !pathname.startsWith("/admin") &&
-    !isRateLimitExemptPath(pathname) &&
+    !isCrawlRateLimitExempt(pathname, ua) &&
     !isNextJsSubRequest(request)
   ) {
     const limit = await checkPublicPageRateLimit(ip, pathname);
