@@ -38,6 +38,8 @@ export type BodyStance =
 
 export type ViewAngle = "side" | "front" | "three-quarter" | "isometric-floor";
 
+export type LocomotionKind = "walk" | "bike";
+
 export type FigureClip = {
   a: FigureJoints;
   b: FigureJoints;
@@ -47,6 +49,11 @@ export type FigureClip = {
   plantFeet?: boolean;
   /** Front-view: far leg stays on the A pose so only the near leg lifts. */
   stillFar?: boolean;
+  /**
+   * Continuous gait / pedal cycle (not A↔B pose morph).
+   * Near and far limbs stay opposite so the figure actually walks or cycles.
+   */
+  locomotion?: LocomotionKind;
 };
 
 function J(
@@ -122,9 +129,11 @@ export const FIGURE_CLIPS: Record<DiagramId, FigureClip> = {
     stance: "standing-side",
     viewAngle: "side",
     plantFeet: false,
+    locomotion: "walk",
     prop: { kind: "none" },
-    a: J(72, 26, 72, 38, 74, 48, 76, 94, 90, 70, 96, 98, 62, 126, 54, 162, 70, 166),
-    b: J(108, 26, 108, 38, 106, 48, 100, 94, 88, 72, 84, 100, 118, 124, 128, 160, 146, 164),
+    // Keyframes kept for lab freezes / motion arcs; live loop uses locomotionPair().
+    a: J(88, 28, 88, 40, 86, 50, 88, 94, 102, 72, 112, 98, 68, 128, 56, 164, 70, 168),
+    b: J(88, 26, 88, 38, 86, 48, 88, 94, 74, 74, 64, 100, 110, 122, 124, 160, 140, 164),
   },
   interval: {
     stance: "standing-side",
@@ -154,9 +163,10 @@ export const FIGURE_CLIPS: Record<DiagramId, FigureClip> = {
     stance: "standing-side",
     viewAngle: "side",
     plantFeet: false,
+    locomotion: "walk",
     prop: { kind: "none" },
-    a: J(70, 26, 70, 38, 72, 48, 74, 94, 88, 70, 94, 98, 60, 128, 52, 164, 68, 168),
-    b: J(106, 26, 106, 38, 104, 48, 98, 94, 86, 72, 82, 100, 116, 124, 126, 160, 144, 164),
+    a: J(88, 28, 88, 40, 86, 50, 88, 94, 102, 72, 112, 98, 68, 128, 56, 164, 70, 168),
+    b: J(88, 26, 88, 38, 86, 48, 88, 94, 74, 74, 64, 100, 110, 122, 124, 160, 140, 164),
   },
   balance: {
     stance: "standing-front",
@@ -277,9 +287,10 @@ export const FIGURE_ALT: Partial<Record<DiagramId, FigureClip>> = {
     stance: "bike-side",
     viewAngle: "side",
     plantFeet: false,
+    locomotion: "bike",
     prop: { kind: "bike" },
-    a: J(100, 64, 94, 74, 88, 82, 80, 108, 66, 88, 50, 98, 72, 130, 60, 154, 74, 158),
-    b: J(100, 64, 94, 74, 88, 82, 80, 108, 66, 88, 50, 98, 104, 122, 118, 148, 130, 150),
+    a: J(92, 58, 88, 70, 84, 80, 80, 108, 62, 92, 48, 100, 86, 132, 78, 154, 90, 158),
+    b: J(92, 58, 88, 70, 84, 80, 80, 108, 62, 92, 48, 100, 108, 128, 118, 152, 130, 154),
   },
 };
 
@@ -335,4 +346,109 @@ export function phaseFromClock(elapsedMs: number): number {
   if (c < go + holdB) return 1;
   if (c < go + holdB + back) return 1 - cubicBezierEase((c - go - holdB) / back);
   return 0;
+}
+
+/** Continuous 0→1 loop for walk / bike (no A↔B holds that look like posing). */
+export function locomotionPhaseFromClock(elapsedMs: number, kind: LocomotionKind = "walk"): number {
+  const period = kind === "bike" ? 1600 : 1280;
+  return (((elapsedMs % period) + period) % period) / period;
+}
+
+function pt(x: number, y: number) {
+  return { x, y };
+}
+
+function limbFromHip(
+  hip: { x: number; y: number },
+  shoulder: { x: number; y: number },
+  phase: number,
+  mode: LocomotionKind
+): Pick<FigureJoints, "elbow" | "wrist" | "knee" | "ankle" | "toe"> {
+  const a = phase * Math.PI * 2;
+  if (mode === "bike") {
+    const crank = pt(96, 148);
+    const r = 20;
+    const pedal = pt(crank.x + Math.cos(a) * r, crank.y + Math.sin(a) * r);
+    const knee = pt(
+      hip.x + (pedal.x - hip.x) * 0.42 + 2,
+      hip.y + (pedal.y - hip.y) * 0.48 - 4
+    );
+    const ankle = pedal;
+    const toe = pt(pedal.x + Math.cos(a) * 8, pedal.y + Math.sin(a) * 4 + 2);
+    // Hands stay on the bars; slight pump with the near crank.
+    const elbow = pt(62 + Math.cos(a) * 1.2, 90 + Math.sin(a) * 1.5);
+    const wrist = pt(48 + Math.cos(a) * 0.8, 100 + Math.sin(a) * 1.2);
+    return { elbow, wrist, knee, ankle, toe };
+  }
+
+  // Side-view walk facing right. Opposite limbs use phase + 0.5.
+  const swing = Math.sin(a); // -1 back … +1 forward
+  const flight = Math.max(0, -Math.cos(a)); // foot clears ground on the return swing
+  const stanceCompress = Math.max(0, Math.cos(a)) * 2.2; // slight knee give on contact
+  const knee = pt(hip.x + swing * 20, hip.y + 34 - flight * 6 + stanceCompress * 0.35);
+  const ankle = pt(hip.x + swing * 36, 166 - 2 - flight * 20 + stanceCompress);
+  const toe = pt(ankle.x + 14 + swing * 3, ankle.y + 3 - flight * 3);
+  // Opposite arm to the near leg (when leg forward, arm back).
+  const arm = -swing;
+  const elbow = pt(shoulder.x + arm * 14 + 4, shoulder.y + 24 + Math.abs(arm) * 2);
+  const wrist = pt(shoulder.x + arm * 26 + 2, shoulder.y + 48 + Math.abs(arm) * 4);
+  return { elbow, wrist, knee, ankle, toe };
+}
+
+/**
+ * Near + far poses for continuous locomotion.
+ * Far limbs run half a cycle ahead so the figure walks / pedals instead of sliding one silhouette.
+ */
+export function locomotionPair(
+  kind: LocomotionKind,
+  t: number
+): { near: FigureJoints; far: FigureJoints } {
+  const phase = ((t % 1) + 1) % 1;
+  const a = phase * Math.PI * 2;
+  if (kind === "bike") {
+    const bob = Math.sin(a * 2) * 0.6;
+    const head = pt(92, 58 + bob);
+    const neck = pt(88, 70 + bob);
+    const shoulder = pt(84, 80 + bob);
+    const hip = pt(80, 108 + bob * 0.4);
+    const nearLimb = limbFromHip(hip, shoulder, phase, "bike");
+    const farLimb = limbFromHip(hip, shoulder, phase + 0.5, "bike");
+    const near: FigureJoints = { head, neck, shoulder, hip, ...nearLimb };
+    const far: FigureJoints = {
+      head: pt(head.x - 0.7, head.y + 0.5),
+      neck: pt(neck.x - 0.7, neck.y + 0.5),
+      shoulder: pt(shoulder.x - 0.7, shoulder.y + 0.5),
+      hip: pt(hip.x - 0.7, hip.y + 0.5),
+      ...farLimb,
+    };
+    // Depth-offset far limb joints slightly so both legs read.
+    far.knee = pt(farLimb.knee.x - 1.2, farLimb.knee.y + 0.8);
+    far.ankle = pt(farLimb.ankle.x - 1.2, farLimb.ankle.y + 0.8);
+    far.toe = pt(farLimb.toe.x - 1.2, farLimb.toe.y + 0.8);
+    far.elbow = pt(farLimb.elbow.x - 0.8, farLimb.elbow.y + 0.6);
+    far.wrist = pt(farLimb.wrist.x - 0.8, farLimb.wrist.y + 0.6);
+    return { near, far };
+  }
+
+  const bob = Math.abs(Math.sin(a)) * 1.4;
+  const lean = Math.sin(a) * 1.2;
+  const head = pt(88 + lean * 0.35, 26 + bob);
+  const neck = pt(88 + lean * 0.45, 38 + bob);
+  const shoulder = pt(86 + lean * 0.55, 48 + bob);
+  const hip = pt(88 + lean * 0.25, 94 + bob * 0.35);
+  const nearLimb = limbFromHip(hip, shoulder, phase, "walk");
+  const farLimb = limbFromHip(hip, shoulder, phase + 0.5, "walk");
+  const near: FigureJoints = { head, neck, shoulder, hip, ...nearLimb };
+  const far: FigureJoints = {
+    head: pt(head.x - 0.9, head.y + 0.55),
+    neck: pt(neck.x - 0.9, neck.y + 0.55),
+    shoulder: pt(shoulder.x - 0.9, shoulder.y + 0.55),
+    hip: pt(hip.x - 0.9, hip.y + 0.55),
+    elbow: pt(farLimb.elbow.x - 1.1, farLimb.elbow.y + 0.7),
+    wrist: pt(farLimb.wrist.x - 1.1, farLimb.wrist.y + 0.7),
+    knee: pt(farLimb.knee.x - 1.4, farLimb.knee.y + 0.9),
+    ankle: pt(farLimb.ankle.x - 1.4, farLimb.ankle.y + 0.9),
+    toe: pt(farLimb.toe.x - 1.4, farLimb.toe.y + 0.9),
+  };
+  return { near, far };
 }

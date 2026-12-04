@@ -6,6 +6,8 @@ import { avatarColors, type FlowAvatar } from "@/lib/protocols/avatar";
 import {
   FIGURE_ALT,
   FIGURE_CLIPS,
+  locomotionPair,
+  locomotionPhaseFromClock,
   mixJointsPlanted,
   phaseFromClock,
   type BodyStance,
@@ -593,10 +595,18 @@ function propNodes(prop: FigureProp) {
   }
   if (prop.kind === "bike") {
     return (
-      <g fill="none" stroke="#8aa0ae" strokeWidth="1.45" strokeLinecap="round">
-        <circle cx="62" cy="158" r="13" />
-        <circle cx="118" cy="158" r="13" />
-        <path d="M62 158 L86 118 L112 118 L118 158 M86 118 L76 106 M70 106 H94 M86 118 L98 146" />
+      <g fill="none" stroke="#8aa0ae" strokeWidth="1.45" strokeLinecap="round" strokeLinejoin="round">
+        <circle cx="58" cy="158" r="14" />
+        <circle cx="122" cy="158" r="14" />
+        <circle cx="58" cy="158" r="2.2" fill="#8aa0ae" stroke="none" />
+        <circle cx="122" cy="158" r="2.2" fill="#8aa0ae" stroke="none" />
+        {/* Frame + seat + bars; crank centered under the hips for pedal contact. */}
+        <path d="M58 158 L84 122 L112 122 L122 158" />
+        <path d="M84 122 L78 108" />
+        <path d="M68 108 H96" />
+        <path d="M84 122 L96 148" />
+        <circle cx="96" cy="148" r="3.2" />
+        <path d="M88 148 H104" opacity="0.85" />
       </g>
     );
   }
@@ -636,17 +646,30 @@ export function FlowFigure({
   // Male squat stays barefoot (school refs). Bridge and every other clip keep white sneakers.
   const barefoot = gender === "male" && variant === "main" && diagram === "squat";
   const plantFeet = Boolean(clip.plantFeet);
+  const locomotion = clip.locomotion;
   const start = clip.a;
   const end = clip.b;
-  const arcs = useMemo(() => motionArcs(start, end), [start, end]);
+  const arcs = useMemo(() => (locomotion ? [] : motionArcs(start, end)), [start, end, locomotion]);
   const initialPhase = freezePhase == null ? 0 : Math.max(0, Math.min(1, freezePhase));
-  const initial = useMemo(
-    () => mixJointsPlanted(start, end, initialPhase, plantFeet),
-    [start, end, plantFeet, initialPhase]
+  const initialPair = useMemo(() => {
+    if (locomotion) return locomotionPair(locomotion, initialPhase);
+    const pose = mixJointsPlanted(start, end, initialPhase, plantFeet);
+    const face = faceOf(pose, stance);
+    const far = farJoints(clip.stillFar ? start : pose, stance, face);
+    return { near: pose, far };
+  }, [locomotion, initialPhase, start, end, plantFeet, stance, clip.stillFar]);
+  const frame0 = describe(
+    initialPair.near,
+    initialPair.far,
+    metrics,
+    `url(#${skinId})`,
+    skinFar,
+    `url(#${shirtId})`,
+    shirtFar,
+    barefoot,
+    stance,
+    clip.prop.kind === "towel"
   );
-  const face0 = faceOf(initial, stance);
-  const far0 = farJoints(clip.stillFar ? start : initial, stance, face0);
-  const frame0 = describe(initial, far0, metrics, `url(#${skinId})`, skinFar, `url(#${shirtId})`, shirtFar, barefoot, stance, clip.prop.kind === "towel");
 
   const lines = useRef<(SVGPathElement | null)[]>(Array.from({ length: 48 }, () => null));
   const hemRef = useRef<SVGPathElement | null>(null);
@@ -685,10 +708,26 @@ export function FlowFigure({
     const shirt = `url(#${shirtId})`;
 
     const apply = (phase: number) => {
-      const pose = mixJointsPlanted(start, end, phase, plantFeet);
-      const face = faceOf(pose, stance);
-      const far = farJoints(clip.stillFar ? start : pose, stance, face);
-      const drawn = describe(pose, far, metrics, skin, skinFar, shirt, shirtFar, barefoot, stance, clip.prop.kind === "towel");
+      const pair = locomotion
+        ? locomotionPair(locomotion, phase)
+        : (() => {
+            const pose = mixJointsPlanted(start, end, phase, plantFeet);
+            const face = faceOf(pose, stance);
+            const far = farJoints(clip.stillFar ? start : pose, stance, face);
+            return { near: pose, far };
+          })();
+      const drawn = describe(
+        pair.near,
+        pair.far,
+        metrics,
+        skin,
+        skinFar,
+        shirt,
+        shirtFar,
+        barefoot,
+        stance,
+        clip.prop.kind === "towel"
+      );
       drawn.segs.forEach((item, i) => {
         const node = lines.current[i];
         if (!node) return;
@@ -771,8 +810,12 @@ export function FlowFigure({
         clothRef.current.setAttribute("d", drawn.cloth);
         clothRef.current.setAttribute("opacity", String(drawn.clothOpacity));
       }
-      if (labelA.current) labelA.current.setAttribute("opacity", phase < 0.55 ? "1" : "0.28");
-      if (labelB.current) labelB.current.setAttribute("opacity", phase > 0.45 ? "1" : "0.28");
+      if (labelA.current) {
+        labelA.current.setAttribute("opacity", locomotion ? "0" : phase < 0.55 ? "1" : "0.28");
+      }
+      if (labelB.current) {
+        labelB.current.setAttribute("opacity", locomotion ? "0" : phase > 0.45 ? "1" : "0.28");
+      }
     };
 
     frame = requestAnimationFrame(() => {
@@ -787,7 +830,14 @@ export function FlowFigure({
       const started = performance.now();
       const tick = (now: number) => {
         if (cancelled) return;
-        if (visible) apply(phaseFromClock(now - started));
+        if (visible) {
+          const elapsed = now - started;
+          apply(
+            locomotion
+              ? locomotionPhaseFromClock(elapsed, locomotion)
+              : phaseFromClock(elapsed)
+          );
+        }
         frame = requestAnimationFrame(tick);
       };
       frame = requestAnimationFrame(tick);
@@ -807,7 +857,7 @@ export function FlowFigure({
       cancelAnimationFrame(frame);
       observer?.disconnect();
     };
-  }, [start, end, metrics, skinFar, shirtFar, barefoot, stance, plantFeet, clip.stillFar, clip.prop, skinId, shirtId, freezePhase]);
+  }, [start, end, metrics, skinFar, shirtFar, barefoot, stance, plantFeet, clip.stillFar, clip.prop, skinId, shirtId, freezePhase, locomotion]);
 
   function strokes(indexes: number[]) {
     return indexes.map((i) => {
