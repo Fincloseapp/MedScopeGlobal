@@ -27,21 +27,40 @@ export async function generateMetadata(): Promise<Metadata> {
   });
   return {
     ...metadata,
+    applicationName: "ViaLongeVita Flow",
     manifest: "/vialongevita/manifest.webmanifest",
+    themeColor: [
+      { media: "(prefers-color-scheme: light)", color: "#1c140c" },
+      { media: "(prefers-color-scheme: dark)", color: "#1c140c" },
+    ],
     appleWebApp: {
       capable: true,
-      title: "VLV Flow",
+      title: "ViaLongeVita",
       statusBarStyle: "default",
     },
     icons: {
       icon: [
         { url: "/assets/vialongevita/icon-192.png", sizes: "192x192", type: "image/png" },
         { url: "/assets/vialongevita/icon-512.png", sizes: "512x512", type: "image/png" },
+        { url: "/assets/vialongevita/icon-512-maskable.png", sizes: "512x512", type: "image/png" },
       ],
       apple: [{ url: "/assets/vialongevita/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
     },
+    openGraph: {
+      ...metadata.openGraph,
+      siteName: "ViaLongeVita",
+      images: [
+        {
+          url: "/assets/vialongevita/install-og.png",
+          width: 1200,
+          height: 630,
+          alt: "ViaLongeVita Flow",
+        },
+      ],
+    },
     other: {
       "mobile-web-app-capable": "yes",
+      "apple-mobile-web-app-title": "ViaLongeVita",
     },
   };
 }

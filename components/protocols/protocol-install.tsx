@@ -11,6 +11,7 @@ type BeforeInstallPromptEvent = Event & {
 const APP_HREF = `${MAGAZINE_ORIGIN}/vialongevita/protokoly?source=pwa`;
 const SW_URL = "/sw-vlv-flow.js";
 const SW_SCOPE = "/";
+const APP_ICON = "/assets/vialongevita/icon-512.png";
 
 function isStandalone(): boolean {
   const nav = window.navigator as Navigator & { standalone?: boolean };
@@ -119,7 +120,8 @@ export function ProtocolInstall({
   return (
     <aside className="vlv-app-dl" aria-label={title}>
       <div className="vlv-app-dl-mark" aria-hidden="true">
-        <span>VLV</span>
+        {/* eslint-disable-next-line @next/next/no-img-element -- static PWA mark, avoid next/image in install chrome */}
+        <img src={APP_ICON} alt="" width={192} height={192} />
       </div>
       <div className="vlv-app-dl-copy">
         <p className="vlv-kicker">{kicker}</p>

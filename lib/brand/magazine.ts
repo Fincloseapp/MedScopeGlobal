@@ -60,6 +60,8 @@ export const MAGAZINE = {
   slug: "vialongevita",
   /** Email / web masthead lockup (navy JPEG, ~1200×340) */
   emailLockup: "/assets/magazine/vialongevita-email-lockup.jpg",
+  /** Official brand lockup (navy + gold pulse) for inzerce / PWA / chrome */
+  brandLockup: "/assets/vialongevita/lockup.png",
   /** Previous magazine name — keep in SEO aliases and legacy URLs */
   formerName: "VitaScope",
   /** Platform that hosts the magazine and apps */

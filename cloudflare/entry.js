@@ -170,8 +170,24 @@ async function serveAsset(request, env, assetPath) {
 
 function aliasAsset(pathname) {
   const lower = pathname.toLowerCase();
-  if (lower === "/cs/firmy/reklama/nova" || lower === "/cs/inzerce/formular") return "/_vlv/cs/inzerce.html";
-  if (lower === "/en/firmy/reklama/nova" || lower === "/en/inzerce/formular" || lower === "/en-us/firmy/reklama/nova") {
+  // Prefer static VLV media-kit shells (no MedScope logo) over OpenNext SSR.
+  if (
+    lower === "/cs/inzerce" ||
+    lower === "/cs/firmy/reklama" ||
+    lower === "/cs/firmy/reklama/nova" ||
+    lower === "/cs/inzerce/formular"
+  ) {
+    return "/_vlv/cs/inzerce.html";
+  }
+  if (
+    lower === "/en/inzerce" ||
+    lower === "/en/firmy/reklama" ||
+    lower === "/en/firmy/reklama/nova" ||
+    lower === "/en/inzerce/formular" ||
+    lower === "/en-us/firmy/reklama" ||
+    lower === "/en-us/firmy/reklama/nova" ||
+    lower === "/en-us/inzerce"
+  ) {
     return "/_vlv/en/inzerce.html";
   }
   return null;
