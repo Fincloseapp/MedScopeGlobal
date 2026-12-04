@@ -195,7 +195,7 @@ export function ProtocolStudio({
       <p className="vlv-annual-note">{look.moveHint}</p>
       <ul>
         {prices.map((price) => {
-          const tier = copy.tiers.find((item) => item.id === price.tier);
+          const tier = copy.tiers.find((item: { id: string; name: string; detail: string }) => item.id === price.tier);
           return (
             <li key={price.tier} className={price.tier === "proAnnual" ? "is-annual" : undefined}>
               <button type="button" disabled={pendingTier !== null} onClick={() => buy(price.tier)}>

@@ -338,7 +338,7 @@ function DossierSheet({
         <span />
       </div>
       <ul>
-        {copy.meals.map((meal) => (
+        {copy.meals.map((meal: string) => (
           <li key={meal}>{meal}</li>
         ))}
       </ul>
