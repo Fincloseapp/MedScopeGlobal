@@ -4,12 +4,14 @@ import { useEffect, useId, useMemo, useRef } from "react";
 import type { DiagramId, ProtocolGender } from "@/lib/protocols/build";
 import { avatarColors, type FlowAvatar } from "@/lib/protocols/avatar";
 import {
+  bikeCrankEnds,
   FIGURE_ALT,
   FIGURE_CLIPS,
   locomotionPair,
   locomotionPhaseFromClock,
   mixJointsPlanted,
   phaseFromClock,
+  WALK_GROUND_Y,
   type BodyStance,
   type FigureJoints,
   type FigureProp,
@@ -594,6 +596,7 @@ function propNodes(prop: FigureProp) {
     );
   }
   if (prop.kind === "bike") {
+    const crank0 = bikeCrankEnds(0);
     return (
       <g fill="none" stroke="#8aa0ae" strokeWidth="1.45" strokeLinecap="round" strokeLinejoin="round">
         <circle cx="58" cy="158" r="14" />
@@ -606,7 +609,16 @@ function propNodes(prop: FigureProp) {
         <path d="M68 108 H96" />
         <path d="M84 122 L96 148" />
         <circle cx="96" cy="148" r="3.2" />
-        <path d="M88 148 H104" opacity="0.85" />
+        {/* Rotating crank + pedals — updated each frame from the locomotion tick. */}
+        <path
+          data-bike-crank="1"
+          d={`M${crank0.ax.toFixed(1)} ${crank0.ay.toFixed(1)} L${crank0.bx.toFixed(1)} ${crank0.by.toFixed(1)}`}
+          stroke="#5f7382"
+          strokeWidth="2.2"
+          opacity="0.95"
+        />
+        <circle data-bike-pedal-a="1" cx={crank0.ax} cy={crank0.ay} r="3.4" fill="#5f7382" stroke="none" />
+        <circle data-bike-pedal-b="1" cx={crank0.bx} cy={crank0.by} r="3.4" fill="#5f7382" stroke="none" />
       </g>
     );
   }
@@ -716,6 +728,20 @@ export function FlowFigure({
             const far = farJoints(clip.stillFar ? start : pose, stance, face);
             return { near: pose, far };
           })();
+      if (locomotion === "bike" && hostRef.current) {
+        const crank = bikeCrankEnds(phase);
+        const arm = hostRef.current.querySelector("[data-bike-crank]");
+        const pedalA = hostRef.current.querySelector("[data-bike-pedal-a]");
+        const pedalB = hostRef.current.querySelector("[data-bike-pedal-b]");
+        arm?.setAttribute(
+          "d",
+          `M${crank.ax.toFixed(1)} ${crank.ay.toFixed(1)} L${crank.bx.toFixed(1)} ${crank.by.toFixed(1)}`
+        );
+        pedalA?.setAttribute("cx", crank.ax.toFixed(1));
+        pedalA?.setAttribute("cy", crank.ay.toFixed(1));
+        pedalB?.setAttribute("cx", crank.bx.toFixed(1));
+        pedalB?.setAttribute("cy", crank.by.toFixed(1));
+      }
       const drawn = describe(
         pair.near,
         pair.far,
@@ -918,6 +944,25 @@ export function FlowFigure({
         </defs>
         <rect x="4" y="2" width="152" height="186" rx="14" fill={PAPER} />
         <ellipse ref={shadowRef} cx={frame0.shadow.x} cy={frame0.shadow.y} rx="32" ry="3.4" fill="#24303a" opacity="0.07" />
+        {locomotion === "walk" ? (
+          <g aria-hidden>
+            <path
+              d={`M18 ${WALK_GROUND_Y + 2} H142`}
+              fill="none"
+              stroke="#c5d0d8"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+            />
+            <path
+              d={`M28 ${WALK_GROUND_Y + 6} H132`}
+              fill="none"
+              stroke="#d7e0e6"
+              strokeWidth="1.4"
+              strokeLinecap="round"
+              strokeDasharray="6 7"
+            />
+          </g>
+        ) : null}
         {propNodes(clip.prop)}
         {!compact
           ? arcs.map((d, i) => (
