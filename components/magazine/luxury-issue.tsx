@@ -8,6 +8,7 @@ import { MAGAZINE } from "@/lib/brand/magazine";
 import {
   isPublicMagazineStory,
   MAGAZINE_DESKS,
+  MAGAZINE_NEWS_HREF,
   magazineIssueCopy,
 } from "@/lib/brand/magazine-site";
 import { formatLegalEntityLine, getLegalEntity } from "@/lib/config/legal-entity";
@@ -160,17 +161,13 @@ export function LuxuryMagazineIssue({
         <p>{copy.desksTitle}</p>
         <ul>
           {MAGAZINE_DESKS.map((desk) => (
-            <li key={desk.q}>
-              <Link href={`${searchAction}?q=${encodeURIComponent(desk.q)}&z=vlv`}>
-                {cs ? desk.cs : desk.en}
-              </Link>
+            <li key={desk.slug}>
+              <Link href={href(desk.href)}>{cs ? desk.cs : desk.en}</Link>
             </li>
           ))}
-          {news.length > 0 ? (
-            <li>
-              <a href="#vlv-news">{copy.newsLink}</a>
-            </li>
-          ) : null}
+          <li>
+            <Link href={href(MAGAZINE_NEWS_HREF)}>{copy.newsLink}</Link>
+          </li>
         </ul>
       </nav>
 

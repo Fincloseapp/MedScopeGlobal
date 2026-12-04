@@ -368,6 +368,7 @@ import type { LocaleMagazineSources } from "../../lib/v23/newsletter/locale-layo
 import { SYNDICATION_RULES, getSyndicationTargets } from "../../lib/ecosystem/editorial/syndication";
 import { APP_MARKETING_IMAGE, MARKETING_VISUALS } from "../../lib/brand/marketing-visuals";
 import { getMagazineCopy } from "../../lib/brand/magazine";
+import { MAGAZINE_DESKS, MAGAZINE_NEWS_HREF } from "../../lib/brand/magazine-site";
 import {
   MAGAZINE_LISTING_MIN_WORDS,
   countArticleWords,
@@ -4282,6 +4283,22 @@ console.log("✓ magazine desk byline and copy checks passed");
   assert.equal(hubTopicListingHref("pohyb"), "/verejnost/clanky?topic=pohyb");
   assert.equal(hubTopicListingHref("joga"), "/verejnost/clanky?topic=joga");
   assert.equal(hubTopicListingHref("kosmetika"), "/verejnost/clanky?topic=kosmetika");
+  assert.deepEqual(
+    MAGAZINE_DESKS.map((desk) => desk.href),
+    [
+      "/verejnost/clanky?topic=spanek",
+      "/verejnost/clanky?topic=pohyb",
+      "/verejnost/clanky?topic=vyziva",
+      "/verejnost/clanky?topic=dlouhovekost",
+      "/verejnost/clanky?topic=prevence",
+    ],
+    "Rubriky chips must hit topic hubs, not /search?q="
+  );
+  assert.equal(MAGAZINE_NEWS_HREF, "/aktualni-zpravy");
+  assert.ok(
+    !MAGAZINE_DESKS.some((desk) => desk.href.includes("/search")),
+    "Rubriky must not route through search"
+  );
   assert.equal(topicLabelForSlug("pohyb", "fr"), "Mouvement et exercice");
   assert.equal(topicLabelForSlug("joga", "de"), "Yoga");
   assert.equal(topicLabelForSlug("kosmetika", "fr"), "Soin de la peau");

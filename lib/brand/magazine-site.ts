@@ -312,10 +312,19 @@ export function magazineIssueCopy(locale?: string | null) {
 export const MAGAZINE_TIKTOK_TAG_URL = "https://www.tiktok.com/tag/vialongevita";
 export const MAGAZINE_TIKTOK_ACCOUNT_URL = "https://www.tiktok.com/@vialongevita";
 
+/** Homepage Rubriky chips → real magazine topic hubs (not free-text search). */
 export const MAGAZINE_DESKS = [
-  { q: "spánek", cs: "Spánek", en: "Sleep" },
-  { q: "pohyb", cs: "Pohyb", en: "Movement" },
-  { q: "jídlo", cs: "Jídlo", en: "Food" },
-  { q: "stárnutí", cs: "Zdravé stárnutí", en: "Healthy aging" },
-  { q: "prevence", cs: "Prevence", en: "Prevention" },
+  { slug: "spanek", href: "/verejnost/clanky?topic=spanek", cs: "Spánek", en: "Sleep" },
+  { slug: "pohyb", href: "/verejnost/clanky?topic=pohyb", cs: "Pohyb", en: "Movement" },
+  { slug: "jidlo", href: "/verejnost/clanky?topic=vyziva", cs: "Jídlo", en: "Food" },
+  {
+    slug: "starnuti",
+    href: "/verejnost/clanky?topic=dlouhovekost",
+    cs: "Zdravé stárnutí",
+    en: "Healthy aging",
+  },
+  { slug: "prevence", href: "/verejnost/clanky?topic=prevence", cs: "Prevence", en: "Prevention" },
 ] as const;
+
+/** Aktuality chip — full wire listing, not an on-page hash. */
+export const MAGAZINE_NEWS_HREF = "/aktualni-zpravy";
