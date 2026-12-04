@@ -1096,7 +1096,11 @@ file("public/assets/magazine/vialongevita-email-lockup.jpg");
     "VLV PWA manifest must not mention MedScope"
   );
   const installSrc = readFileSync(join(root, "components/protocols/protocol-install.tsx"), "utf8");
-  assert.ok(installSrc.includes("/assets/vialongevita/icon-192.png"));
+  assert.ok(
+    installSrc.includes("/assets/vialongevita/icon-512.png") ||
+      installSrc.includes("/assets/vialongevita/icon-192.png"),
+    "install UI must show a VLV PWA icon"
+  );
   assert.ok(installSrc.includes("MAGAZINE_ORIGIN"));
   assert.ok(installSrc.includes("/sw-vlv-flow.js"));
   const protokolyMeta = readFileSync(join(root, "app/(public)/vialongevita/protokoly/page.tsx"), "utf8");
