@@ -32,6 +32,15 @@ function ttsChrome(lang?: string | null) {
       error: "Poslech se nepodařilo spustit — zkontrolujte hlas v prohlížeči",
     };
   }
+  if (l.startsWith("sk")) {
+    return {
+      listen: "Počúvanie",
+      stop: "Zastaviť",
+      playing: "Prehráva sa počúvacia verzia",
+      version: (m: number) => `Počúvacia verzia · ≈ ${m} min`,
+      error: "Počúvanie sa nepodarilo spustiť — skontrolujte hlas v prehliadači",
+    };
+  }
   if (l.startsWith("de")) {
     return {
       listen: "Anhören",

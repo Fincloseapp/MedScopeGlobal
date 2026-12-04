@@ -5,7 +5,13 @@ import {
   naturalizeAndSplit,
   naturalizeCzechForSpeech,
 } from "@/lib/tts/naturalize-czech";
-import { pickVoice, resolveSpeechLang, type VoiceGender } from "@/lib/tts/voice-picker";
+import {
+  pickVoice,
+  resolveSpeechLang,
+  speechLangPrimary,
+  voiceMatchesContentLocale,
+  type VoiceGender,
+} from "@/lib/tts/voice-picker";
 import { getEffectiveVoiceGender } from "@/lib/tts/voice-session";
 
 export type { VoiceGender };
@@ -88,24 +94,35 @@ export type SpeakOptions = {
   preferNeural?: boolean;
 };
 
-/** Natural Czech Web Speech pacing — calm editorial tempo. */
-const CZECH_SPEECH_RATE = 0.9;
-const CZECH_SPEECH_PITCH = 1.0;
+/** Natural Czech Web Speech pacing — calm editorial / magazine tempo. */
+const CZECH_SPEECH_RATE = 0.92;
+const CZECH_SPEECH_PITCH = 1.02;
 const EN_SPEECH_RATE = 1.0;
-const SENTENCE_PAUSE_MS = 240;
-const PARAGRAPH_PAUSE_MS = 560;
+const OTHER_SPEECH_RATE = 0.95;
+const SENTENCE_PAUSE_MS = 280;
+const QUESTION_PAUSE_MS = 380;
+const PARAGRAPH_PAUSE_MS = 620;
 const EDGE_CHUNK_CHARS = 2800;
 
 function resolveSpeechDefaults(lang: string, opts: SpeakOptions) {
-  const resolvedLang = opts.lang ?? resolveSpeechLang(lang);
-  const isEn = resolvedLang.toLowerCase().startsWith("en");
+  const resolvedLang = resolveSpeechLang(opts.lang ?? lang);
+  const lower = resolvedLang.toLowerCase();
+  const isEn = lower.startsWith("en");
+  const isCs = lower.startsWith("cs");
   return {
     lang: resolvedLang,
-    rate: opts.rate ?? (isEn ? EN_SPEECH_RATE : CZECH_SPEECH_RATE),
-    pitch: opts.pitch ?? CZECH_SPEECH_PITCH,
+    rate: opts.rate ?? (isEn ? EN_SPEECH_RATE : isCs ? CZECH_SPEECH_RATE : OTHER_SPEECH_RATE),
+    pitch: opts.pitch ?? (isCs ? CZECH_SPEECH_PITCH : 1.0),
     gender: opts.gender,
-    preferNeural: opts.preferNeural ?? !isEn,
+    preferNeural: opts.preferNeural ?? isCs,
   };
+}
+
+function pauseAfterUtterance(text: string): number {
+  const t = text.trim();
+  if (/[?!…]$/.test(t)) return QUESTION_PAUSE_MS;
+  if (/[,;:]$/.test(t)) return Math.round(SENTENCE_PAUSE_MS * 0.7);
+  return SENTENCE_PAUSE_MS;
 }
 
 function sleep(ms: number): Promise<void> {
@@ -115,13 +132,16 @@ function sleep(ms: number): Promise<void> {
 function prepareParts(text: string, lang: string): string[] {
   const trimmed = text.trim();
   if (!trimmed) return [];
-  if (lang.toLowerCase().startsWith("en")) {
-    return trimmed
-      .split(/(?<=[.!?])\s+/)
-      .map((s) => s.trim())
-      .filter((s) => s.length > 2);
+  const lower = lang.toLowerCase();
+  // Czech (and Slovak-adjacent medical Czech) gets naturalization + sentence chunks.
+  if (lower.startsWith("cs") || lower.startsWith("sk")) {
+    return naturalizeAndSplit(trimmed);
   }
-  return naturalizeAndSplit(trimmed);
+  // Other locales: sentence-chunk for human pacing (no English dump of whole paras).
+  return trimmed
+    .split(/(?<=[.!?…])\s+/)
+    .map((s) => s.trim())
+    .filter((s) => s.length > 2);
 }
 
 function resolveGender(opts: SpeakOptions): "male" | "female" {
@@ -240,19 +260,29 @@ function speakOnce(text: string, opts: SpeakOptions, gen: number): Promise<void>
     }
 
     const defaults = resolveSpeechDefaults(opts.lang ?? "cs-CZ", opts);
+    const primary = speechLangPrimary(defaults.lang);
     const utterance = new SpeechSynthesisUtterance(trimmed);
-    utterance.lang = defaults.lang.startsWith("en") ? "en-US" : "cs-CZ";
+    // Pin BCP-47 from the opened content locale — never the browser UI language.
+    utterance.lang = defaults.lang;
     utterance.rate = opts.rate ?? defaults.rate;
     utterance.pitch = opts.pitch ?? defaults.pitch;
     const voices = loadVoices();
     const voice = pickVoice(defaults.gender ?? "auto", defaults.lang, voices);
-    if (voice) {
+
+    if (voice && voiceMatchesContentLocale(voice, defaults.lang)) {
       utterance.voice = voice;
-      utterance.lang = voice.lang || utterance.lang;
-    } else if (!defaults.lang.toLowerCase().startsWith("en")) {
-      // Refuse to speak Czech content with a missing/English voice.
-      reject(new Error("Czech voice unavailable"));
+      if (voice.lang) utterance.lang = voice.lang.replace("_", "-");
+    } else if (primary === "cs" || primary === "en") {
+      // Hard refuse wrong accent: Czech pages need Czech, English pages need English.
+      reject(
+        new Error(
+          primary === "cs" ? "Czech voice unavailable" : "English voice unavailable"
+        )
+      );
       return;
+    } else if (!voice) {
+      // sk/de/… missing — keep locale tag; browser may still pick a matching voice.
+      utterance.lang = defaults.lang;
     }
 
     utterance.onend = () => {
@@ -274,11 +304,13 @@ function speakOnce(text: string, opts: SpeakOptions, gen: number): Promise<void>
 async function speakNaturalChunks(parts: string[], opts: SpeakOptions, gen: number): Promise<void> {
   for (let i = 0; i < parts.length; i++) {
     if (gen !== speakGeneration) break;
-    const rate = (opts.rate ?? 1) * (0.99 + (i % 5) * 0.005);
-    const pitch = opts.pitch ?? 1;
+    const part = parts[i]!;
+    // Tiny human variation — keep within a natural band, not robotic wobble.
+    const rate = (opts.rate ?? 1) * (0.985 + (i % 4) * 0.008);
+    const pitch = (opts.pitch ?? 1) * (0.995 + (i % 3) * 0.006);
     try {
-      await speakOnce(parts[i]!, { ...opts, rate, pitch }, gen);
-      if (i < parts.length - 1) await sleep(SENTENCE_PAUSE_MS);
+      await speakOnce(part, { ...opts, rate, pitch }, gen);
+      if (i < parts.length - 1) await sleep(pauseAfterUtterance(part));
     } catch {
       break;
     }

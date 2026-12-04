@@ -138,8 +138,8 @@ function expandLetterNumberPatterns(text: string): string {
     return `${spokenLetter} ${spokenNum}`;
   });
 
-  // Roman numerals with optional letter suffix: IIIb
-  t = t.replace(/\b([IVXLC]+)([a-d])\b/gi, (_, roman, letter) => {
+  // Roman numerals with letter suffix: IIIb / IVa (uppercase only — never "Via")
+  t = t.replace(/\b([IVXLC]{1,6})([a-d])\b/g, (_, roman, letter) => {
     return `${roman} ${speakLetter(letter)}`;
   });
 
@@ -156,9 +156,12 @@ export function naturalizeCzechForSpeech(raw: string): string {
     return ` ${PAUSE} ${trimmed} ${PAUSE} `;
   });
 
-  // Medical / academy abbreviations first (before letter+digit staging)
+  // Medical / academy abbreviations first (before letter+digit staging).
+  // Short ALL-CAPS codes match case-sensitively so Czech words like "si" / "Via" survive.
   for (const [abbr, spoken] of Object.entries(MEDICAL_ABBR).sort((a, b) => b[0].length - a[0].length)) {
-    const re = new RegExp(`\\b${abbr.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "gi");
+    const escaped = abbr.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const shortCode = abbr.length <= 3 && abbr === abbr.toUpperCase();
+    const re = new RegExp(`\\b${escaped}\\b`, shortCode ? "g" : "gi");
     t = t.replace(re, spoken);
   }
 
@@ -188,12 +191,66 @@ export function naturalizeCzechForSpeech(raw: string): string {
   return t;
 }
 
-/** Split naturalized text into speakable utterances (pause markers = separate chunks). */
+const MAX_UTTERANCE_CHARS = 160;
+
+/** Split a pause-free chunk into sentence-sized utterances for human pacing. */
+function splitSentences(chunk: string): string[] {
+  const trimmed = chunk.trim();
+  if (!trimmed) return [];
+
+  const sentences = trimmed
+    .split(/(?<=[.!?…])\s+/)
+    .map((s) => s.trim())
+    .filter((s) => s.length > 2);
+
+  if (!sentences.length) return trimmed.length > 2 ? [trimmed] : [];
+
+  const out: string[] = [];
+  for (const sentence of sentences) {
+    if (sentence.length <= MAX_UTTERANCE_CHARS) {
+      out.push(sentence);
+      continue;
+    }
+    // Long clause: break on commas / semicolons so Czech does not drone in one breath.
+    const clauses = sentence
+      .split(/(?<=[,;:])\s+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (clauses.length <= 1) {
+      out.push(sentence);
+      continue;
+    }
+    let buf = "";
+    for (const clause of clauses) {
+      const next = buf ? `${buf} ${clause}` : clause;
+      if (next.length > MAX_UTTERANCE_CHARS && buf) {
+        out.push(buf);
+        buf = clause;
+      } else {
+        buf = next;
+      }
+    }
+    if (buf) out.push(buf);
+  }
+  return out;
+}
+
+/**
+ * Split naturalized text into speakable utterances.
+ * Pause markers AND sentence boundaries → short human-paced chunks
+ * (fixes the “robot English-accent dump” of whole paragraphs).
+ */
 export function splitIntoUtterances(naturalized: string): string[] {
-  return naturalized
+  const byPause = naturalized
     .split(PAUSE)
     .map((s) => s.trim())
     .filter((s) => s.length > 2);
+
+  const out: string[] = [];
+  for (const chunk of byPause) {
+    out.push(...splitSentences(chunk));
+  }
+  return out;
 }
 
 export function naturalizeAndSplit(raw: string): string[] {

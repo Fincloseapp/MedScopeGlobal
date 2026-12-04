@@ -46,14 +46,21 @@ export async function speakInBrowser(input: WebSpeechTtsRequest): Promise<void> 
   await waitForVoices();
   const lang = resolveSpeechLang(input.lang ?? DEFAULT_SPEECH_LANG);
   const isEn = lang.toLowerCase().startsWith("en");
+  const isCs = lang.toLowerCase().startsWith("cs");
 
   return new Promise((resolve, reject) => {
     const utterance = new SpeechSynthesisUtterance(input.text.trim().slice(0, 4096));
     utterance.lang = lang;
-    utterance.rate = input.rate ?? (isEn ? 1 : 0.93);
-    utterance.pitch = input.pitch ?? 1;
+    utterance.rate = input.rate ?? (isEn ? 1 : isCs ? 0.92 : 0.95);
+    utterance.pitch = input.pitch ?? (isCs ? 1.02 : 1);
     const voice = pickVoice(input.gender ?? "auto", lang);
-    if (voice) utterance.voice = voice;
+    if (voice) {
+      utterance.voice = voice;
+      if (voice.lang) utterance.lang = voice.lang.replace("_", "-");
+    } else if (isCs || isEn) {
+      reject(new Error(isCs ? "Czech voice unavailable" : "English voice unavailable"));
+      return;
+    }
 
     utterance.onend = () => resolve();
     utterance.onerror = () => reject(new Error("Speech synthesis failed"));
