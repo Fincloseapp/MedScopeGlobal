@@ -608,10 +608,10 @@ function propNodes(prop: FigureProp) {
         <path d="M58 158 L84 122 L112 122 L122 158" />
         <path d="M84 122 L80 108" />
         <path d="M72 108 H88" />
-        <path d="M84 122 L96 148" />
+        <path d="M84 122 L96 158" />
         <path d="M112 122 L118 96" />
         <path d="M108 96 H128" strokeWidth="2.35" />
-        <circle cx="96" cy="148" r="3.2" />
+        <circle cx="96" cy="158" r="3.2" />
         {/* Rotating crank + pedals — updated each frame from the locomotion tick. */}
         <path
           data-bike-crank="1"
