@@ -9,6 +9,7 @@ import {
   FIGURE_CLIPS,
   locomotionPair,
   locomotionPhaseFromClock,
+  LOCOMOTION_REST_PHASE,
   mixJointsPlanted,
   phaseFromClock,
   WALK_GROUND_Y,
@@ -661,8 +662,15 @@ export function FlowFigure({
   const locomotion = clip.locomotion;
   const start = clip.a;
   const end = clip.b;
+  // Locomotion never draws A→B swoosh arcs — those read as shuffle/slide.
   const arcs = useMemo(() => (locomotion ? [] : motionArcs(start, end)), [start, end, locomotion]);
-  const initialPhase = freezePhase == null ? 0 : Math.max(0, Math.min(1, freezePhase));
+  // Rest / SSR on a mid-stride phase so first paint is never “legs glued.”
+  const initialPhase =
+    freezePhase == null
+      ? locomotion
+        ? LOCOMOTION_REST_PHASE
+        : 0
+      : Math.max(0, Math.min(1, freezePhase));
   const initialPair = useMemo(() => {
     if (locomotion) return locomotionPair(locomotion, initialPhase);
     const pose = mixJointsPlanted(start, end, initialPhase, plantFeet);
@@ -836,11 +844,11 @@ export function FlowFigure({
         clothRef.current.setAttribute("d", drawn.cloth);
         clothRef.current.setAttribute("opacity", String(drawn.clothOpacity));
       }
-      if (labelA.current) {
-        labelA.current.setAttribute("opacity", locomotion ? "0" : phase < 0.55 ? "1" : "0.28");
+      if (!locomotion && labelA.current) {
+        labelA.current.setAttribute("opacity", phase < 0.55 ? "1" : "0.28");
       }
-      if (labelB.current) {
-        labelB.current.setAttribute("opacity", locomotion ? "0" : phase > 0.45 ? "1" : "0.28");
+      if (!locomotion && labelB.current) {
+        labelB.current.setAttribute("opacity", phase > 0.45 ? "1" : "0.28");
       }
     };
 
@@ -850,10 +858,13 @@ export function FlowFigure({
         apply(Math.max(0, Math.min(1, freezePhase)));
         return;
       }
-      apply(reduced ? 0.45 : 0);
+      // Locomotion starts mid-stride; A→B morph starts at A.
+      apply(reduced ? (locomotion ? LOCOMOTION_REST_PHASE : 0.45) : locomotion ? LOCOMOTION_REST_PHASE : 0);
       if (reduced) return;
       let visible = true;
-      const started = performance.now();
+      // Seed clock so the first animated frame continues from REST (no jump to glued phase 0).
+      const locoPeriod = locomotion === "bike" ? 2000 : locomotion === "walk" ? 1500 : 0;
+      const started = performance.now() - (locoPeriod ? LOCOMOTION_REST_PHASE * locoPeriod : 0);
       const tick = (now: number) => {
         if (cancelled) return;
         if (visible) {
@@ -945,23 +956,16 @@ export function FlowFigure({
         <rect x="4" y="2" width="152" height="186" rx="14" fill={PAPER} />
         <ellipse ref={shadowRef} cx={frame0.shadow.x} cy={frame0.shadow.y} rx="32" ry="3.4" fill="#24303a" opacity="0.07" />
         {locomotion === "walk" ? (
-          <g aria-hidden opacity="0.7">
-            <path
-              d={`M22 ${WALK_GROUND_Y + 2} H138`}
-              fill="none"
-              stroke="#cfd8df"
-              strokeWidth="1.6"
-              strokeLinecap="round"
-            />
-            <path
-              d={`M34 ${WALK_GROUND_Y + 5.5} H126`}
-              fill="none"
-              stroke="#dde5ea"
-              strokeWidth="1.1"
-              strokeLinecap="round"
-              strokeDasharray="5 8"
-            />
-          </g>
+          // Quiet floor only — no dashed “swoosh” streaks (those read as shuffle/slide).
+          <path
+            aria-hidden
+            d={`M28 ${WALK_GROUND_Y + 2} H132`}
+            fill="none"
+            stroke="#d5dee5"
+            strokeWidth="1.35"
+            strokeLinecap="round"
+            opacity="0.85"
+          />
         ) : null}
         {propNodes(clip.prop)}
         {!compact
@@ -1019,7 +1023,7 @@ export function FlowFigure({
         <path ref={clothRef} d={frame0.cloth} fill="none" stroke="#c5cfc4" strokeWidth="3.2" strokeLinecap="round" opacity={frame0.clothOpacity} />
         <path ref={noseRef} d={frame0.nose} fill={`url(#${skinId})`} stroke={INK} strokeWidth="1.15" strokeLinejoin="round" />
         <path ref={mouthRef} d={frame0.mouth} fill="#c48b86" stroke={INK} strokeWidth="0.95" strokeLinejoin="round" />
-        {!compact ? (
+        {!compact && !locomotion ? (
           <g fontFamily="Georgia, 'Times New Roman', serif">
             <text ref={labelA} x="14" y="24" fontSize="15" fontWeight="700" fill="#24303a">
               A
