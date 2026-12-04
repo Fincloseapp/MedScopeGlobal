@@ -1,8 +1,10 @@
 import Link from "next/link";
 import { SafeArticleImage } from "@/components/media/safe-article-image";
 import type { DisplayArticle } from "@/lib/articles/prepare-for-display";
-import { formatArticleDateLabel } from "@/lib/editorial/freshness";
+import { articleWasRefreshed, formatArticleDateLabel } from "@/lib/editorial/freshness";
+import { getArticleChrome } from "@/lib/i18n/article-chrome";
 import { listingByline } from "@/lib/editorial/units";
+import { magazineIssueCopy } from "@/lib/brand/magazine-site";
 import { resolveWriterAgent } from "@/lib/editorial/writer-agents";
 import { resolveDisplayCover, resolveTopicFallbackCover } from "@/lib/v271/topic-covers";
 import { classifyNewsDesk, NEWS_DESKS, newsDesksForLocale, type NewsDeskDef, type NewsDeskId } from "@/lib/v271/news-desks";
@@ -35,10 +37,11 @@ function kickerOf(article: DisplayArticle, locale = "cs"): string {
     return aktualityChip(locale);
   }
   const surface = getSurfaceCopy(locale);
+  const desk = newsDesksForLocale(locale).find((item) => item.id === classifyNewsDesk(article));
+  if (desk) return desk.label;
   const agent = resolveWriterAgent(article);
   if (agent) return surface.writers[agent.deskId]?.topicLabel ?? agent.topicLabel;
-  const desk = newsDesksForLocale(locale).find((item) => item.id === classifyNewsDesk(article));
-  return article.categories?.name ?? desk?.label ?? surface.newsroom;
+  return surface.newsroom;
 }
 
 function articleHref(slug: string, locale?: string) {
@@ -48,6 +51,14 @@ function articleHref(slug: string, locale?: string) {
 
 function reviewLine(article: DisplayArticle, locale = "cs"): string {
   return listingByline(article, locale);
+}
+
+function dateLine(article: DisplayArticle, locale = "cs") {
+  const date = formatArticleDateLabel(article, locale);
+  if (!date) return null;
+  const refreshed = articleWasRefreshed(article);
+  const prefix = refreshed ? `${getArticleChrome(locale).updated} · ` : "";
+  return { ...date, text: `${prefix}${date.text}` };
 }
 
 export function NewsArticleThumb({
@@ -70,7 +81,7 @@ export function NewsArticleThumb({
         src={src}
         fallbackSrc={fallbackSrc}
         alt={article.title}
-        className="object-cover"
+      className="object-cover cursor-pointer transition-transform duration-300 group-hover:scale-105"
         sizes={sizes}
       />
     </div>
@@ -78,9 +89,14 @@ export function NewsArticleThumb({
 }
 
 export function NewsHeadlineRow({ article, locale = "cs" }: { article: DisplayArticle; locale?: string }) {
-  const date = formatArticleDateLabel(article, locale);
+  const date = dateLine(article, locale);
+  const surface = getSurfaceCopy(locale);
   return (
-    <Link href={articleHref(article.slug, locale)} className="group flex gap-3 py-2.5">
+    <Link prefetch={false}
+      href={articleHref(article.slug, locale)}
+      className="group flex gap-3 py-2.5"
+      aria-label={`${surface.readArticle}: ${article.title}`}
+    >
       <NewsArticleThumb article={article} sizes="96px" />
       <div className="min-w-0">
         <p className="text-[10px] font-semibold uppercase tracking-wide text-[#005B96]">
@@ -103,16 +119,25 @@ export function NewsMagazineCard({
   article,
   featured = false,
   locale = "cs",
+  paper = false,
 }: {
   article: DisplayArticle;
   featured?: boolean;
   locale?: string;
+  paper?: boolean;
 }) {
-  const date = formatArticleDateLabel(article, locale);
+  const date = dateLine(article, locale);
   const { src, fallbackSrc } = coverOf(article);
   const desk = classifyNewsDesk(article);
   const surface = getSurfaceCopy(locale);
   const deskLabel = newsDesksForLocale(locale).find((item) => item.id === desk)?.label ?? desk;
+  const href = paper ? `${articleHref(article.slug, locale)}?cteni=1` : articleHref(article.slug, locale);
+  const byline = paper ? magazineIssueCopy(locale).assurance : reviewLine(article, locale);
+  // Hard nav on paper/magazine surfaces — soft RSC from VLV shells blanks chrome.
+  const StoryLink = paper ? "a" : Link;
+  const storyLinkProps = paper
+    ? { href }
+    : { href, prefetch: false as const };
 
   return (
     <article
@@ -120,8 +145,9 @@ export function NewsMagazineCard({
         featured ? "lg:flex-row" : ""
       }`}
     >
-      <Link
-        href={articleHref(article.slug, locale)}
+      <StoryLink
+        {...storyLinkProps}
+        aria-label={`${surface.readArticle}: ${article.title}`}
         className={`relative overflow-hidden bg-slate-100 ${
           featured ? "aspect-[16/9] lg:w-[58%] lg:aspect-auto lg:min-h-[22rem]" : "aspect-[16/10]"
         }`}
@@ -130,11 +156,11 @@ export function NewsMagazineCard({
           src={src}
           fallbackSrc={fallbackSrc}
           alt={article.title}
-          className="object-cover transition duration-500 group-hover:scale-[1.03]"
+          className="object-cover cursor-pointer transition-transform duration-300 group-hover:scale-105"
           sizes={featured ? "(max-width: 1024px) 100vw, 60vw" : "(max-width: 768px) 100vw, 33vw"}
           priority={featured}
         />
-      </Link>
+      </StoryLink>
       <div className={`flex flex-1 flex-col p-5 ${featured ? "lg:w-[42%] lg:justify-center lg:p-8" : ""}`}>
         <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#005B96]">
           {kickerOf(article, locale)}
@@ -144,21 +170,21 @@ export function NewsMagazineCard({
             featured ? "text-2xl sm:text-3xl" : "text-lg"
           }`}
         >
-          <Link href={articleHref(article.slug, locale)}>{article.title}</Link>
+          <StoryLink {...storyLinkProps}>{article.title}</StoryLink>
         </h2>
         {article.excerpt ? (
           <p className={`mt-2 text-sm leading-6 text-slate-600 ${featured ? "line-clamp-5" : "line-clamp-3"}`}>
             {article.excerpt}
           </p>
         ) : null}
-        <p className="mt-3 text-[11px] leading-5 text-slate-500">{reviewLine(article, locale)}</p>
+        <p className="mt-3 text-[11px] leading-5 text-slate-500">{byline}</p>
         {date ? (
           <p className="mt-1 text-[11px] text-slate-400">
             <time dateTime={date.dateTime}>{date.text}</time>
           </p>
         ) : null}
-        <Link
-          href={articleHref(article.slug, locale)}
+        <Link prefetch={false}
+          href={href}
           className="mt-4 inline-flex text-sm font-semibold text-[#005B96] hover:underline"
         >
           {surface.readArticle} →
@@ -181,7 +207,7 @@ export function NewsDeskFallback({
   const def = (desks ?? NEWS_DESKS).find((item) => item.id === desk) ?? NEWS_DESKS.find((item) => item.id === desk)!;
   const href = locale ? localizePublicHref(def.href, locale) : def.href;
   return (
-    <Link href={href} className="block py-2.5">
+    <Link prefetch={false} href={href} className="block py-2.5">
       <h3 className="font-display text-sm font-semibold leading-snug text-[#021d33] hover:text-[#005B96]">
         {def.label}
       </h3>

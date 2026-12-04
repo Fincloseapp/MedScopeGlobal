@@ -114,12 +114,17 @@ export function magazineShouldLeavePlatform(pathname: string): boolean {
   return !magazineAllowsPath(pathname);
 }
 
-/** Magazine chrome on the issue, the salon, and paper reading — not on the portal home. */
+/** Magazine chrome on the issue, the salon, paper articles, and reading — not the portal home. */
 export function magazineChromeForPath(pathname: string, search = ""): boolean {
   const { pathname: stripped } = resolveLocalePath(pathname);
   const params = new URLSearchParams(search.startsWith("?") ? search.slice(1) : search);
   if (params.get("z") === "vlv" || params.get("cteni") === "1") return true;
-  return stripped === "/vialongevita" || stripped.startsWith("/vialongevita/");
+  if (stripped === "/vialongevita" || stripped.startsWith("/vialongevita/")) return true;
+  // Article routes must keep magazine header/footer (soft-nav + localhost previews).
+  if (stripped.startsWith("/article/") || stripped === "/articles" || stripped.startsWith("/articles/")) {
+    return true;
+  }
+  return false;
 }
 
 /** Longevity magazine keeps public stories. Physician desks and faculty tracks stay on the portal. */
