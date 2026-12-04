@@ -1012,7 +1012,7 @@ assert.ok(getAffiliateRedirectDestination("walking-pad", { locale: "de" })?.incl
 assert.ok(getAffiliateRedirectDestination("sunrise-alarm", { locale: "it" })?.includes("amazon.it"));
 assert.ok(LONGEVITY_MEDIA_KIT.some((item) => item.id === "native-banner" && item.priceCzk === 5000));
 assert.ok(LONGEVITY_MEDIA_KIT.some((item) => item.id === "sponsored-article" && item.priceCzk === 15000));
-assert.ok(LONGEVITY_MEDIA_KIT.some((item) => item.id === "cosmetics-hub" && item.priceCzk === 22000));
+assert.ok(LONGEVITY_MEDIA_KIT.some((item) => item.id === "desk-partner" && item.priceCzk === 22000));
 
 file("app/api/newsletter/subscribe/route.ts");
 file("components/monetization/newsletter-capture.tsx");

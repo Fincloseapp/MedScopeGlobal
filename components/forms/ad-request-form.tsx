@@ -23,8 +23,24 @@ const POSITION_IDS = [
 
 const DURATION_IDS = ["7", "14", "30", "60", "90"] as const;
 
-export function AdRequestForm({ locale = "cs" }: { locale?: string }) {
+const DESK_SEED: Record<string, string> = {
+  spanek: "Partnerství rubriky Spánek (ViaLongeVita)",
+  pohyb: "Partnerství rubriky Pohyb (ViaLongeVita)",
+  jidlo: "Partnerství rubriky Jídlo (ViaLongeVita)",
+  starnuti: "Partnerství rubriky Zdravé stárnutí (ViaLongeVita)",
+  prevence: "Partnerství rubriky Prevence (ViaLongeVita)",
+  aktuality: "Partnerství rubriky Aktuality (ViaLongeVita)",
+};
+
+export function AdRequestForm({
+  locale = "cs",
+  deskRubric,
+}: {
+  locale?: string;
+  deskRubric?: string | null;
+}) {
   const copy = getAdRequestCopy(locale);
+  const deskSeed = deskRubric ? DESK_SEED[deskRubric] : null;
   const [status, setStatus] = useState<"idle" | "loading" | "ok" | "error">("idle");
   const [form, setForm] = useState({
     company: "",
@@ -33,12 +49,12 @@ export function AdRequestForm({ locale = "cs" }: { locale?: string }) {
     contact_person: "",
     email: "",
     phone: "",
-    type: "banner",
+    type: deskSeed ? "sponsored_section" : "banner",
     position: "homepage_mid",
     position_newsletter: "",
     duration: "30",
     banner_url: "",
-    ad_text: "",
+    ad_text: deskSeed ?? "",
     url: "",
     gdpr: false,
     vop: false,

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { MedScopeLogo } from "@/components/brand/medscope-logo";
+import { ViaLongeVitaMark } from "@/components/brand/vialongevita-mark";
 import { Button } from "@/components/ui/button";
 
 export function ModulePageShell({
@@ -11,8 +12,10 @@ export function ModulePageShell({
   ctaHref,
   ctaLabel,
   showBrandLogo = true,
+  brand = "medscope",
   homeHref = "/",
   hideIntro = false,
+  locale,
 }: {
   eyebrow: string;
   title: string;
@@ -21,8 +24,10 @@ export function ModulePageShell({
   ctaHref?: string;
   ctaLabel?: string;
   showBrandLogo?: boolean;
+  brand?: "medscope" | "vlv";
   homeHref?: string;
   hideIntro?: boolean;
+  locale?: string;
 }) {
   return (
     <div className="bg-[#fafcff]">
@@ -30,7 +35,13 @@ export function ModulePageShell({
         <section className="border-b border-[#d9e8f4] bg-[radial-gradient(circle_at_top,_rgba(0,91,150,0.1),transparent_30%),linear-gradient(180deg,#fff_0%,#f8fbff_100%)]">
           <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6">
             {showBrandLogo ? (
-              <MedScopeLogo href={homeHref} preset="header" className="mb-4" />
+              brand === "vlv" ? (
+                <Link href={homeHref} className="mb-4 inline-flex" aria-label="ViaLongeVita">
+                  <ViaLongeVitaMark variant="compact" locale={locale} />
+                </Link>
+              ) : (
+                <MedScopeLogo href={homeHref} preset="header" className="mb-4" />
+              )
             ) : null}
             <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-[#005B96]">{eyebrow}</p>
             <h1 className="mt-3 font-display text-4xl font-bold tracking-tight text-[#021d33]">{title}</h1>

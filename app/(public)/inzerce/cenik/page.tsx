@@ -25,6 +25,9 @@ export default async function InzerceCenikPage() {
   const formHref = localizePublicHref("/inzerce/formular", locale);
   return (
     <ModulePageShell
+      brand="vlv"
+      locale={locale}
+      homeHref={localizePublicHref("/vialongevita", locale)}
       eyebrow={copy.eyebrow}
       title={copy.title}
       description={copy.lead}

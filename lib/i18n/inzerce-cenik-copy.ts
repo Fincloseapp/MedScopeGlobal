@@ -53,8 +53,8 @@ const PACK: Record<ChromePack, InzerceCenikCopy> = {
       mid: "Newsletter — střed",
       footer: "Newsletter — patička",
       starter: "Starter (banner 30 dní + newsletter)",
-      clinical: "Clinical (diagnóza + článek + newsletter)",
-      congress: "Congress (kongres + homepage mid)",
+      clinical: "Healthspan (rubrika + článek + newsletter)",
+      congress: "Číslo (homepage mid + mention v briefu)",
     },
   },
   de: {

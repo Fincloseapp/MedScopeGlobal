@@ -31,7 +31,7 @@ export const LONGEVITY_MEDIA_KIT = [
     interval: "issue" as const,
   },
   {
-    id: "cosmetics-hub",
+    id: "desk-partner",
     priceCzk: 22000,
     interval: "month" as const,
   },

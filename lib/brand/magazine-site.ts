@@ -124,6 +124,7 @@ export function magazineChromeForPath(pathname: string, search = ""): boolean {
   if (stripped.startsWith("/article/") || stripped === "/articles" || stripped.startsWith("/articles/")) {
     return true;
   }
+  if (stripped === "/inzerce" || stripped.startsWith("/inzerce/")) return true;
   return false;
 }
 
