@@ -98,8 +98,9 @@ export const FIGURE_CLIPS: Record<DiagramId, FigureClip> = {
     viewAngle: "side",
     plantFeet: true,
     prop: { kind: "mat", y: 166 },
-    a: J(82, 26, 82, 38, 82, 48, 82, 94, 74, 72, 78, 100, 84, 128, 80, 164, 98, 168),
-    b: J(88, 58, 84, 68, 80, 76, 64, 112, 104, 74, 128, 72, 104, 132, 80, 164, 98, 168),
+    // A stand tall; B deep squat — torso ~45°, arms forward at shoulder height (male-ref-v2).
+    a: J(82, 26, 82, 38, 82, 48, 82, 94, 72, 74, 74, 104, 84, 128, 80, 164, 98, 168),
+    b: J(90, 56, 84, 66, 78, 74, 60, 114, 108, 72, 132, 70, 106, 130, 80, 164, 98, 168),
   },
   hinge: {
     stance: "standing-side",
@@ -179,8 +180,9 @@ export const FIGURE_CLIPS: Record<DiagramId, FigureClip> = {
     viewAngle: "side",
     plantFeet: true,
     prop: { kind: "wall", x: 12 },
-    a: J(70, 58, 64, 68, 56, 76, 96, 110, 40, 80, 26, 78, 108, 134, 122, 164, 106, 168),
-    b: J(46, 82, 44, 90, 40, 98, 90, 120, 32, 102, 24, 98, 106, 140, 122, 164, 106, 168),
+    // A long lean, arms straight; B elbows bend, chest toward wall (female-ref-v2 wall push-up).
+    a: J(72, 54, 64, 64, 54, 72, 100, 108, 38, 76, 24, 74, 110, 132, 122, 164, 106, 168),
+    b: J(48, 78, 44, 88, 38, 96, 92, 118, 30, 100, 22, 96, 108, 138, 122, 164, 106, 168),
   },
   ankle: {
     stance: "standing-front",
@@ -211,8 +213,9 @@ export const FIGURE_CLIPS: Record<DiagramId, FigureClip> = {
     viewAngle: "side",
     plantFeet: true,
     prop: { kind: "mat", y: 124 },
-    a: J(40, 112, 54, 112, 70, 114, 108, 120, 86, 112, 102, 116, 132, 98, 150, 120, 162, 118),
-    b: J(42, 108, 56, 104, 72, 100, 116, 76, 92, 96, 112, 98, 136, 94, 150, 120, 162, 118),
+    // A supine knees bent; B hips lift to knee–shoulder line (male-ref-v2 glute bridge).
+    a: J(38, 114, 52, 114, 68, 116, 106, 122, 84, 114, 100, 118, 130, 100, 150, 120, 162, 118),
+    b: J(40, 108, 54, 102, 70, 98, 118, 72, 90, 94, 110, 96, 136, 92, 150, 120, 162, 118),
   },
   deadbug: {
     stance: "supine-side",
