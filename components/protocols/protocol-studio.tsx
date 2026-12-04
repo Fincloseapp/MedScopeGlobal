@@ -135,6 +135,25 @@ export function ProtocolStudio({
     setPendingTier(tier);
     setError(null);
     try {
+      // On vialongevita.com, OpenNext `/api/checkout/protocol` hits Workers Free
+      // Error 1102. Edge pay worker owns Stripe session create + cookie return.
+      const onVlv =
+        typeof window !== "undefined" &&
+        /(^|\.)vialongevita\.com$/i.test(window.location.hostname);
+      if (onVlv) {
+        const params = new URLSearchParams({
+          kind: "protocol",
+          tier,
+          locale,
+          next: `/${locale}/vialongevita/protokoly`,
+          gender: selection.gender,
+          age: selection.age,
+          env: selection.env,
+          goal: selection.goal,
+        });
+        window.location.href = `/api/vlv/checkout?${params.toString()}`;
+        return;
+      }
       const res = await fetch("/api/checkout/protocol", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
