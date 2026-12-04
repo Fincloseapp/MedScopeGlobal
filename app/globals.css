@@ -2132,12 +2132,17 @@
   place-items: center;
   width: 4.25rem;
   height: 4.25rem;
+  overflow: hidden;
   border-radius: 1.15rem;
-  background: #1c140c;
-  color: #f6f1e7;
-  font-family: Georgia, "Times New Roman", serif;
-  font-size: 1.05rem;
-  letter-spacing: 0.08em;
+  background: #021d33;
+  box-shadow: 0 8px 18px rgba(2, 29, 51, 0.22);
+}
+
+.vlv-app-dl-mark img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
 }
 
 .vlv-app-dl-copy {

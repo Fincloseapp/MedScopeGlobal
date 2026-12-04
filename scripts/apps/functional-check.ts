@@ -1060,6 +1060,58 @@ assert.ok(composeBriefSubject("cs", ["Světelný budík a spánek"]).startsWith(
 }
 file("public/assets/magazine/vialongevita-email-lockup.jpg");
 {
+  const pwaFiles = [
+    "public/vialongevita/manifest.webmanifest",
+    "public/protokoly-manifest.json",
+    "public/sw-vlv-flow.js",
+    "public/assets/vialongevita/icon-192.png",
+    "public/assets/vialongevita/icon-512.png",
+    "public/assets/vialongevita/icon-512-maskable.png",
+    "public/assets/vialongevita/apple-touch-icon.png",
+    "public/assets/vialongevita/install-og.png",
+    "public/assets/vialongevita/icon.svg",
+  ];
+  for (const rel of pwaFiles) file(rel);
+  const manifest = JSON.parse(
+    readFileSync(join(root, "public/vialongevita/manifest.webmanifest"), "utf8")
+  ) as {
+    name?: string;
+    short_name?: string;
+    start_url?: string;
+    theme_color?: string;
+    background_color?: string;
+    icons?: Array<{ src?: string; purpose?: string }>;
+  };
+  assert.equal(manifest.name, "ViaLongeVita Flow");
+  assert.equal(manifest.short_name, "VLV Flow");
+  assert.ok(manifest.start_url?.includes("/vialongevita/protokoly"));
+  assert.equal(manifest.theme_color, "#1c140c");
+  assert.equal(manifest.background_color, "#f6f1e7");
+  assert.ok(manifest.icons?.some((icon) => icon.src === "/assets/vialongevita/icon-512-maskable.png"));
+  assert.ok(
+    !JSON.stringify(manifest).toLowerCase().includes("medscope"),
+    "VLV PWA manifest must not mention MedScope"
+  );
+  const installSrc = readFileSync(join(root, "components/protocols/protocol-install.tsx"), "utf8");
+  assert.ok(installSrc.includes("/assets/vialongevita/icon-192.png"));
+  assert.ok(installSrc.includes("MAGAZINE_ORIGIN"));
+  assert.ok(installSrc.includes("/sw-vlv-flow.js"));
+  const protokolyMeta = readFileSync(join(root, "app/(public)/vialongevita/protokoly/page.tsx"), "utf8");
+  assert.ok(protokolyMeta.includes('applicationName: "ViaLongeVita Flow"'));
+  assert.ok(protokolyMeta.includes("/assets/vialongevita/install-og.png"));
+  assert.ok(protokolyMeta.includes('apple-mobile-web-app-title": "ViaLongeVita"'));
+  for (const rel of [
+    "public/assets/vialongevita/icon-192.png",
+    "public/assets/vialongevita/icon-512.png",
+    "public/assets/vialongevita/apple-touch-icon.png",
+  ]) {
+    const bytes = readFileSync(join(root, rel));
+    assert.ok(bytes.length > 400, `${rel} must be a real PNG mark`);
+    assert.equal(bytes[0], 0x89);
+    assert.equal(bytes[1], 0x50);
+  }
+}
+{
   assert.equal(EDITION_COVERS.length, 10);
   assert.ok(clustersForLocale("ja").includes("east-asia"));
   assert.ok(clustersForLocale("fr").includes("africa") && clustersForLocale("fr").includes("atlantic"));
