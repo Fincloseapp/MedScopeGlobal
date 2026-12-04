@@ -1,6 +1,6 @@
 import { createHmac } from "node:crypto";
 import { MAGAZINE } from "@/lib/brand/magazine";
-import { SITE } from "@/lib/config/site";
+import { MAGAZINE_ORIGIN } from "@/lib/brand/magazine-site";
 import { sendEmail } from "@/lib/email/engine";
 import { isSendGridConfigured } from "@/lib/email/sendgrid";
 import { isSmtpConfigured } from "@/lib/email/smtp";
@@ -83,18 +83,18 @@ export function newsletterUnsubUrl(email: string, locale: string): string {
     token,
     locale,
   });
-  return `${SITE.url}/api/newsletter/unsubscribe?${params.toString()}`;
+  return `${MAGAZINE_ORIGIN}/api/newsletter/unsubscribe?${params.toString()}`;
 }
 
 function magazineHome(locale: string): string {
-  return `${SITE.url}${buildLocalePath(locale, "/")}`;
+  return `${MAGAZINE_ORIGIN}${buildLocalePath(locale, "/")}`;
 }
 
 function articleHref(locale: string, slug: string): string {
   if (slug.startsWith("__pillar")) {
-    return `${SITE.url}${buildLocalePath(locale, "/verejnost/clanky")}`;
+    return `${MAGAZINE_ORIGIN}${buildLocalePath(locale, "/articles")}`;
   }
-  return `${SITE.url}${buildLocalePath(locale, `/article/${slug}`)}`;
+  return `${MAGAZINE_ORIGIN}${buildLocalePath(locale, `/article/${slug}`)}`;
 }
 
 function pillarBriefArticles(locale: string): BriefArticle[] {
@@ -140,7 +140,7 @@ function pickBriefProducts(articles: BriefArticle[], locale: string) {
 function briefHtml(locale: string, email: string, articles: BriefArticle[]): { subject: string; html: string; text: string } {
   const products = pickBriefProducts(articles, locale);
   const affiliateHtml = affiliateRowHtml(products, locale, (product) =>
-    `${SITE.url}${affiliateGoPath(product.id, locale, { carryLocale: true })}`
+    `${MAGAZINE_ORIGIN}${affiliateGoPath(product.id, locale, { carryLocale: true })}`
   );
   return briefInnerHtml({
     locale,

@@ -114,12 +114,17 @@ export function magazineShouldLeavePlatform(pathname: string): boolean {
   return !magazineAllowsPath(pathname);
 }
 
-/** Magazine chrome on the issue, the salon, and paper reading — not on the portal home. */
+/** Magazine chrome on the issue, the salon, paper articles, and reading — not the portal home. */
 export function magazineChromeForPath(pathname: string, search = ""): boolean {
   const { pathname: stripped } = resolveLocalePath(pathname);
   const params = new URLSearchParams(search.startsWith("?") ? search.slice(1) : search);
   if (params.get("z") === "vlv" || params.get("cteni") === "1") return true;
-  return stripped === "/vialongevita" || stripped.startsWith("/vialongevita/");
+  if (stripped === "/vialongevita" || stripped.startsWith("/vialongevita/")) return true;
+  // Article routes must keep magazine header/footer (soft-nav + localhost previews).
+  if (stripped.startsWith("/article/") || stripped === "/articles" || stripped.startsWith("/articles/")) {
+    return true;
+  }
+  return false;
 }
 
 /** Longevity magazine keeps public stories. Physician desks and faculty tracks stay on the portal. */
@@ -214,7 +219,8 @@ export function magazineIssueCopy(locale?: string | null) {
       legalMedical:
         "Texty jsou vzdělávací. Nenahrazují vyšetření ani radu lékaře. U článku je, kdo ho připravil, a odkaz na zdroj.",
       operatorNote:
-        "Provozuje Al Synaptica Research Institute s.r.o. Stejný vydavatel vydává i MedScopeGlobal.com.",
+        "Provozuje Al Synaptica Research Institute s.r.o. na vialongevita.com. Portál MedScopeGlobal.com je stejného vydavatele.",
+      tiktokNav: "TikTok #vialongevita",
       privacy: "Ochrana soukromí",
       cookies: "Soubory cookies",
       contact: "Kontakt",
@@ -291,7 +297,8 @@ export function magazineIssueCopy(locale?: string | null) {
     legalMedical:
       "These texts are educational. They do not replace an examination or a physician’s advice. Each story names who prepared it and links a source.",
     operatorNote:
-      "Published by Al Synaptica Research Institute s.r.o. The same publisher also publishes MedScopeGlobal.com.",
+      "Published by Al Synaptica Research Institute s.r.o. on vialongevita.com. MedScopeGlobal.com is the same publisher’s portal.",
+    tiktokNav: "TikTok #vialongevita",
     privacy: "Privacy",
     cookies: "Cookies",
     contact: "Contact",
@@ -299,6 +306,10 @@ export function magazineIssueCopy(locale?: string | null) {
     imprint: "Publisher details",
   };
 }
+
+/** Public TikTok hashtag for the magazine brand. */
+export const MAGAZINE_TIKTOK_TAG_URL = "https://www.tiktok.com/tag/vialongevita";
+export const MAGAZINE_TIKTOK_ACCOUNT_URL = "https://www.tiktok.com/@vialongevita";
 
 export const MAGAZINE_DESKS = [
   { q: "spánek", cs: "Spánek", en: "Sleep" },

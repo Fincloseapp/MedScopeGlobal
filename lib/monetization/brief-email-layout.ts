@@ -1,11 +1,14 @@
 import { MAGAZINE } from "@/lib/brand/magazine";
 import {
+  MAGAZINE_ORIGIN,
+  MEDSCOPE_ORIGIN,
+} from "@/lib/brand/magazine-site";
+import {
   editionCoverAbsoluteUrl,
   editionCoverAlt,
   isoWeekSeed,
   pickEditionCover,
 } from "@/lib/brand/edition-covers";
-import { SITE } from "@/lib/config/site";
 import { newsletterTopicCover } from "@/lib/v23/newsletter/topic-covers";
 import { formatPublicDate } from "@/lib/i18n/format-date";
 import { getNewsletterCopy } from "@/lib/i18n/newsletter-copy";
@@ -28,8 +31,9 @@ function escapeHtml(value: string): string {
     .replace(/"/g, "&quot;");
 }
 
+/** Lockup always served from the magazine apex so headers say vialongevita.com. */
 export function magazineLockupUrl(): string {
-  return `${SITE.url}${MAGAZINE.emailLockup}`;
+  return `${MAGAZINE_ORIGIN}${MAGAZINE.emailLockup}`;
 }
 
 const NAVY = "#021d33";
@@ -40,11 +44,13 @@ const RULE = "#d5e4f0";
 
 export function editionHeroHtml(locale: string, seed?: string): string {
   const cover = pickEditionCover(locale, seed ?? isoWeekSeed());
-  const src = editionCoverAbsoluteUrl(cover);
+  const src = editionCoverAbsoluteUrl(cover, MAGAZINE_ORIGIN);
   const alt = editionCoverAlt(locale);
   return `<tr>
           <td align="center" style="background:${NAVY};padding:0;line-height:0;">
-            <img src="${escapeHtml(src)}" alt="${escapeHtml(alt)}" width="600" style="display:block;width:100%;max-width:600px;height:auto;border:0;outline:none;" />
+            <a href="${escapeHtml(MAGAZINE_ORIGIN)}" style="text-decoration:none;border:0;">
+              <img src="${escapeHtml(src)}" alt="${escapeHtml(alt)}" width="600" style="display:block;width:100%;max-width:600px;height:auto;border:0;outline:none;" />
+            </a>
           </td>
         </tr>`;
 }
@@ -59,6 +65,8 @@ export function emailShell(input: {
   const chrome = briefChrome(input.locale);
   const lockup = magazineLockupUrl();
   const kicker = input.kicker ?? chrome.edition;
+  const magazineHost = MAGAZINE_ORIGIN.replace(/^https:\/\//, "");
+  const platformHost = MEDSCOPE_ORIGIN.replace(/^https:\/\//, "");
   const html = `<!doctype html>
 <html lang="${escapeHtml(input.locale)}">
 <head>
@@ -74,9 +82,19 @@ export function emailShell(input: {
       <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#ffffff;border-radius:6px;overflow:hidden;border:1px solid ${RULE};">
         <tr>
           <td align="center" style="background:${NAVY};padding:0;line-height:0;">
-            <a href="${escapeHtml(SITE.url)}" style="text-decoration:none;border:0;">
-              <img src="${escapeHtml(lockup)}" alt="${escapeHtml(MAGAZINE.name)}" width="600" height="170" style="display:block;width:100%;max-width:600px;height:auto;border:0;outline:none;" />
+            <a href="${escapeHtml(MAGAZINE_ORIGIN)}" style="text-decoration:none;border:0;">
+              <img src="${escapeHtml(lockup)}" alt="${escapeHtml(MAGAZINE.name)} · ${escapeHtml(magazineHost)}" width="600" height="170" style="display:block;width:100%;max-width:600px;height:auto;border:0;outline:none;" />
             </a>
+          </td>
+        </tr>
+        <tr>
+          <td align="center" style="background:${NAVY};padding:10px 28px 4px;">
+            <p style="margin:0;font-family:Arial,Helvetica,sans-serif;font-size:15px;font-weight:700;letter-spacing:0.04em;color:#f6f1e7;">
+              <a href="${escapeHtml(MAGAZINE_ORIGIN)}" style="color:#f6f1e7;text-decoration:none;">${escapeHtml(magazineHost)}</a>
+            </p>
+            <p style="margin:6px 0 0;font-family:Arial,Helvetica,sans-serif;font-size:10px;letter-spacing:0.08em;text-transform:uppercase;color:#7a93a8;">
+              <a href="${escapeHtml(MEDSCOPE_ORIGIN)}" style="color:#7a93a8;text-decoration:none;">${escapeHtml(platformHost)}</a>
+            </p>
           </td>
         </tr>
         ${editionHeroHtml(input.locale)}
@@ -94,7 +112,13 @@ export function emailShell(input: {
         <tr>
           <td style="padding:18px 28px 28px;font-family:Arial,Helvetica,sans-serif;font-size:12px;line-height:1.65;color:${MUTED};">
             <p style="margin:0 0 8px;">${escapeHtml(copy.footer)}</p>
-            <p style="margin:0;color:#94a3b8;">${escapeHtml(chrome.brandLine)}</p>
+            <p style="margin:0 0 6px;font-size:14px;font-weight:700;color:${NAVY};">
+              <a href="${escapeHtml(MAGAZINE_ORIGIN)}" style="color:${NAVY};text-decoration:none;">${escapeHtml(magazineHost)}</a>
+            </p>
+            <p style="margin:0;font-size:10px;color:#94a3b8;">
+              <a href="${escapeHtml(MEDSCOPE_ORIGIN)}" style="color:#94a3b8;text-decoration:none;">${escapeHtml(platformHost)}</a>
+              · ${escapeHtml(chrome.brandLine)}
+            </p>
           </td>
         </tr>
       </table>
@@ -102,7 +126,7 @@ export function emailShell(input: {
   </table>
 </body>
 </html>`;
-  const text = `${MAGAZINE.name} — ${kicker}\n\n${input.preheader}\n\n${input.inner.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim()}`;
+  const text = `${MAGAZINE.name} — ${magazineHost}\n${kicker}\n\n${input.preheader}\n\n${input.inner.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim()}\n\n${magazineHost}\n(${platformHost})`;
   return { html, text };
 }
 
@@ -113,7 +137,7 @@ function articleCoverAbs(article: BriefArticle): string {
     publicTopic: article.public_topic,
     seed: article.slug,
   });
-  return path.startsWith("http") ? path : `${SITE.url}${path}`;
+  return path.startsWith("http") ? path : `${MAGAZINE_ORIGIN}${path}`;
 }
 
 function productLabel(product: AffiliateProduct, locale: string): { name: string; description: string } {
@@ -134,7 +158,9 @@ export function affiliateRowHtml(
   const rows = products.slice(0, 2).map((product) => {
     const label = productLabel(product, locale);
     const go = hrefFor(product);
-    const image = product.imageUrl.startsWith("http") ? product.imageUrl : `${SITE.url}${product.imageUrl}`;
+    const image = product.imageUrl.startsWith("http")
+      ? product.imageUrl
+      : `${MAGAZINE_ORIGIN}${product.imageUrl}`;
     return `<tr>
       <td style="padding:0 0 14px;vertical-align:top;width:72px;">
         <a href="${escapeHtml(go)}" style="text-decoration:none;">

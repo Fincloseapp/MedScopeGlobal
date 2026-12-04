@@ -35,6 +35,7 @@ export type DisplayArticle = ArticleWithRelations & {
   syndicatedFromLocale?: string | null;
   /** Listing-only date for resurfaced evergreen cards. Article pages keep published_at. */
   listing_published_at?: string | null;
+  monthly_issue_rank?: number | null;
 };
 
 function attachEditorialDisplay(

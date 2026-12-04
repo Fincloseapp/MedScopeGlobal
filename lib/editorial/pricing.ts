@@ -53,12 +53,7 @@ function editorialCharge(
   return convertCzkToCharge(czk, locale, region);
 }
 
-/** Banner / headline — whole majors so “jen za 25 Kč / 1 €” stays a small figure. */
-export function editorialMonthlyBannerPrice(
-  locale?: string | null,
-  region?: string | null
-): string {
-  const charge = editorialMonthlyCharge(locale, region);
+function editorialBannerPrice(charge: ChargeAmount, locale?: string | null): string {
   try {
     return new Intl.NumberFormat(intlLocaleFor(locale), {
       style: "currency",
@@ -69,6 +64,22 @@ export function editorialMonthlyBannerPrice(
   } catch {
     return charge.formatted;
   }
+}
+
+/** Banner / headline — whole majors so “jen za 25 Kč / 1 €” stays a small figure. */
+export function editorialMonthlyBannerPrice(
+  locale?: string | null,
+  region?: string | null
+): string {
+  return editorialBannerPrice(editorialMonthlyCharge(locale, region), locale);
+}
+
+/** Whole-major annual figure in the same currency as the monthly banner. */
+export function editorialAnnualBannerPrice(
+  locale?: string | null,
+  region?: string | null
+): string {
+  return editorialBannerPrice(editorialAnnualCharge(locale, region), locale);
 }
 
 /** Editorial month — 25 Kč on /cs, €1 / $1 / £1 abroad. */
