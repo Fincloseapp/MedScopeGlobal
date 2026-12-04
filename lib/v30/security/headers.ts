@@ -9,7 +9,7 @@ const CSP = [
   "font-src 'self' data:",
   "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.stripe.com https://serve.affiliate.heureka.cz https://*.googlesyndication.com https://*.google.com https://*.google.cz https://*.doubleclick.net https://*.adtrafficquality.google https://www.google-analytics.com https://*.google-analytics.com https://analytics.google.com https://www.googletagmanager.com",
   "media-src 'self' blob: data: https://*.supabase.co https://storage.googleapis.com https://www.w3schools.com https:",
-  "frame-src 'self' https://js.stripe.com https://www.youtube.com https://player.vimeo.com https://*.googlesyndication.com https://*.doubleclick.net https://tpc.googlesyndication.com https://www.google.com https://www.googletagmanager.com https://*.adtrafficquality.google https://fundingchoicesmessages.google.com",
+  "frame-src 'self' https://js.stripe.com https://www.youtube.com https://player.vimeo.com https://www.tiktok.com https://*.tiktok.com https://*.googlesyndication.com https://*.doubleclick.net https://tpc.googlesyndication.com https://www.google.com https://www.googletagmanager.com https://*.adtrafficquality.google https://fundingchoicesmessages.google.com",
   "worker-src 'self' blob:",
   "child-src 'self' blob: https://*.googlesyndication.com https://*.doubleclick.net https://*.adtrafficquality.google https://www.google.com",
   "object-src 'none'",
