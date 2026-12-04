@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { MAGAZINE } from "@/lib/brand/magazine";
 import { magazineIssueCopy } from "@/lib/brand/magazine-site";
-import { editorialAnnualBannerPrice, editorialMonthlyBannerPrice } from "@/lib/editorial/pricing";
+import { editorialAnnualCharge, editorialMonthlyBannerPrice } from "@/lib/editorial/pricing";
 import { localizePublicHref } from "@/lib/i18n/nav-copy";
 
 /**
@@ -19,6 +19,10 @@ function vlvCheckoutHref(locale: "cs" | "en", interval: "month" | "year", return
   return `/api/vlv/checkout?${params.toString()}`;
 }
 
+function annualBannerPrice(locale?: string | null, region?: string | null): string {
+  return editorialAnnualCharge(locale, region).formatted;
+}
+
 export function MagazinePublicSubscribe({
   locale,
   region,
@@ -30,9 +34,9 @@ export function MagazinePublicSubscribe({
 }) {
   const copy = magazineIssueCopy(locale);
   const month = editorialMonthlyBannerPrice(locale, region);
-  const year = editorialAnnualBannerPrice(locale, region);
+  const year = annualBannerPrice(locale, region);
   const href = (path: string) => localizePublicHref(path, locale);
-  const rules = copy.rules.map((line) => line.replace("{month}", month).replace("{year}", year));
+  const rules = copy.rules.map((line: string) => line.replace("{month}", month).replace("{year}", year));
   const cs = !locale || locale === "cs" || locale.startsWith("cs");
   const magLocale = cs ? "cs" : "en";
 
