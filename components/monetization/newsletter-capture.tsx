@@ -14,6 +14,10 @@ type Props = {
   segment?: "public" | "doctors";
   variant?: "card" | "compact" | "followup";
   className?: string;
+  title?: string;
+  body?: string;
+  cta?: string;
+  privacy?: string;
 };
 
 export function NewsletterCapture({
@@ -22,6 +26,10 @@ export function NewsletterCapture({
   segment = "public",
   variant = "card",
   className = "",
+  title,
+  body,
+  cta,
+  privacy,
 }: Props) {
   const router = useRouter();
   const copy = getRevenueCopy(locale);
@@ -102,7 +110,7 @@ export function NewsletterCapture({
         disabled={status === "loading"}
         className="inline-flex h-11 shrink-0 items-center justify-center rounded-full bg-[#005B96] px-5 text-sm font-semibold text-white hover:bg-[#004a7a] disabled:opacity-60"
       >
-        {copy.newsletterCta}
+        {cta || copy.newsletterCta}
       </button>
     </form>
   );
@@ -119,10 +127,10 @@ export function NewsletterCapture({
   if (variant === "compact") {
     return (
       <div className={className}>
-        <p className="text-sm font-semibold text-[#021d33]">{copy.newsletterTitle}</p>
-        <p className="mt-1 text-xs text-slate-600">{copy.newsletterBody}</p>
+        <p className="text-sm font-semibold text-[#021d33]">{title || copy.newsletterTitle}</p>
+        <p className="mt-1 text-xs text-slate-600">{body || copy.newsletterBody}</p>
         {form}
-        <p className="mt-2 text-[11px] text-slate-500">{copy.newsletterPrivacy}</p>
+        <p className="mt-2 text-[11px] text-slate-500">{privacy || copy.newsletterPrivacy}</p>
         {message ? (
           <p className="mt-2 text-xs text-emerald-800" role="status">
             {message}
@@ -159,11 +167,11 @@ export function NewsletterCapture({
         id={`nl-title-${source}`}
         className="mt-1 font-display text-xl font-semibold text-[#021d33]"
       >
-        {copy.newsletterTitle}
+        {title || copy.newsletterTitle}
       </h2>
-      <p className="mt-1 max-w-2xl text-sm text-slate-600">{copy.newsletterBody}</p>
+      <p className="mt-1 max-w-2xl text-sm text-slate-600">{body || copy.newsletterBody}</p>
       {form}
-      <p className="mt-2 text-xs text-slate-500">{copy.newsletterPrivacy}</p>
+      <p className="mt-2 text-xs text-slate-500">{privacy || copy.newsletterPrivacy}</p>
       {message ? (
         <p className="mt-2 text-sm text-emerald-800" role="status">
           {message}

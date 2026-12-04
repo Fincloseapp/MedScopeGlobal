@@ -17,11 +17,16 @@ import {
 } from "@/lib/editorial/pricing";
 import { localizePublicHref } from "@/lib/i18n/nav-copy";
 import { isLongevityArticle, isNovinkyArticle } from "@/lib/v271/news-desks";
-import type { MagazineMonthlyIssueRow } from "@/types/database";
+import type { MagazineMonthlyIssueRow, MagazineMonthlyIssueTocItem } from "@/types/database";
 import { VlvTikTokEmbed } from "@/components/magazine/vlv-tiktok-embed";
 
 function storyHref(slug: string, locale: string) {
   return localizePublicHref(`/article/${slug}?cteni=1`, locale);
+}
+
+function monthlyTocItems(issue: MagazineMonthlyIssueRow | null | undefined): MagazineMonthlyIssueTocItem[] {
+  const toc = issue?.toc_json;
+  return Array.isArray(toc) ? (toc as MagazineMonthlyIssueTocItem[]) : [];
 }
 
 export function LuxuryMagazineIssue({
@@ -52,10 +57,11 @@ export function LuxuryMagazineIssue({
     "stres-odolnost",
   ];
   const later = ["zdravy-spanek", "vyziva-bez-extremu", "demo-dlouhovekost-healthspan-zaklady", "demo-novinky"];
+  const toc = monthlyTocItems(monthlyIssue);
   const monthlyRanks = new Map<string, number>();
-  if (cs && monthlyIssue && Array.isArray(monthlyIssue.toc_json)) {
-    for (const item of monthlyIssue.toc_json) {
-      if (item?.slug) monthlyRanks.set(item.slug, item.position);
+  if (cs && toc.length > 0) {
+    for (const item of toc) {
+      if (item.slug) monthlyRanks.set(item.slug, item.position);
     }
   }
   const issueRank = (article: DisplayArticle) => {
@@ -70,8 +76,8 @@ export function LuxuryMagazineIssue({
     (a, b) => issueRank(a) - issueRank(b) || String(b.published_at ?? "").localeCompare(String(a.published_at ?? ""))
   );
   const tocItems =
-    cs && monthlyIssue && Array.isArray(monthlyIssue.toc_json) && monthlyIssue.toc_json.length >= 4
-      ? monthlyIssue.toc_json.slice(0, 6).map((item) => ({
+    cs && toc.length >= 4
+      ? toc.slice(0, 6).map((item) => ({
           key: item.articleId || item.slug,
           slug: item.slug,
           title: item.title,

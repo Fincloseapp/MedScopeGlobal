@@ -30,6 +30,12 @@ export interface Category {
   created_at: string;
 }
 
+export interface EditorialSourceRef {
+  title: string;
+  url: string;
+  publisher: string;
+}
+
 export interface Article {
   id: string;
   title: string;
@@ -53,8 +59,57 @@ export interface Article {
   meta_description?: string | null;
   ai_generated?: boolean | null;
   metadata?: Record<string, unknown> | null;
+  paid_protocol?: string | null;
+  marketplace_tag?: string | null;
+  is_monthly_issue?: boolean;
+  monthly_issue_key?: string | null;
+  monthly_issue_rank?: number | null;
+  sponsor?: string | null;
+  editorial_category?: string | null;
+  editorial_sources?: EditorialSourceRef[] | null;
   created_at: string;
   updated_at: string | null;
+}
+
+export interface MagazineMonthlyIssueTocItem {
+  position: number;
+  articleId: string;
+  slug: string;
+  title: string;
+  category: string;
+  perex: string;
+}
+
+export interface MagazineMonthlyIssueRow {
+  id: string;
+  issue_key: string;
+  title: string;
+  editorial_intro: string;
+  toc_json: MagazineMonthlyIssueTocItem[];
+  newsletter_subject: string;
+  newsletter_preview: string;
+  newsletter_html: string;
+  subscriber_count: number;
+  newsletter_ready_at: string;
+  newsletter_sent_at: string | null;
+  published_at: string;
+  created_at: string;
+}
+
+export interface MagazineRubricSponsorRow {
+  id: string;
+  rubric_key: string;
+  rubric_label: string;
+  partner_name: string;
+  tagline: string;
+  cta_label: string;
+  target_url: string;
+  logo_url: string | null;
+  active: boolean;
+  starts_at: string | null;
+  ends_at: string | null;
+  created_at: string;
+  updated_at: string;
 }
 
 export interface ArticleWithRelations extends Article {
