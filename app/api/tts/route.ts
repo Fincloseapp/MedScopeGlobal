@@ -1,7 +1,12 @@
 import { NextResponse } from "next/server";
-import { synthesizeCzechEdgeTts, isEdgeTtsAvailable } from "@/lib/tts/edge-tts-czech";
+import {
+  synthesizeCzechEdgeTts,
+  isEdgeTtsAvailable,
+  edgeVoiceForLocale,
+} from "@/lib/tts/edge-tts-czech";
 import { naturalizeCzechForSpeech } from "@/lib/tts/naturalize-czech";
 import { prepareArticleForSpeech } from "@/lib/tts/prepare-for-speech";
+import { resolveSpeechLang, speechLangPrimary } from "@/lib/tts/voice-picker";
 import { ttsResponseHeaders } from "@/lib/v41/ai/tts-engine";
 
 export const dynamic = "force-dynamic";
@@ -16,11 +21,12 @@ export async function GET() {
     {
       ok: true,
       provider: "web_speech",
-      neuralProvider: isEdgeTtsAvailable() ? "edge_tts_czech" : null,
+      neuralProvider: isEdgeTtsAvailable() ? "edge_tts" : null,
+      endpoint: "api.msedgeservices.com",
       locale: "cs-CZ",
       defaultLang: "cs-CZ",
       voices: ["cs-CZ-VlastaNeural", "cs-CZ-AntoninNeural"],
-      message: "České neuralní hlasy (Edge TTS) + Web Speech cs-CZ fallback",
+      message: "Locale neural Edge TTS + Web Speech fallback",
     },
     { headers: ttsResponseHeaders() }
   );
@@ -34,7 +40,7 @@ type Body = {
   gender?: string;
 };
 
-/** Synthesize native Czech neural speech (Vlasta / Antonín). */
+/** Synthesize locale-matched neural speech (Czech Vlasta/Antonín, etc.). */
 export async function POST(request: Request) {
   let body: Body = {};
   try {
@@ -54,38 +60,45 @@ export async function POST(request: Request) {
     );
   }
 
+  const lang = resolveSpeechLang(body.lang ?? "cs-CZ");
+  const primary = speechLangPrimary(lang);
+
   const prepared =
     prepareArticleForSpeech(
       { title: body.title, content: raw },
-      { withBroadcastIntro: false, withClosing: false }
+      { withBroadcastIntro: false, withClosing: false, locale: lang }
     ) || raw;
 
-  const spoken = naturalizeCzechForSpeech(prepared).slice(0, 3500);
+  const spoken =
+    primary === "cs" || primary === "sk"
+      ? naturalizeCzechForSpeech(prepared).slice(0, 3500)
+      : prepared.slice(0, 3500);
+
   const gender = body.gender === "male" ? "male" : "female";
+  const voice = edgeVoiceForLocale(lang, gender);
 
   try {
     if (!isEdgeTtsAvailable()) {
       throw new Error("Edge TTS unavailable in this runtime");
     }
-    const audio = await synthesizeCzechEdgeTts(spoken, { gender });
+    const audio = await synthesizeCzechEdgeTts(spoken, { gender, lang, voice });
     return new Response(new Uint8Array(audio), {
       status: 200,
       headers: {
         ...ttsResponseHeaders("audio/mpeg"),
         "Content-Type": "audio/mpeg",
-        "X-TTS-Provider": "edge_tts_czech",
-        "X-TTS-Locale": "cs-CZ",
-        "X-TTS-Voice": gender === "male" ? "cs-CZ-AntoninNeural" : "cs-CZ-VlastaNeural",
+        "X-TTS-Provider": "edge_tts",
+        "X-TTS-Locale": lang,
+        "X-TTS-Voice": voice,
       },
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Edge TTS failed";
-    // Keep 200 for smoke checks; client falls back to Web Speech cs-CZ.
     return NextResponse.json(
       {
         ok: false,
         provider: "web_speech",
-        locale: "cs-CZ",
+        locale: lang,
         text: spoken,
         message,
       },

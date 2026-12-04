@@ -27,7 +27,7 @@ export function ArticleTtsButton({ excerpt, title, content, locale = "cs" }: Pro
   const speechLang = resolveSpeechLang(locale);
   const text = prepareArticleForSpeech(
     { title, excerpt, content },
-    { locale: speechLang }
+    { locale: speechLang, brand: "vialongevita" }
   );
   if (!text) return null;
   const primary = speechLang.toLowerCase().split("-")[0] ?? "cs";

@@ -51,18 +51,19 @@ export const SPOKEN_BRAND_VLV = "Via Longe Vita";
 export type SpeechBrand = "medscope" | "vialongevita";
 
 function detectSpeechBrand(): SpeechBrand {
-  if (typeof window === "undefined") return "medscope";
+  if (typeof window === "undefined") return "vialongevita";
   try {
     const host = window.location.hostname.replace(/^www\./, "").toLowerCase();
     if (host === "vialongevita.com" || host.includes("vialongevita")) return "vialongevita";
     const path = window.location.pathname;
     const search = window.location.search;
     if (/\/vialongevita(\/|$)/i.test(path)) return "vialongevita";
+    if (/\/article(\/|$)/i.test(path)) return "vialongevita";
     if (/[?&](z=vlv|cteni=1)/i.test(search)) return "vialongevita";
   } catch {
     /* ignore */
   }
-  return "medscope";
+  return "vialongevita";
 }
 
 function spokenBrand(brand: SpeechBrand): string {
