@@ -1,0 +1,344 @@
+{
+  "nav": "Longevity guide",
+  "metaTitle": "ViaLongeVita movement protocols — for a long life in good health",
+  "metaDescription": "ViaLongeVita movement protocols for a long life in good health. Four weeks by age and setting. The first two sessions are open.",
+  "kicker": "ViaLongeVita",
+  "title": "Movement protocols",
+  "hook": "For a long life in good health",
+  "lead": "Four weeks of movement you can actually keep. Each exercise shows how many times to do it, how hard to try, and when to rest. The first two sessions are open, so you can see if the plan fits.",
+  "disclaimer": "Al Synaptica Research Institute s.r.o., company ID 06024963 · vialongevita.com. This is education, not an examination or a treatment. Stop at once if a joint hurts sharply, you feel dizzy, or you feel pressure or tightness in the chest.",
+  "filters": {
+    "gender": "Sex",
+    "age": "Age group",
+    "env": "Setting",
+    "goal": "Goal"
+  },
+  "gender": {
+    "female": "Female",
+    "male": "Male"
+  },
+  "age": {
+    "18-39": "18–39",
+    "40-59": "40–59",
+    "60+": "60+"
+  },
+  "ageTitle": {
+    "18-39": "Strength and fitness in reserve",
+    "40-59": "Muscle, steady bones and a calm back",
+    "60+": "Sure steps and balance"
+  },
+  "env": {
+    "bodyweight": "At home, no equipment",
+    "dumbbells": "At home, with dumbbells",
+    "gym": "At the gym"
+  },
+  "goal": {
+    "longevity": "More health, overall",
+    "spine": "Back and easy movement",
+    "vo2": "Breath and heart"
+  },
+  "notes": {
+    "female": "For women we keep the knee in line. After forty we add moves that suit the bones of the hip and back.",
+    "male": "For men we add grip and short efforts for breath and heart, when age allows. Pressure in the chest means stop, not another round.",
+    "18-39": "You build strength, longer easy movement and short faster pieces. Desk posture comes back with a move at the wall.",
+    "40-59": "We look after muscle, hips and the back. The pace is one you can repeat next week.",
+    "60+": "Standing up from a chair, balance on one leg and a brisk walk. A hand on the wall is welcome.",
+    "bodyweight": "A floor, a chair and a wall are enough. A towel in a doorway stands in for a machine.",
+    "dumbbells": "The dumbbell should be light enough for eight clean reps. If your back rounds, it is heavy.",
+    "gym": "Machines guide the movement. A big barbell is not required. Your back has support.",
+    "longevity": "The week puts strength, heart, grip and the back together. No day should feel like a punishment.",
+    "spine": "The focus is hips, chest and a calm breath. Hard fast intervals are not in this plan.",
+    "vo2": "Day 2 is for the heart: longer easy movement and short faster pieces, matched to age. Sharp chest pain ends the session."
+  },
+  "weeks": [
+    "Week 1 — learn the movement",
+    "Week 2 — add a little",
+    "Week 3 — a bit more effort",
+    "Week 4 — keep it"
+  ],
+  "weekLead": [
+    "You learn the position. The load is light and the breath stays easy.",
+    "You add a few reps or a minute of walking. The movement should stay clean even when you are tired.",
+    "You try one step harder. A sharp pain in a joint ends the set.",
+    "We ease off a little. You keep what you can repeat next month."
+  ],
+  "days": [
+    "Day 1 — legs and bones",
+    "Day 2 — heart and breath",
+    "Day 3 — arms and grip",
+    "Day 4 — back, balance, walking"
+  ],
+  "sets": "How many",
+  "rpe": "Effort 1–10",
+  "rest": "Rest",
+  "cue": "How to stand",
+  "free": "A sample",
+  "locked": "Rest of the plan",
+  "paywallTitle": "Continue with your plan",
+  "paywallBody": "The first two sessions are open, so you can see how the plan feels. The other days and weeks 2 to 4 open after you pay. Card, Apple Pay or Google Pay.",
+  "checkout": "Continue",
+  "checkoutPending": "Opening payment…",
+  "checkoutError": "The payment page did not open. Please try once more.",
+  "unlocked": "Your plan is open until",
+  "tiers": [
+    {
+      "id": "pass24",
+      "name": "For 24 hours",
+      "detail": "The whole selected plan for one day"
+    },
+    {
+      "id": "pass7",
+      "name": "For 7 days",
+      "detail": "A week of every training day"
+    },
+    {
+      "id": "protocol30",
+      "name": "The full month",
+      "detail": "Four weeks, four days a week"
+    },
+    {
+      "id": "proAnnual",
+      "name": "PRO for a year",
+      "detail": "A year of every movement protocol. It renews after 12 months. You can cancel from the Stripe email."
+    }
+  ],
+  "mediflow": "Save to Flow",
+  "mediflowDone": "Today is in Flow",
+  "streak": "{n} days in a row, out of 14",
+  "openJournal": "ViaLongeVita Flow",
+  "promoKicker": "For this article",
+  "promoTitle": "Four weeks of movement that follow this piece",
+  "promoBody": "The same idea as the article, written out day by day. The first two sessions are open.",
+  "promoCta": "I want this plan",
+  "startPose": "Start",
+  "endPose": "Finish",
+  "diagramLabel": "Anatomical diagram",
+  "dossier": {
+    "moduleKicker": "Your plan",
+    "moduleTitle": "A few details, and the plan is yours",
+    "moduleBody": "Height, weight and age are enough to start. From them we build the training, an energy estimate and a sample plate. It is an estimate for you, not a medical finding and not a plan for everyone.",
+    "daysTitle": "Your training days",
+    "install": "Save to your phone",
+    "installed": "It is on your home screen",
+    "installIos": "On iPhone, tap Share, then Add to Home Screen.",
+    "installHint": "Phone, tablet or computer. Chrome opens the prompt itself. Otherwise look in the browser menu.",
+    "formTitle": "Tell us about you",
+    "formLead": "The closer the numbers, the better the plan fits. This is not a diagnosis and not an order about what to eat.",
+    "height": "Height (cm)",
+    "weight": "Weight (kg)",
+    "target": "Target weight (kg)",
+    "age": "Age (years)",
+    "sleep": "Sleep (hours)",
+    "activity": "Activity outside work",
+    "activityLow": "Little movement",
+    "activityModerate": "Regular movement",
+    "activityHigh": "A lot of movement",
+    "shape": "Body shape",
+    "shapeNarrow": "Narrower",
+    "shapeBalanced": "Balanced",
+    "shapeWider": "Wider at the waist",
+    "work": "Type of work",
+    "workDesk": "Desk",
+    "workMixed": "Mixed",
+    "workPhysical": "Physical work",
+    "aim": "Another aim",
+    "aimPlaceholder": "For example a calmer back, or stairs that feel steadier",
+    "save": "Calculate my plan",
+    "invalid": "Height 140–220 cm, weight and target 40–220 kg, age 18–90, sleep 4–12 hours.",
+    "bmi": "BMI",
+    "bmiNote": "BMI is weight relative to height. It does not say how much of that weight is muscle, and it is not a diagnosis.",
+    "bands": {
+      "under": "under 18.5",
+      "range": "18.5–24.9",
+      "over": "25–29.9",
+      "high": "30 and above"
+    },
+    "spend": "Estimated use",
+    "intake": "Orienting intake",
+    "kcal": "kcal",
+    "energyTitle": "Daily energy",
+    "energyBody": "Use is an estimate from the Mifflin–St Jeor equation and an activity factor. One person can sit hundreds of kilocalories away from it. It is not an order about how much to eat.",
+    "directionLose": "The target weight is lower. The plan takes at most 400 kcal off the estimate and does not go under the floor we show here only as a caution.",
+    "directionGain": "The target weight is higher. The plan adds about 250 kcal. Strength in the protocol comes before the size of the plate.",
+    "directionHold": "The target is close to the current weight, or a cut would not be appropriate. Intake stays near the estimate.",
+    "notesTitle": "What changes for you",
+    "note": {
+      "desk": "Desk work: the wall and chest day stays in the protocol even when the main aim is fitness.",
+      "mixed": "Mixed work: the table of sets stays. Do not let an interval day repeat the hardest hour of the job.",
+      "physical": "Physical work already carries part of the load. The protocol does not add another hard day on top.",
+      "sleepLow": "Sleep under 7 hours: the RPE in the table is one step lower. Do not add extra intervals.",
+      "sleepOk": "Sleep of 7 hours or more: the RPE in the table stands as written.",
+      "bmiUnder": "BMI under 18.5: no calorie cut. If the target weight is lower, the plan does not follow it.",
+      "bmiRange": "BMI 18.5–24.9: energy follows the target weight, training follows the age group.",
+      "bmiOver": "BMI 25–29.9: walking and a range that does not hurt come before jumps. This protocol has no jumps.",
+      "bmiHigh": "BMI 30 and above: the rest in the table is 30 seconds longer. A hand on the wall for balance is fine.",
+      "shapeNarrow": "A narrower build: the emphasis on strength and grip is a reserve, not a remark about appearance.",
+      "shapeBalanced": "A balanced build: shape alone does not change the dose.",
+      "shapeWider": "A wider waist: walking and hip stability have a place in the week. It is not a fault.",
+      "lowBmiNoCut": "A lower target weight is not written into the energy figure when BMI is under 18.5."
+    },
+    "aimLine": "The other aim you wrote sits on the plan: {aim}",
+    "plateTitle": "A sample plate",
+    "plateBody": "Half vegetables, a quarter protein, a quarter starch, and fat about the size of a thumb. This is an educational sketch, not a menu to copy onto everyone.",
+    "meals": [
+      "Breakfast: protein and a piece of bread or fruit. The amount follows the orienting intake.",
+      "Lunch: vegetables on half the plate, protein, starch.",
+      "Dinner: the same pattern, with a smaller starch portion when the target weight is lower.",
+      "A snack only if it still fits inside the orienting intake."
+    ],
+    "protein": "Protein, as an orientation, {n} g a day. If you have kidney disease or another limit, ignore this figure and ask a clinician.",
+    "codeLabel": "A plan for these figures",
+    "uniqueBody": "Code {code} belongs to the height, weight, age, sleep, work and aim you entered. Other figures produce another code, another energy estimate and other sentences. The training days stay in the age group you chose. A screenshot is not a plan for someone else.",
+    "figureCaption": "A diagram from BMI. It is not a portrait and not a medical finding.",
+    "awaiting": "The plan is calculated only from your figures. Until then the sessions are a general frame for the group you selected.",
+    "rewardTitle": "Rewards for logged movement",
+    "rewardBody": "The reward is a badge here and a mark in the ViaLongeVita Flow journal at vialongevita.com. It is not a discount, a draw or a cash prize.",
+    "badge": {
+      "1": {
+        "name": "First entry",
+        "detail": "Today’s movement is in the journal."
+      },
+      "3": {
+        "name": "Three days",
+        "detail": "Three days in a row. The streak counts only consecutive days."
+      },
+      "7": {
+        "name": "A week",
+        "detail": "Seven days in a row. The badge is not a discount on the subscription."
+      },
+      "14": {
+        "name": "Fourteen",
+        "detail": "Fourteen days. After that the journal streak stays at 14."
+      }
+    },
+    "adjustSleep": "RPE is one step lower because sleep is under 7 hours.",
+    "adjustBmi": "Rest is 30 seconds longer because BMI is 30 or above.",
+    "annualNudge": "Annual PRO is a subscription. Stripe renews it after 12 months, and you cancel from the Stripe email. The short passes do not renew."
+  },
+  "exercises": {
+    "bw-squat": {
+      "name": "Bodyweight squat",
+      "cue": "Feet about hip-width, knee tracks over the second toe, spine neutral and ribs stacked over the pelvis. Hips travel back and down while the heels stay down."
+    },
+    "db-squat": {
+      "name": "Goblet squat",
+      "cue": "Hold the dumbbell at the sternum, elbows near the ribs. Knee tracks over the second toe, the low back stays long, and the heels stay down."
+    },
+    "gym-squat": {
+      "name": "Squat or leg press",
+      "cue": "Whole foot on the platform, knee lined up over the second toe. Back supported or ribs stacked over the pelvis, without bouncing into a locked knee."
+    },
+    "bw-hinge": {
+      "name": "Standing hip hinge",
+      "cue": "Soft knees, hips reach back, the neck stays long and the low back does not round. Weight sits in the heels and the chest does not collapse."
+    },
+    "db-hinge": {
+      "name": "Dumbbell Romanian deadlift",
+      "cue": "Bells stay close to the thighs, hips hinge with soft knees. The bells travel along the thighs and the spine holds one line from head to pelvis."
+    },
+    "gym-hinge": {
+      "name": "Supported hip hinge or cable pull-through",
+      "cue": "The load pulls the pelvis back, not into a rounded low back. Knees stay soft, ribs quiet, and the rep ends when the low back wants to bend."
+    },
+    "bw-press": {
+      "name": "Push-up or wall press",
+      "cue": "Shoulder blades sit on the ribs, wrist over the elbow, neck long. You press forward without arching the low back into a bridge."
+    },
+    "db-press": {
+      "name": "Dumbbell press",
+      "cue": "Wrist stacked over the elbow, bells over the shoulder rather than behind the head. Ribs down, low back on the bench or chair."
+    },
+    "gym-press": {
+      "name": "Machine or dumbbell press",
+      "cue": "Shoulder blades rest lightly on the ribs, elbows about 45° from the trunk. Back supported, head in line, no neck jut."
+    },
+    "bw-row": {
+      "name": "Doorway towel row",
+      "cue": "Towel at rib height, body in one line from head to heel. Draw the shoulder blades together, shoulders away from the ears, low back quiet."
+    },
+    "db-row": {
+      "name": "One-arm dumbbell row",
+      "cue": "Free hand on a chair, spine long, bell toward the waist. The elbow travels back along the ribs, not up into a shrug."
+    },
+    "gym-row": {
+      "name": "Seated cable row",
+      "cue": "Chest tall, ribs down, handle toward the lower ribs. Shoulder blades meet and the shoulders stay away from the ears."
+    },
+    "bw-carry": {
+      "name": "Slow walk with set shoulders",
+      "cue": "Arms along the body, fists softly closed, ribs over the pelvis. The step is quiet and the gaze stays at the horizon, not the floor."
+    },
+    "db-carry": {
+      "name": "Farmer carry",
+      "cue": "Bells beside the thighs, shoulders away from the ears, ribs quiet. Short steps, knee over the toes, trunk does not lean to one side."
+    },
+    "gym-carry": {
+      "name": "Kettlebell or dumbbell carry",
+      "cue": "The load hangs from the arms, not the shoulders. Chest over the pelvis, and the step length matches left and right."
+    },
+    "bridge": {
+      "name": "Glute bridge",
+      "cue": "Heels under the knees, ribs down, pelvis lifts until thighs and trunk make one line. Knees stay over the heels and do not fall inward."
+    },
+    "calf": {
+      "name": "Calf raise",
+      "cue": "Knee almost straight, not locked. Weight in the forefoot, the ankle rises straight up without rolling onto the outer edge."
+    },
+    "abduct": {
+      "name": "Hip abduction",
+      "cue": "Pelvis faces forward and the movement comes from the hip, not the low back. Toes point forward and the knee does not twist inward."
+    },
+    "wallslide": {
+      "name": "Wall slide",
+      "cue": "The back of the head, mid-back and pelvis rest lightly on the wall. Forearms slide down, ribs stay quiet, and the low back does not peel into an arch."
+    },
+    "zone2": {
+      "name": "Zone 2 walk or cycle",
+      "cue": "A pace where you can speak a full sentence and still breathe through the nose. Trunk tall, step from the heel, shoulders away from the ears."
+    },
+    "intervals": {
+      "name": "Norwegian 4×4",
+      "cue": "Four brisk minutes where you can say only a few words, then three easy minutes. Trunk upright, no collapse forward, no gasping into the neck."
+    },
+    "intervals-gentle": {
+      "name": "Brisk-walk minute",
+      "cue": "One faster minute, two easy minutes. You can still speak in short sentences. Stop at once with dizziness, chest pressure, or an irregular pulse."
+    },
+    "walk": {
+      "name": "Easy walk",
+      "cue": "Look ahead, arms swing from the shoulder, the step rolls from heel to toe. Breathe through the nose and keep the trunk from rounding."
+    },
+    "thoracic": {
+      "name": "Side-lying thoracic rotation",
+      "cue": "Bottom knee bent, the pelvis does not roll with you. The opening comes from the ribcage, the neck follows last, and the low back stays quiet."
+    },
+    "birddog": {
+      "name": "Bird dog",
+      "cue": "Hand under the shoulder, knee under the hip. Opposite arm and leg reach long, the pelvis does not rock, and the low back does not sag."
+    },
+    "deadbug": {
+      "name": "Dead bug",
+      "cue": "Low back rests on the floor, ribs down. Arm and opposite leg reach away without the low back lifting off."
+    },
+    "balance": {
+      "name": "Single-leg balance",
+      "cue": "Eyes on a fixed point, the standing knee soft and over the second toe. Pelvis level. A hand is ready at the wall, not clamped to it."
+    },
+    "sitstand": {
+      "name": "Sit to stand",
+      "cue": "Whole feet on the floor, knees over the second toe. Hinge from the hips and stand through the heels; hands help only if they must. Sit down under control, not a drop into the chair."
+    },
+    "ankle": {
+      "name": "Ankle rock",
+      "cue": "Heel down, the knee travels forward over the toes without collapsing inward. The motion stays small and straight."
+    },
+    "grip": {
+      "name": "Towel squeeze or farmer grip",
+      "cue": "Wrist neutral, not bent back. The squeeze comes from the palm, the shoulder stays away from the ear, and the elbow stays soft."
+    },
+    "catcamel": {
+      "name": "Cat-camel",
+      "cue": "Hands under the shoulders, knees under the hips. The wave moves slowly from pelvis to head. In the arch, do not throw the head into neck extension."
+    }
+  }
+}
