@@ -130,10 +130,12 @@ button,.btn{display:inline-block;margin-top:1rem;background:#1c140c;color:#fbf7e
 function planFrom(url) {
   const locale = (url.searchParams.get("locale") || "cs").toLowerCase().startsWith("en") ? "en" : "cs";
   const kind = String(url.searchParams.get("kind") || "").toLowerCase();
-  const intervalRaw = String(url.searchParams.get("interval") || "").toLowerCase();
+  // Accept plan= as alias — some clients/bookmarks still send plan=month|year.
+  const intervalRaw = String(url.searchParams.get("interval") || url.searchParams.get("plan") || "").toLowerCase();
   let key = "month";
   if (kind === "article" || intervalRaw === "article" || intervalRaw === "once") key = "article";
-  else if (intervalRaw === "year") key = "year";
+  else if (intervalRaw === "year" || intervalRaw === "yearly" || intervalRaw === "annual") key = "year";
+  else if (intervalRaw === "month" || intervalRaw === "monthly") key = "month";
   return { locale, key, plan: PLANS[locale][key] };
 }
 
@@ -457,17 +459,29 @@ function subscribePage(locale) {
   const month = `/api/vlv/checkout?locale=${locale}&interval=month&next=/${locale}/predplatne`;
   const year = `/api/vlv/checkout?locale=${locale}&interval=year&next=/${locale}/predplatne`;
   const login = `/${locale}/prihlaseni?next=/${locale}`;
-  return page(
-    cs ? "Předplatné Redakce" : "Editorial subscription",
-    `<h1>${cs ? "Předplatné Redakce" : "Editorial subscription"}</h1>
+  const title = cs ? "Předplatné Redakce" : "Editorial subscription";
+  const body = `<!DOCTYPE html><html lang="${locale}"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>${title} | ViaLongeVita</title>
+<meta name="robots" content="index,follow"/>
+<link rel="canonical" href="https://vialongevita.com/${locale}/predplatne"/>
+<style>
+body{margin:0;background:#f7f1e6;color:#1c140c;font:1.05rem/1.55 Georgia,"Times New Roman",serif}
+main{max-width:36rem;margin:0 auto;padding:2.5rem 1.25rem 3.5rem}
+h1{font:700 clamp(1.6rem,4vw,2.1rem)/1.15 Georgia,serif;margin:0 0 1rem}
+p{margin:0 0 .9rem}
+button,.btn{display:inline-block;margin-top:1rem;background:#1c140c;color:#fbf7ef;border:0;padding:.85rem 1.1rem;font:700 .95rem/1.2 system-ui,sans-serif;text-decoration:none;cursor:pointer}
+.muted{font:.85rem/1.45 system-ui,sans-serif;color:#5c4d3a}
+.ok{margin:0 0 1rem;padding:.7rem .85rem;background:#f3ecdf;border-left:3px solid #8a6a2f}
+</style></head><body><main data-vlv-subscribe="1">
+<h1>${title}</h1>
 <p>${cs ? "Začátek každého článku (asi 25 %) je zdarma. Celé čtení otevře předplatné na vašem e-mailu (max. 2 zařízení), nebo jeden článek." : "About 25 % of each story is free. Full reading opens with a subscription on your e-mail (max 2 devices), or one article."}</p>
 <p class="ok"><strong>${cs ? "25 Kč" : "€1"}</strong> ${cs ? "měsíčně" : "a month"} · ${cs ? "nebo 250 Kč ročně" : "or €10 a year"}</p>
 <p><a class="btn" href="${year}">${cs ? "250 Kč / rok" : "€10 / year"}</a></p>
 <p><a class="btn" href="${month}" style="background:#fffdf8;color:#1c140c;border:1px solid #1c140c">${cs ? "25 Kč / měsíc" : "€1 / month"}</a></p>
 <p class="muted">${cs ? "Platba přes Stripe. Po zaplacení nastavíte heslo k e-mailu z pokladny." : "Paid via Stripe. After payment you set a password for the checkout e-mail."}</p>
-<p class="muted"><a href="${login}">${cs ? "Už mám předplatné — přihlásit se" : "I already subscribe — sign in"}</a> · <a href="/${locale}">${cs ? "Zpět na časopis" : "Back to magazine"}</a></p>`,
-    locale
-  );
+<p class="muted"><a href="${login}">${cs ? "Už mám předplatné — přihlásit se" : "I already subscribe — sign in"}</a> · <a href="/${locale}">${cs ? "Zpět na časopis" : "Back to magazine"}</a></p>
+</main></body></html>`;
+  // Cacheable edge shell — conversion path must stay off MagAZINE OpenNext.
+  return htmlResponse(body, { "x-vlv-gate": "subscribe", "x-vlv-pay": "stabilize-8370" }, { cacheable: true });
 }
 
 async function createProtocolStripeSession(env, {
@@ -1802,11 +1816,29 @@ function htmlResponse(body, extra, { cacheable = false } = {}) {
 }
 
 function articleCacheKey(path) {
-  return new Request(`https://vialongevita.com${path}`, { method: "GET" });
+  // v2: bust truncated paywall-only edge entries from earlier Free-path caching.
+  return new Request(`https://vialongevita.com${path}?vlv_html=2`, { method: "GET" });
 }
 
 function lockedKvKey(locale, slug) {
-  return `html:lock:${locale}:${slug}`;
+  return `html:lock:${locale}:${slug}:v2`;
+}
+
+/** Reject paywall-only / empty shells so we never pin a broken free teaser in Cache API / KV / CF. */
+function isHealthyLockedArticleHtml(html) {
+  const body = typeof html === "string" ? html : "";
+  if (body.length < 5000) return false;
+  if (!/<h1\b/i.test(body)) return false;
+  if (!/id=["']pokracovat["']/i.test(body) && !/Předplatné|Subscribe/i.test(body)) return false;
+  return true;
+}
+
+function bufferToText(buf) {
+  try {
+    return new TextDecoder("utf-8").decode(buf);
+  } catch {
+    return "";
+  }
 }
 
 async function resolveAccess(request, env, articlePathName) {
@@ -1838,9 +1870,17 @@ async function gatePage(request, env, ctx) {
     try {
       const hit = await caches.default.match(articleCacheKey(path));
       if (hit) {
-        const headers = new Headers(hit.headers);
-        headers.set("x-vlv-html-cache", "edge");
-        return new Response(hit.body, { status: hit.status, headers });
+        const cachedText = await hit.clone().text();
+        if (isHealthyLockedArticleHtml(cachedText)) {
+          const headers = new Headers(hit.headers);
+          headers.set("x-vlv-html-cache", "edge");
+          return new Response(cachedText, { status: hit.status, headers });
+        }
+        try {
+          await caches.default.delete(articleCacheKey(path));
+        } catch {
+          /* ignore */
+        }
       }
     } catch {
       /* Cache API unavailable — fall through */
@@ -1849,8 +1889,15 @@ async function gatePage(request, env, ctx) {
       try {
         const slug = articleSlug(article);
         const kvHit = await env.ACCESS.get(lockedKvKey(locale, slug));
-        if (kvHit) {
+        if (kvHit && isHealthyLockedArticleHtml(kvHit)) {
           return htmlResponse(kvHit, { "x-vlv-gate": "locked", "x-vlv-html-cache": "kv" }, { cacheable: true });
+        }
+        if (kvHit && !isHealthyLockedArticleHtml(kvHit)) {
+          try {
+            await env.ACCESS.delete(lockedKvKey(locale, slug));
+          } catch {
+            /* ignore */
+          }
         }
       } catch {
         /* ignore KV read errors */
@@ -1865,23 +1912,26 @@ async function gatePage(request, env, ctx) {
 
   // Prelocked edge article: stream through — do not parse/lock HTML (Workers Free CPU).
   if (article && !access.open && upstream.headers.get("x-vlv-prelocked") === "1") {
+    const buf = await upstream.arrayBuffer();
+    const text = bufferToText(buf);
+    const healthy = isHealthyLockedArticleHtml(text);
     const headers = new Headers(upstream.headers);
-    headers.set("cache-control", "public, s-maxage=3600, stale-while-revalidate=86400");
+    headers.set("cache-control", healthy ? "public, s-maxage=3600, stale-while-revalidate=86400" : "private, no-store");
     headers.set("x-vlv-gate", "locked");
+    if (!healthy) headers.set("x-vlv-html-cache", "skip-thin");
     headers.delete("set-cookie");
     headers.delete("vary");
     headers.delete("content-length");
-    const buf = await upstream.arrayBuffer();
-    const response = new Response(buf, { status: 200, headers });
-    if (env.ACCESS) {
+    const response = new Response(text || buf, { status: 200, headers });
+    if (healthy && env.ACCESS) {
       try {
         const slug = articleSlug(article);
-        await env.ACCESS.put(lockedKvKey(locale, slug), buf, { expirationTtl: 3600 });
+        await env.ACCESS.put(lockedKvKey(locale, slug), text, { expirationTtl: 3600 });
       } catch {
         /* Free KV write budget — ignore */
       }
     }
-    if (ctx && (request.method === "GET" || request.method === "HEAD")) {
+    if (healthy && ctx && (request.method === "GET" || request.method === "HEAD")) {
       try {
         ctx.waitUntil(caches.default.put(articleCacheKey(path), response.clone()));
       } catch {
@@ -1920,8 +1970,13 @@ async function gatePage(request, env, ctx) {
 
   // Fallback lock path (non-prelocked upstream, e.g. older MAGAZINE).
   const locked = lockArticle(html, article, locale);
-  const response = htmlResponse(locked, { "x-vlv-gate": "locked" }, { cacheable: true });
-  if (env.ACCESS) {
+  const healthy = isHealthyLockedArticleHtml(locked);
+  const response = htmlResponse(
+    locked,
+    { "x-vlv-gate": "locked", ...(healthy ? {} : { "x-vlv-html-cache": "skip-thin" }) },
+    { cacheable: healthy }
+  );
+  if (healthy && env.ACCESS) {
     try {
       const slug = articleSlug(article);
       await env.ACCESS.put(lockedKvKey(locale, slug), locked, { expirationTtl: 3600 });
@@ -1929,7 +1984,7 @@ async function gatePage(request, env, ctx) {
       /* ignore */
     }
   }
-  if (ctx && (request.method === "GET" || request.method === "HEAD")) {
+  if (healthy && ctx && (request.method === "GET" || request.method === "HEAD")) {
     try {
       ctx.waitUntil(caches.default.put(articleCacheKey(path), response.clone()));
     } catch {
