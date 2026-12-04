@@ -945,21 +945,21 @@ export function FlowFigure({
         <rect x="4" y="2" width="152" height="186" rx="14" fill={PAPER} />
         <ellipse ref={shadowRef} cx={frame0.shadow.x} cy={frame0.shadow.y} rx="32" ry="3.4" fill="#24303a" opacity="0.07" />
         {locomotion === "walk" ? (
-          <g aria-hidden>
+          <g aria-hidden opacity="0.7">
             <path
-              d={`M18 ${WALK_GROUND_Y + 2} H142`}
+              d={`M22 ${WALK_GROUND_Y + 2} H138`}
               fill="none"
-              stroke="#c5d0d8"
-              strokeWidth="2.2"
+              stroke="#cfd8df"
+              strokeWidth="1.6"
               strokeLinecap="round"
             />
             <path
-              d={`M28 ${WALK_GROUND_Y + 6} H132`}
+              d={`M34 ${WALK_GROUND_Y + 5.5} H126`}
               fill="none"
-              stroke="#d7e0e6"
-              strokeWidth="1.4"
+              stroke="#dde5ea"
+              strokeWidth="1.1"
               strokeLinecap="round"
-              strokeDasharray="6 7"
+              strokeDasharray="5 8"
             />
           </g>
         ) : null}
