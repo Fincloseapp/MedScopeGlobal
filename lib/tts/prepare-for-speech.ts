@@ -1,10 +1,12 @@
 /**
- * Poslechová (listening) verze textu pro Web Speech API.
+ * Listening text for Web Speech API.
  * Strips markup, expands abbreviations, breaks long sentences,
- * and wraps articles in a broadcast-style MedScopeGlobal open.
+ * and wraps articles in a locale-matched broadcast open
+ * (Czech accent/copy on /cs, English on /en, etc.).
  */
 
 import { naturalizeCzechForSpeech } from "@/lib/tts/naturalize-czech";
+import { resolveSpeechLang, speechLangPrimary } from "@/lib/tts/voice-picker";
 
 const CZECH_ABBR_SPOKEN: Record<string, string> = {
   MUDr: "mudr",
@@ -42,8 +44,86 @@ const CZECH_ABBR_SPOKEN: Record<string, string> = {
 
 const MAX_SPEECH_SENTENCE = 110;
 
-/** Spoken brand — spaced so Czech TTS pronounces it clearly. */
+/** Spoken brands — spaced so TTS pronounces them clearly. */
 export const SPOKEN_BRAND_CS = "Med Scope Global";
+export const SPOKEN_BRAND_VLV = "Via Longe Vita";
+
+export type SpeechBrand = "medscope" | "vialongevita";
+
+function detectSpeechBrand(): SpeechBrand {
+  if (typeof window === "undefined") return "vialongevita";
+  try {
+    const host = window.location.hostname.replace(/^www\./, "").toLowerCase();
+    if (host === "vialongevita.com" || host.includes("vialongevita")) return "vialongevita";
+    const path = window.location.pathname;
+    const search = window.location.search;
+    if (/\/vialongevita(\/|$)/i.test(path)) return "vialongevita";
+    if (/\/article(\/|$)/i.test(path)) return "vialongevita";
+    if (/[?&](z=vlv|cteni=1)/i.test(search)) return "vialongevita";
+  } catch {
+    /* ignore */
+  }
+  return "vialongevita";
+}
+
+function spokenBrand(brand: SpeechBrand): string {
+  return brand === "vialongevita" ? SPOKEN_BRAND_VLV : SPOKEN_BRAND_CS;
+}
+
+type BroadcastCopy = {
+  open: (brand: string) => string;
+  presentTitle: (title: string) => string;
+  presentUntitled: string;
+  closing: string;
+};
+
+const BROADCAST: Record<string, BroadcastCopy> = {
+  cs: {
+    open: (brand) =>
+      brand === SPOKEN_BRAND_VLV
+        ? `Dobrý den. Vítá vás ${brand}, magazín o dlouhověkosti.`
+        : `Dobrý den. Vítá vás ${brand}, zdravotní agenda.`,
+    presentTitle: (title) => `Dnes si vám dovolíme představit článek: ${title}.`,
+    presentUntitled: "Dnes si vám dovolíme představit následující článek.",
+    closing:
+      "Děkujeme za pozornost. Informace slouží ke vzdělávání a nenahrazují radu lékaře.",
+  },
+  sk: {
+    open: (brand) =>
+      brand === SPOKEN_BRAND_VLV
+        ? `Dobrý deň. Víta vás ${brand}, magazín o dlhovekosti.`
+        : `Dobrý deň. Víta vás ${brand}, zdravotná agenda.`,
+    presentTitle: (title) => `Dnes vám predstavíme článok: ${title}.`,
+    presentUntitled: "Dnes vám predstavíme nasledujúci článok.",
+    closing:
+      "Ďakujeme za pozornosť. Informácie slúžia na vzdelávanie a nenahrádzajú radu lekára.",
+  },
+  de: {
+    open: (brand) =>
+      brand === SPOKEN_BRAND_VLV
+        ? `Guten Tag. Willkommen bei ${brand}, dem Magazin für Langlebigkeit.`
+        : `Guten Tag. Willkommen bei ${brand}, der Gesundheitsagenda.`,
+    presentTitle: (title) => `Heute stellen wir Ihnen den Artikel vor: ${title}.`,
+    presentUntitled: "Heute stellen wir Ihnen den folgenden Artikel vor.",
+    closing:
+      "Vielen Dank für Ihre Aufmerksamkeit. Die Informationen dienen der Bildung und ersetzen keinen ärztlichen Rat.",
+  },
+  en: {
+    open: (brand) =>
+      brand === SPOKEN_BRAND_VLV
+        ? `Hello. Welcome to ${brand}, the longevity magazine.`
+        : `Hello. Welcome to ${brand}, the health desk.`,
+    presentTitle: (title) => `Today we present the article: ${title}.`,
+    presentUntitled: "Today we present the following article.",
+    closing:
+      "Thank you for listening. This information is for education and does not replace medical advice.",
+  },
+};
+
+function broadcastCopy(locale?: string | null): BroadcastCopy {
+  const primary = speechLangPrimary(locale);
+  return BROADCAST[primary] ?? BROADCAST.en!;
+}
 
 export function stripHtmlForSpeech(html: string): string {
   return html
@@ -109,15 +189,24 @@ export function breakLongSentencesForSpeech(text: string, maxLen = MAX_SPEECH_SE
   return out.join(" ");
 }
 
-/** Full listening-text pipeline (poslechová verze). Preserves paragraph breaks. */
-export function toListeningText(raw: string): string {
+/**
+ * Full listening-text pipeline. Preserves paragraph breaks.
+ * Czech/Slovak get abbreviation expansion + naturalization; other locales stay clean prose.
+ */
+export function toListeningText(raw: string, locale?: string | null): string {
   if (!raw?.trim()) return "";
+  const primary = speechLangPrimary(locale);
+  const czechLike = primary === "cs" || primary === "sk";
+
   const paragraphs = stripHtmlForSpeech(raw)
     .split(/\n\n+/)
     .map((p) => p.trim())
     .filter(Boolean);
 
   const processed = paragraphs.map((para) => {
+    if (!czechLike) {
+      return breakLongSentencesForSpeech(para);
+    }
     const expanded = expandCzechAbbreviations(para);
     const paced = breakLongSentencesForSpeech(expanded);
     return naturalizeCzechForSpeech(paced);
@@ -187,11 +276,18 @@ export type PrepareArticleSpeechOptions = {
   withBroadcastIntro?: boolean;
   /** Soft educational closing. Default follows withBroadcastIntro. */
   withClosing?: boolean;
+  /**
+   * Content / page locale (cs, en, sk, de, …).
+   * Intro copy AND speech prep follow this — never force Czech on English pages.
+   */
+  locale?: string | null;
+  /** Brand lockup for the open. Auto-detects ViaLongeVita host/path when omitted. */
+  brand?: SpeechBrand;
 };
 
 /**
- * Prepare article text for pleasant Czech read-aloud.
- * Default: station ID → title → body → short closing.
+ * Prepare article text for pleasant locale-matched read-aloud.
+ * Default: station ID → title → body → short closing (language of `locale`).
  */
 export function prepareArticleForSpeech(
   input: {
@@ -203,6 +299,10 @@ export function prepareArticleForSpeech(
 ): string {
   const withBroadcastIntro = options.withBroadcastIntro !== false;
   const withClosing = options.withClosing ?? withBroadcastIntro;
+  const locale = resolveSpeechLang(options.locale ?? "cs");
+  const brand = options.brand ?? detectSpeechBrand();
+  const copy = broadcastCopy(locale);
+  const brandSpoken = spokenBrand(brand);
 
   const title = (input.title ?? "").trim();
   const body = buildArticleBody(input);
@@ -211,17 +311,15 @@ export function prepareArticleForSpeech(
 
   if (!withBroadcastIntro) {
     const parts = [title, body].filter((p) => p.length > 2);
-    return toListeningText(parts.join("\n\n"));
+    return toListeningText(parts.join("\n\n"), locale);
   }
 
-  const sections: string[] = [
-    `Dobrý den. Vítá vás ${SPOKEN_BRAND_CS}, zdravotní agenda.`,
-  ];
+  const sections: string[] = [copy.open(brandSpoken)];
 
   if (title) {
-    sections.push(`Dnes si vám dovolíme představit článek: ${title}.`);
+    sections.push(copy.presentTitle(title));
   } else {
-    sections.push("Dnes si vám dovolíme představit následující článek.");
+    sections.push(copy.presentUntitled);
   }
 
   if (body) {
@@ -229,10 +327,8 @@ export function prepareArticleForSpeech(
   }
 
   if (withClosing) {
-    sections.push(
-      "Děkujeme za pozornost. Informace slouží ke vzdělávání a nenahrazují radu lékaře."
-    );
+    sections.push(copy.closing);
   }
 
-  return toListeningText(sections.join("\n\n"));
+  return toListeningText(sections.join("\n\n"), locale);
 }

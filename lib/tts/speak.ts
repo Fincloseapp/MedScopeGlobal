@@ -1,11 +1,17 @@
-/** Client TTS — Edge Czech neural voices first, Web Speech cs-CZ fallback. */
+/** Client TTS — locale-matched Web Speech, Edge neural when the PC lacks that accent. */
 
 import {
   SLIDE_PAUSE_MS,
   naturalizeAndSplit,
   naturalizeCzechForSpeech,
 } from "@/lib/tts/naturalize-czech";
-import { pickVoice, resolveSpeechLang, type VoiceGender } from "@/lib/tts/voice-picker";
+import {
+  pickVoice,
+  resolveSpeechLang,
+  speechLangPrimary,
+  voiceMatchesContentLocale,
+  type VoiceGender,
+} from "@/lib/tts/voice-picker";
 import { getEffectiveVoiceGender } from "@/lib/tts/voice-session";
 
 export type { VoiceGender };
@@ -59,7 +65,7 @@ function loadVoices(): SpeechSynthesisVoice[] {
   return window.speechSynthesis.getVoices();
 }
 
-export function waitForVoices(timeoutMs = 2000): Promise<SpeechSynthesisVoice[]> {
+export function waitForVoices(timeoutMs = 2500): Promise<SpeechSynthesisVoice[]> {
   return new Promise((resolve) => {
     const existing = loadVoices();
     if (existing.length) {
@@ -75,6 +81,11 @@ export function waitForVoices(timeoutMs = 2000): Promise<SpeechSynthesisVoice[]>
       }
     };
     window.speechSynthesis?.addEventListener("voiceschanged", tick);
+    try {
+      window.speechSynthesis?.getVoices();
+    } catch {
+      /* ignore */
+    }
     tick();
   });
 }
@@ -84,28 +95,38 @@ export type SpeakOptions = {
   gender?: VoiceGender;
   rate?: number;
   pitch?: number;
-  /** Prefer Edge neural Czech; default true for cs-CZ. */
+  /** Use Edge neural when no locale-matched Web Speech voice exists. */
   preferNeural?: boolean;
 };
 
-/** Natural Czech Web Speech pacing — calm editorial tempo. */
-const CZECH_SPEECH_RATE = 0.9;
-const CZECH_SPEECH_PITCH = 1.0;
+const CZECH_SPEECH_RATE = 0.92;
+const CZECH_SPEECH_PITCH = 1.02;
 const EN_SPEECH_RATE = 1.0;
-const SENTENCE_PAUSE_MS = 240;
-const PARAGRAPH_PAUSE_MS = 560;
-const EDGE_CHUNK_CHARS = 2800;
+const OTHER_SPEECH_RATE = 0.95;
+const SENTENCE_PAUSE_MS = 280;
+const QUESTION_PAUSE_MS = 380;
+const PARAGRAPH_PAUSE_MS = 620;
+const EDGE_CHUNK_CHARS = 360;
 
 function resolveSpeechDefaults(lang: string, opts: SpeakOptions) {
-  const resolvedLang = opts.lang ?? resolveSpeechLang(lang);
-  const isEn = resolvedLang.toLowerCase().startsWith("en");
+  const resolvedLang = resolveSpeechLang(opts.lang ?? lang);
+  const lower = resolvedLang.toLowerCase();
+  const isEn = lower.startsWith("en");
+  const isCs = lower.startsWith("cs");
   return {
     lang: resolvedLang,
-    rate: opts.rate ?? (isEn ? EN_SPEECH_RATE : CZECH_SPEECH_RATE),
-    pitch: opts.pitch ?? CZECH_SPEECH_PITCH,
+    rate: opts.rate ?? (isEn ? EN_SPEECH_RATE : isCs ? CZECH_SPEECH_RATE : OTHER_SPEECH_RATE),
+    pitch: opts.pitch ?? (isCs ? CZECH_SPEECH_PITCH : 1.0),
     gender: opts.gender,
     preferNeural: opts.preferNeural ?? !isEn,
   };
+}
+
+function pauseAfterUtterance(text: string): number {
+  const t = text.trim();
+  if (/[?!…]$/.test(t)) return QUESTION_PAUSE_MS;
+  if (/[,;:]$/.test(t)) return Math.round(SENTENCE_PAUSE_MS * 0.7);
+  return SENTENCE_PAUSE_MS;
 }
 
 function sleep(ms: number): Promise<void> {
@@ -115,13 +136,14 @@ function sleep(ms: number): Promise<void> {
 function prepareParts(text: string, lang: string): string[] {
   const trimmed = text.trim();
   if (!trimmed) return [];
-  if (lang.toLowerCase().startsWith("en")) {
-    return trimmed
-      .split(/(?<=[.!?])\s+/)
-      .map((s) => s.trim())
-      .filter((s) => s.length > 2);
+  const lower = lang.toLowerCase();
+  if (lower.startsWith("cs") || lower.startsWith("sk")) {
+    return naturalizeAndSplit(trimmed);
   }
-  return naturalizeAndSplit(trimmed);
+  return trimmed
+    .split(/(?<=[.!?…])\s+/)
+    .map((s) => s.trim())
+    .filter((s) => s.length > 2);
 }
 
 function resolveGender(opts: SpeakOptions): "male" | "female" {
@@ -130,13 +152,26 @@ function resolveGender(opts: SpeakOptions): "male" | "female" {
   return "female";
 }
 
-function chunkForEdge(text: string): string[] {
-  const natural = naturalizeCzechForSpeech(text).trim();
-  if (!natural) return [];
-  if (natural.length <= EDGE_CHUNK_CHARS) return [natural];
+function hasLocaleWebVoice(lang: string, voices = loadVoices()): boolean {
+  const voice = pickVoice("auto", lang, voices);
+  return Boolean(voice && voiceMatchesContentLocale(voice, lang));
+}
+
+function chunkForNeural(text: string, lang: string): string[] {
+  const primary = speechLangPrimary(lang);
+  const prepared =
+    primary === "cs" || primary === "sk"
+      ? naturalizeCzechForSpeech(text).trim()
+      : text.trim();
+  if (!prepared) return [];
+
+  const sentences = prepared
+    .split(/(?<=[.!?…])\s+/)
+    .map((s) => s.trim())
+    .filter((s) => s.length > 2);
+  if (!sentences.length) return [prepared];
 
   const parts: string[] = [];
-  const sentences = natural.split(/(?<=[.!?…])\s+/);
   let buf = "";
   for (const sentence of sentences) {
     const next = buf ? `${buf} ${sentence}` : sentence;
@@ -151,10 +186,22 @@ function chunkForEdge(text: string): string[] {
   return parts.filter((p) => p.length > 2);
 }
 
-async function fetchCzechNeuralAudio(
+async function fetchNeuralAudio(
   text: string,
+  lang: string,
   gender: "male" | "female"
 ): Promise<ArrayBuffer | null> {
+  const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+  const timer =
+    controller != null
+      ? setTimeout(() => {
+          try {
+            controller.abort();
+          } catch {
+            /* ignore */
+          }
+        }, 28_000)
+      : null;
   try {
     const res = await fetch("/api/tts", {
       method: "POST",
@@ -162,11 +209,8 @@ async function fetchCzechNeuralAudio(
         "Content-Type": "application/json",
         Accept: "audio/mpeg",
       },
-      body: JSON.stringify({
-        text,
-        lang: "cs-CZ",
-        gender,
-      }),
+      body: JSON.stringify({ text, lang, gender }),
+      signal: controller?.signal,
     });
     if (!res.ok) return null;
     const ct = res.headers.get("content-type") ?? "";
@@ -174,6 +218,8 @@ async function fetchCzechNeuralAudio(
     return await res.arrayBuffer();
   } catch {
     return null;
+  } finally {
+    if (timer) clearTimeout(timer);
   }
 }
 
@@ -195,7 +241,7 @@ function playAudioBuffer(buf: ArrayBuffer, gen: number): Promise<void> {
     audio.onerror = () => {
       URL.revokeObjectURL(url);
       if (activeAudio === audio) activeAudio = null;
-      reject(new Error("Czech neural audio playback failed"));
+      reject(new Error("Neural audio playback failed"));
     };
     void audio.play().catch((err) => {
       URL.revokeObjectURL(url);
@@ -205,26 +251,28 @@ function playAudioBuffer(buf: ArrayBuffer, gen: number): Promise<void> {
   });
 }
 
-async function speakViaCzechNeural(
+async function speakViaNeural(
   text: string,
   opts: SpeakOptions,
   gen: number
 ): Promise<boolean> {
   const gender = resolveGender(opts);
-  const chunks = chunkForEdge(text);
+  const lang = resolveSpeechLang(opts.lang ?? "cs-CZ");
+  const chunks = chunkForNeural(text, lang);
   if (!chunks.length) return false;
 
   let playedAny = false;
   for (let i = 0; i < chunks.length; i++) {
     if (gen !== speakGeneration) break;
-    const buf = await fetchCzechNeuralAudio(chunks[i]!, gender);
+    const part = chunks[i]!;
+    const buf = await fetchNeuralAudio(part, lang, gender);
     if (!buf) {
       if (!playedAny) return false;
       break;
     }
     await playAudioBuffer(buf, gen);
     playedAny = true;
-    if (i < chunks.length - 1) await sleep(PARAGRAPH_PAUSE_MS);
+    if (i < chunks.length - 1) await sleep(pauseAfterUtterance(part));
   }
   return playedAny;
 }
@@ -240,18 +288,19 @@ function speakOnce(text: string, opts: SpeakOptions, gen: number): Promise<void>
     }
 
     const defaults = resolveSpeechDefaults(opts.lang ?? "cs-CZ", opts);
+    const primary = speechLangPrimary(defaults.lang);
     const utterance = new SpeechSynthesisUtterance(trimmed);
-    utterance.lang = defaults.lang.startsWith("en") ? "en-US" : "cs-CZ";
+    utterance.lang = defaults.lang;
     utterance.rate = opts.rate ?? defaults.rate;
     utterance.pitch = opts.pitch ?? defaults.pitch;
     const voices = loadVoices();
     const voice = pickVoice(defaults.gender ?? "auto", defaults.lang, voices);
-    if (voice) {
+
+    if (voice && voiceMatchesContentLocale(voice, defaults.lang)) {
       utterance.voice = voice;
-      utterance.lang = voice.lang || utterance.lang;
-    } else if (!defaults.lang.toLowerCase().startsWith("en")) {
-      // Refuse to speak Czech content with a missing/English voice.
-      reject(new Error("Czech voice unavailable"));
+      if (voice.lang) utterance.lang = voice.lang.replace("_", "-");
+    } else if (primary === "cs" || primary === "en" || primary === "sk" || primary === "de") {
+      reject(new Error(`${primary} voice unavailable`));
       return;
     }
 
@@ -272,17 +321,59 @@ function speakOnce(text: string, opts: SpeakOptions, gen: number): Promise<void>
 }
 
 async function speakNaturalChunks(parts: string[], opts: SpeakOptions, gen: number): Promise<void> {
+  let firstError: Error | null = null;
   for (let i = 0; i < parts.length; i++) {
     if (gen !== speakGeneration) break;
-    const rate = (opts.rate ?? 1) * (0.99 + (i % 5) * 0.005);
-    const pitch = opts.pitch ?? 1;
+    const part = parts[i]!;
+    const rate = (opts.rate ?? 1) * (0.985 + (i % 4) * 0.008);
+    const pitch = (opts.pitch ?? 1) * (0.995 + (i % 3) * 0.006);
     try {
-      await speakOnce(parts[i]!, { ...opts, rate, pitch }, gen);
-      if (i < parts.length - 1) await sleep(SENTENCE_PAUSE_MS);
-    } catch {
+      await speakOnce(part, { ...opts, rate, pitch }, gen);
+      if (i < parts.length - 1) await sleep(pauseAfterUtterance(part));
+    } catch (err) {
+      firstError = err instanceof Error ? err : new Error(String(err));
       break;
     }
   }
+  if (firstError) throw firstError;
+}
+
+async function speakWithLocaleStrategy(
+  text: string,
+  defaults: ReturnType<typeof resolveSpeechDefaults>,
+  gen: number
+): Promise<void> {
+  const voices = loadVoices();
+  const localOk = hasLocaleWebVoice(defaults.lang, voices);
+
+  if (localOk) {
+    const paragraphs = text
+      .replace(/\r/g, "")
+      .split(/\n\n+/)
+      .map((p) => p.trim())
+      .filter((p) => p.length > 2);
+    const blocks = paragraphs.length ? paragraphs : [text.trim()];
+    for (let bi = 0; bi < blocks.length; bi++) {
+      if (gen !== speakGeneration) break;
+      const parts = prepareParts(blocks[bi]!, defaults.lang);
+      await speakNaturalChunks(parts, defaults, gen);
+      if (bi < blocks.length - 1) {
+        await sleep(
+          speechLangPrimary(defaults.lang) === "cs" ? PARAGRAPH_PAUSE_MS : SLIDE_PAUSE_MS
+        );
+      }
+    }
+    return;
+  }
+
+  if (defaults.preferNeural) {
+    const ok = await speakViaNeural(text, defaults, gen);
+    if (ok) return;
+  }
+
+  throw new Error(
+    `${speechLangPrimary(defaults.lang)} voice unavailable — install a system voice or retry neural TTS`
+  );
 }
 
 export async function speak(text: string, lang = "cs-CZ", gender?: VoiceGender): Promise<void> {
@@ -290,15 +381,7 @@ export async function speak(text: string, lang = "cs-CZ", gender?: VoiceGender):
   stopSpeaking();
   const gen = speakGeneration;
   const defaults = resolveSpeechDefaults(lang, { lang, gender });
-
-  if (defaults.preferNeural && defaults.lang.toLowerCase().startsWith("cs")) {
-    const ok = await speakViaCzechNeural(text, defaults, gen);
-    if (ok) return;
-  }
-
-  const parts = prepareParts(text, defaults.lang);
-  if (!parts.length) return;
-  return speakNaturalChunks(parts, defaults, gen);
+  return speakWithLocaleStrategy(text, defaults, gen);
 }
 
 export async function speakFullText(text: string, opts: SpeakOptions = {}): Promise<void> {
@@ -306,27 +389,7 @@ export async function speakFullText(text: string, opts: SpeakOptions = {}): Prom
   stopSpeaking();
   const gen = speakGeneration;
   const defaults = resolveSpeechDefaults(opts.lang ?? "cs-CZ", opts);
-
-  if (defaults.preferNeural && defaults.lang.toLowerCase().startsWith("cs")) {
-    const ok = await speakViaCzechNeural(text, defaults, gen);
-    if (ok) return;
-  }
-
-  const paragraphs = text
-    .replace(/\r/g, "")
-    .split(/\n\n+/)
-    .map((p) => p.trim())
-    .filter((p) => p.length > 8);
-
-  const blocks = paragraphs.length ? paragraphs : [text.trim()];
-  for (let bi = 0; bi < blocks.length; bi++) {
-    if (gen !== speakGeneration) break;
-    const parts = prepareParts(blocks[bi]!, defaults.lang);
-    await speakNaturalChunks(parts, defaults, gen);
-    if (bi < blocks.length - 1) {
-      await sleep(defaults.lang.toLowerCase().startsWith("cs") ? PARAGRAPH_PAUSE_MS : SLIDE_PAUSE_MS);
-    }
-  }
+  return speakWithLocaleStrategy(text, defaults, gen);
 }
 
 export async function speakSlideText(
@@ -340,14 +403,7 @@ export async function speakSlideText(
   const gen = speakGeneration;
   const defaults = resolveSpeechDefaults(opts.lang ?? "cs-CZ", opts);
   const combined = `${title}. ${body}`;
-
-  if (defaults.preferNeural && defaults.lang.toLowerCase().startsWith("cs")) {
-    const ok = await speakViaCzechNeural(combined, defaults, gen);
-    if (ok) return;
-  }
-
-  const parts = prepareParts(combined, defaults.lang);
   const rate = defaults.rate * (0.95 + (slideIndex % 5) * 0.025);
   const pitch = defaults.pitch * (0.98 + (slideIndex % 3) * 0.02);
-  await speakNaturalChunks(parts, { ...defaults, rate, pitch }, gen);
+  return speakWithLocaleStrategy(combined, { ...defaults, rate, pitch }, gen);
 }

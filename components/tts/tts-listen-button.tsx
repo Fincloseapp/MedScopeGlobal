@@ -32,6 +32,15 @@ function ttsChrome(lang?: string | null) {
       error: "Poslech se nepodařilo spustit — zkontrolujte hlas v prohlížeči",
     };
   }
+  if (l.startsWith("sk")) {
+    return {
+      listen: "Počúvanie",
+      stop: "Zastaviť",
+      playing: "Prehráva sa počúvacia verzia",
+      version: (m: number) => `Počúvacia verzia · ≈ ${m} min`,
+      error: "Počúvanie sa nepodarilo spustiť — skontrolujte hlas v prehliadači",
+    };
+  }
   if (l.startsWith("de")) {
     return {
       listen: "Anhören",
@@ -117,12 +126,17 @@ export function TtsListenButton({
 
   if (variant === "editorial") {
     return (
-      <div className={`article-audio-bar ${className ?? ""}`}>
+      <div
+        className={`article-audio-bar ${className ?? ""}`}
+        data-tts-lang={speechLang}
+        data-tts-locale={speechLang.slice(0, 2)}
+      >
         <button
           type="button"
           onClick={() => void handlePlay()}
           disabled={loading}
           aria-label={playing ? chrome.stop : buttonLabel}
+          data-tts-lang={speechLang}
           className="inline-flex items-center gap-2 bg-[#005B96] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#004a7a] disabled:opacity-60"
         >
           {loading ? (

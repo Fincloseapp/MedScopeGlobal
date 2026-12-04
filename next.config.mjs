@@ -45,7 +45,7 @@ const nextConfig = {
     ignoreDuringBuilds: true,
   },
 
-  serverExternalPackages: ["pdf-parse", "mammoth", "tesseract.js", "edge-tts-universal"],
+  serverExternalPackages: ["pdf-parse", "mammoth", "tesseract.js", "edge-tts-universal", "ws"],
 
   outputFileTracingIncludes: {
     "/api/v25/system/run": V25_MJS_TRACE,
