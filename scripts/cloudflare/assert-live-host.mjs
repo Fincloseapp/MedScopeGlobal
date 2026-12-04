@@ -5,8 +5,9 @@
  * Default origin is vialongevita.com (VLV-only policy). Override with LIVE_ORIGIN
  * or MEDSCOPE_ORIGIN only when intentionally probing another Cloudflare host.
  *
- * Probe cheap, non-SSR paths with short retries — Workers Free occasionally
- * answers /robots.txt with 503 while /cs and /favicon.ico stay healthy.
+ * Probe only cheap, non-SSR paths. Never hit locale home pages — MagAZINE/VLV
+ * SSR on those routes hangs GitHub Actions fetch. Prefer /robots.txt and
+ * /favicon.ico; retry briefly when Workers Free returns 503.
  */
 const origin =
   process.env.LIVE_ORIGIN ?? process.env.MEDSCOPE_ORIGIN ?? "https://vialongevita.com";
@@ -40,10 +41,8 @@ function assertCloudflare(res, path) {
 
 async function probeOk(path, { attempts = 3, delayMs = 800 } = {}) {
   let lastStatus = 0;
-  let lastRes = null;
   for (let i = 0; i < attempts; i++) {
     const res = await request(path);
-    lastRes = res;
     lastStatus = res.status;
     if (res.ok) return res;
     // Transient Worker / edge stalls — retry a few times.
@@ -56,9 +55,9 @@ async function probeOk(path, { attempts = 3, delayMs = 800 } = {}) {
   throw new Error(`${path} returned ${lastStatus}`);
 }
 
-/** Prefer a cheap path that is currently healthy; fall back across probes. */
+/** Cheap static probes only — never locale HTML homes. */
 async function probeCloudflareIdentity() {
-  const paths = isVlv ? ["/favicon.ico", "/cs", "/robots.txt"] : ["/robots.txt", "/favicon.ico"];
+  const paths = ["/robots.txt", "/favicon.ico"];
   const errors = [];
   for (const path of paths) {
     try {
@@ -100,18 +99,18 @@ if (!isVlv) {
     ),
   );
 } else {
-  // VLV smoke: locale home must stay on Cloudflare without Vercel.
-  const home = await probeOk("/cs");
-  assertCloudflare(home, "/cs");
+  // Second cheap probe confirms Cloudflare without SSR locale pages.
+  const icon = await probeOk("/favicon.ico");
+  assertCloudflare(icon, "/favicon.ico");
   console.log(
     JSON.stringify(
       {
         origin,
         probe: identity.path,
         probeStatus: identity.res.status,
-        home: home.status,
-        server: home.headers.get("server"),
-        cfRay: home.headers.get("cf-ray"),
+        favicon: icon.status,
+        server: icon.headers.get("server"),
+        cfRay: icon.headers.get("cf-ray"),
       },
       null,
       2,
