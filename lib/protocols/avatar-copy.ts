@@ -16,6 +16,10 @@ export type AvatarCopy = {
   hairs: Record<string, string>;
   outfits: Record<string, string>;
   moveHint: string;
+  /** Continuous walk — never A→B slide framing. */
+  walkHint: string;
+  /** Continuous bike pedaling — never A→B slide framing. */
+  bikeHint: string;
 };
 
 const CS: AvatarCopy = {
@@ -34,6 +38,8 @@ const CS: AvatarCopy = {
   hairs: { blonde: "Blond", brown: "Hnědá", black: "Černá", auburn: "Zrzavá", silver: "Šedá" },
   outfits: { cream: "Krémová", sage: "Šalvěj", terracotta: "Terakota" },
   moveHint: "A → B: plynulá animace techniky — sledujte postavení nohou a trupu.",
+  walkHint: "Plynulá chůze na místě — střídavé nohy a paže, ne skluz.",
+  bikeHint: "Plynulé šlapání v sedě — kruhové nohy, ruce na řídítkách.",
 };
 
 const EN: AvatarCopy = {
@@ -52,6 +58,8 @@ const EN: AvatarCopy = {
   hairs: { blonde: "Blonde", brown: "Brown", black: "Black", auburn: "Auburn", silver: "Silver" },
   outfits: { cream: "Cream", sage: "Sage", terracotta: "Terracotta" },
   moveHint: "A → B: smooth technique loop — watch foot plant and torso line.",
+  walkHint: "Continuous in-place walk — alternating legs and arms, not a slide.",
+  bikeHint: "Continuous seated pedaling — circular feet, hands on the bars.",
 };
 
 const DE: AvatarCopy = {
@@ -71,6 +79,8 @@ const DE: AvatarCopy = {
   hairs: { blonde: "Blond", brown: "Braun", black: "Schwarz", auburn: "Rotbraun", silver: "Grau" },
   outfits: { cream: "Creme", sage: "Salbei", terracotta: "Terrakotta" },
   moveHint: "A → B: flüssige Technikschleife — Füße und Rumpf im Blick behalten.",
+  walkHint: "Durchgehendes Gehen auf der Stelle — wechselnde Beine und Arme, kein Gleiten.",
+  bikeHint: "Durchgehendes Treten im Sitzen — kreisende Füße, Hände am Lenker.",
 };
 
 const SK: AvatarCopy = {
@@ -90,6 +100,8 @@ const SK: AvatarCopy = {
   hairs: { blonde: "Blond", brown: "Hnedá", black: "Čierna", auburn: "Hrdzavá", silver: "Sivá" },
   outfits: { cream: "Krémová", sage: "Šalvia", terracotta: "Terakota" },
   moveHint: "A → B: plynulá animácia techniky — sledujte postavenie nôh a trupu.",
+  walkHint: "Plynulá chôdza na mieste — striedavé nohy a ruky, nie šmyk.",
+  bikeHint: "Plynulé šliapanie v sede — kruhové nohy, ruky na riadidlách.",
 };
 
 const PACKS: Record<MagazineLang, AvatarCopy> = { cs: CS, en: EN, de: DE, sk: SK };

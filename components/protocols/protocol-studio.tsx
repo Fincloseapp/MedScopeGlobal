@@ -292,6 +292,8 @@ export function ProtocolStudio({
                         avatar={{ ...avatar, gender: avatar.gender || selection.gender }}
                         diagramLabel={copy.diagramLabel}
                         moveHint={look.moveHint}
+                        walkHint={look.walkHint}
+                        bikeHint={look.bikeHint}
                       />
                       <div>
                         <h4>{exercise.name}</h4>
