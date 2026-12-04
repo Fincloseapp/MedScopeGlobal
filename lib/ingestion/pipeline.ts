@@ -7,12 +7,46 @@ import { ensureIngestionAuthor } from "@/lib/setup/ensure-ingestion-author";
 import { createServiceRoleClient } from "@/lib/supabase/service";
 import { slugify } from "@/lib/utils";
 import type { RawFeedItem } from "@/lib/ingestion/rss";
+import { runV26ForeignNewsIngest } from "@/lib/v26/foreign-news-ingest";
+import { V26_EDITORIAL_VERSION } from "@/lib/v26/version";
+import {
+  assignEditorialUnits,
+  buildEditorialMetadataPatch,
+  formatEditorialUnitDisplay,
+} from "@/lib/editorial/units";
+
+function buildIngestionEditorialFields(context: {
+  locale: string;
+  min_access_level: string;
+  rubric_slug: string;
+  audience?: string;
+  sourceCitation?: { name: string; url: string; originalTitle?: string };
+}) {
+  const assignment = assignEditorialUnits({
+    locale: context.locale,
+    min_access_level: context.min_access_level,
+    rubric_slug: context.rubric_slug,
+    audience: context.audience ?? "professional",
+    ai_generated: true,
+  });
+  const editorialMeta = buildEditorialMetadataPatch(assignment);
+  return {
+    source_name: formatEditorialUnitDisplay(assignment.primary, "cs", assignment.aiAssisted),
+    ai_generated: assignment.aiAssisted,
+    metadata: {
+      editorial_version: V26_EDITORIAL_VERSION,
+      ...editorialMeta,
+      ...(context.sourceCitation ? { source_citation: context.sourceCitation } : {}),
+    },
+  };
+}
 
 export interface IngestionResult {
   runId: string;
   created: number;
   skipped: number;
   errors: string[];
+  v26Foreign?: { created: number; skipped: number; errors: string[] };
 }
 
 interface QueueItem extends RawFeedItem {
@@ -197,7 +231,20 @@ export async function runIngestionPipeline(options: {
     data: { run_id: runId, created, skipped, errors: errors.length },
   });
 
-  return { runId, created, skipped, errors };
+  let v26Foreign: IngestionResult["v26Foreign"];
+  try {
+    v26Foreign = await runV26ForeignNewsIngest({
+      maxArticles: Math.min(8, Math.max(maxArticles - created, 0) || 6),
+      preferLongevity: true,
+    });
+    created += v26Foreign.created;
+    skipped += v26Foreign.skipped;
+    errors.push(...v26Foreign.errors);
+  } catch (e) {
+    errors.push(`v26 foreign: ${(e as Error).message}`);
+  }
+
+  return { runId, created, skipped, errors, v26Foreign };
 }
 
 async function upsertIngestedArticle({
@@ -271,6 +318,18 @@ async function upsertIngestedArticle({
       ? new Date(item.pubDate).toISOString()
       : new Date().toISOString();
 
+    const editorial = buildIngestionEditorialFields({
+      locale: processed.locale,
+      min_access_level: processed.minAccessLevel,
+      rubric_slug: processed.rubricSlug,
+      audience: "professional",
+      sourceCitation: {
+        name: item.sourceName,
+        url: item.link,
+        originalTitle: item.title,
+      },
+    });
+
     const payload = {
       title: processed.title,
       slug,
@@ -287,14 +346,15 @@ async function upsertIngestedArticle({
       min_access_level: processed.minAccessLevel,
       locale: processed.locale,
       source_url: item.link,
-      source_name: item.sourceName,
+      source_name: editorial.source_name,
       ingested_at: new Date().toISOString(),
-      ai_generated: true,
+      ai_generated: editorial.ai_generated,
       is_machine_translated: true,
       content_type: inferContentType(processed.minAccessLevel, processed.rubricSlug),
       license: "source",
       hash_dedup: hash,
       meta_description: processed.excerpt,
+      metadata: editorial.metadata,
       updated_at: new Date().toISOString(),
     };
 
@@ -319,8 +379,20 @@ async function upsertGeneratedArticle({
   categoryMap: Map<string, string>;
   template: (typeof INTERNAL_EDITORIAL_TEMPLATES)[number];
 }): Promise<"created" | "skipped"> {
-  const sourceUrl = `medscopeglobal://internal/${slugify(template.title)}-${Date.now().toString(36)}`;
+  const sourceUrl = `medscopeglobal://internal/${slugify(template.title)}`;
   const hash = buildHash(template.title, sourceUrl, template.body);
+
+  let existingQuery = admin.from("articles").select("id").eq("title", template.title);
+  if (template.medTrack) {
+    existingQuery = existingQuery.eq("med_track", template.medTrack);
+  } else {
+    existingQuery = existingQuery.is("med_track", null);
+  }
+  const { data: existingByTitle } = await existingQuery.maybeSingle();
+
+  if (existingByTitle?.id) {
+    return "skipped";
+  }
 
   const { data: existing } = await admin
     .from("articles")
@@ -337,7 +409,22 @@ async function upsertGeneratedArticle({
     return "skipped";
   }
 
-  const slug = `${slugify(template.title)}-${Date.now().toString(36)}`;
+  const slug = slugify(template.title);
+  const { data: slugClash } = await admin
+    .from("articles")
+    .select("id")
+    .eq("slug", slug)
+    .maybeSingle();
+  if (slugClash?.id) {
+    return "skipped";
+  }
+  const editorial = buildIngestionEditorialFields({
+    locale: "cs",
+    min_access_level: template.premium ? "physician" : "public",
+    rubric_slug: template.contentType === "clinical" ? "ai-case-study" : "ai-textbook-summary",
+    audience: template.premium ? "professional" : "public",
+  });
+
   const payload = {
     title: template.title,
     slug,
@@ -354,9 +441,9 @@ async function upsertGeneratedArticle({
     min_access_level: template.premium ? "physician" : "public",
     locale: "cs",
     source_url: sourceUrl,
-    source_name: "MedScopeGlobal redakce",
+    source_name: editorial.source_name,
     ingested_at: new Date().toISOString(),
-    ai_generated: true,
+    ai_generated: editorial.ai_generated,
     is_machine_translated: false,
     content_type: template.contentType,
     license: "editorial",
@@ -368,6 +455,7 @@ async function upsertGeneratedArticle({
     learning_objectives: ["Klinický přehled", "Studijní opakování"],
     quiz_json: { type: "multiple-choice", items: 3 },
     meta_description: template.excerpt,
+    metadata: editorial.metadata,
     updated_at: new Date().toISOString(),
   };
 

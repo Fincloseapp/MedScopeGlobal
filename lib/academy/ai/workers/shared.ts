@@ -1,7 +1,6 @@
 import {
-  generateJsonFromLlm,
+  generateJsonFromAllLlmProviders,
   isLlmConfigured,
-  resolvePrimaryLlmProvider,
   type LlmProvider,
 } from "@/lib/ai/chat-json";
 
@@ -14,19 +13,13 @@ export async function academyGenerateJson<T>(input: {
     return { data: null, provider: "none", fallback: true };
   }
 
-  const provider = resolvePrimaryLlmProvider();
-  const raw = await generateJsonFromLlm({
+  const { data, provider } = await generateJsonFromAllLlmProviders<T>({
     system: input.system,
     user: input.user,
     maxTokens: input.maxTokens ?? 3000,
     temperature: 0.4,
   });
 
-  if (!raw) return { data: null, provider, fallback: true };
-
-  try {
-    return { data: JSON.parse(raw) as T, provider, fallback: false };
-  } catch {
-    return { data: null, provider, fallback: true };
-  }
+  if (!data) return { data: null, provider, fallback: true };
+  return { data, provider, fallback: false };
 }

@@ -1,4 +1,4 @@
-import { createServiceRoleClient } from "@/lib/supabase/service";
+import { createServiceRoleClient, tryCreateServiceRoleClient } from "@/lib/supabase/service";
 import { createClient } from "@/lib/supabase/server";
 import type {
   AcademyCourse,
@@ -31,6 +31,11 @@ function adminClient() {
   return createServiceRoleClient();
 }
 
+/** Soft admin — null when service role env is placeholder/missing (Cloud Agent, preview). */
+function tryAdminClient() {
+  return tryCreateServiceRoleClient();
+}
+
 export type ListPublishedCoursesFilter = {
   category?: string;
   audience?: string;
@@ -61,6 +66,7 @@ export async function listPublishedCourses(
   filter?: ListPublishedCoursesFilter
 ): Promise<AcademyCourse[]> {
   const supabase = await createClient();
+  if (!supabase) return [];
   let query = supabase
     .from("courses")
     .select("*")
@@ -84,7 +90,8 @@ export async function listPublishedCourses(
 }
 
 export async function countPrepCourses(): Promise<number> {
-  const admin = adminClient();
+  const admin = tryAdminClient();
+  if (!admin) return 0;
   const { count, error } = await admin
     .from("courses")
     .select("*", { count: "exact", head: true })
@@ -100,7 +107,8 @@ export async function countPrepCourses(): Promise<number> {
 }
 
 export async function countPublishedCourses(): Promise<number> {
-  const admin = adminClient();
+  const admin = tryAdminClient();
+  if (!admin) return 0;
   const { count, error } = await admin
     .from("courses")
     .select("*", { count: "exact", head: true })
@@ -117,19 +125,21 @@ export async function countPublishedCourses(): Promise<number> {
 export async function getCourseVideoFlags(
   courseIds: string[]
 ): Promise<Record<string, { hasVideo: boolean; videoLessonCount: number }>> {
-  if (!courseIds.length) return {};
+  const flags: Record<string, { hasVideo: boolean; videoLessonCount: number }> = {};
+  for (const id of courseIds) {
+    flags[id] = { hasVideo: false, videoLessonCount: 0 };
+  }
+  if (!courseIds.length) return flags;
 
-  const admin = adminClient();
+  const admin = tryAdminClient();
+  if (!admin) return flags;
+
   const { data: lessons } = await admin
     .from("lessons")
     .select("course_id, video_asset_id")
     .in("course_id", courseIds)
     .eq("status", "published");
 
-  const flags: Record<string, { hasVideo: boolean; videoLessonCount: number }> = {};
-  for (const id of courseIds) {
-    flags[id] = { hasVideo: false, videoLessonCount: 0 };
-  }
   for (const row of lessons ?? []) {
     if (!row.video_asset_id) continue;
     const entry = flags[row.course_id];
@@ -142,14 +152,18 @@ export async function getCourseVideoFlags(
 }
 
 export async function listAllCoursesAdmin(limit = 100): Promise<AcademyCourse[]> {
-  const admin = adminClient();
+  const admin = tryAdminClient();
+  if (!admin) return [];
   const { data, error } = await admin
     .from("courses")
     .select("*")
     .order("updated_at", { ascending: false })
     .limit(limit);
 
-  if (error) throw new Error(error.message);
+  if (error) {
+    console.error("[academy] listAllCoursesAdmin", error.message);
+    return [];
+  }
   return (data ?? []) as AcademyCourse[];
 }
 
@@ -235,44 +249,61 @@ export async function getLessonBySlug(
   const course = await getCourseBySlug(courseSlug);
   if (!course) return null;
 
-  const lesson = course.lessons.find((l) => l.slug === lessonSlug);
+  const folded = foldLessonSlug(lessonSlug);
+  const lesson = course.lessons.find(
+    (l) => l.slug === lessonSlug || foldLessonSlug(l.slug) === folded
+  );
   if (!lesson) return null;
 
   return { ...lesson, course };
 }
 
-const LEGACY_LESSON_SLUG_ALIASES: Record<string, string> = {
-  "bunkove-delení": "bunkove-deleni",
-  "homologické-rady": "homologicke-rady",
-  "orientace-v-těle": "orientace-v-tele",
-  "latinske-kořeny": "latinske-koreny",
-};
-
-function normalizeLessonSlug(slug: string): string {
-  return LEGACY_LESSON_SLUG_ALIASES[slug] ?? slug;
-}
-
-/** Drop duplicate lessons (e.g. diacritic + ASCII slug pairs) keeping lowest sort_order. */
-function dedupeLessonsBySlug(lessons: AcademyLesson[]): AcademyLesson[] {
-  const byKey = new Map<string, AcademyLesson>();
-  for (const lesson of lessons) {
-    const key = normalizeLessonSlug(lesson.slug);
-    const existing = byKey.get(key);
-    if (!existing || lesson.sort_order < existing.sort_order) {
-      byKey.set(key, lesson);
-    }
-  }
-  return [...byKey.values()].sort((a, b) => a.sort_order - b.sort_order);
-}
-
-function resolveLessonSlugParam(raw: string): string {
-  let slug = raw;
+/** ASCII-fold lesson slugs so diacritic + NFC/NFD URL variants resolve to one key. */
+function foldLessonSlug(slug: string): string {
+  let value = slug;
   try {
-    slug = decodeURIComponent(raw);
+    value = decodeURIComponent(value);
   } catch {
     /* keep raw */
   }
-  return LEGACY_LESSON_SLUG_ALIASES[slug] ?? slug;
+  return value
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase();
+}
+
+function isAsciiSlug(slug: string): boolean {
+  return /^[\x00-\x7F]+$/.test(slug);
+}
+
+/** Drop duplicate lessons (diacritic + ASCII) — prefer ASCII slug, then lowest sort_order. */
+function dedupeLessonsBySlug(lessons: AcademyLesson[]): AcademyLesson[] {
+  const byKey = new Map<string, AcademyLesson>();
+  for (const lesson of lessons) {
+    const key = foldLessonSlug(lesson.slug);
+    const existing = byKey.get(key);
+    if (!existing) {
+      byKey.set(key, lesson);
+      continue;
+    }
+    const lessonAscii = isAsciiSlug(lesson.slug);
+    const existingAscii = isAsciiSlug(existing.slug);
+    if (lessonAscii && !existingAscii) {
+      byKey.set(key, lesson);
+      continue;
+    }
+    if (lessonAscii === existingAscii && lesson.sort_order < existing.sort_order) {
+      byKey.set(key, lesson);
+    }
+  }
+  // Expose canonical ASCII slug in links when a folded form differs.
+  return [...byKey.values()]
+    .map((lesson) => {
+      const folded = foldLessonSlug(lesson.slug);
+      if (lesson.slug === folded) return lesson;
+      return { ...lesson, slug: folded };
+    })
+    .sort((a, b) => a.sort_order - b.sort_order);
 }
 
 export async function getLessonByIdOrSlug(
@@ -283,9 +314,11 @@ export async function getLessonByIdOrSlug(
   const course = await getCourseBySlug(courseSlug);
   if (!course) return null;
 
-  const resolvedSlug = resolveLessonSlugParam(lessonIdOrSlug);
+  const foldedParam = foldLessonSlug(lessonIdOrSlug);
   const lesson = course.lessons.find((l) =>
-    isUuid ? l.id === lessonIdOrSlug : l.slug === resolvedSlug || l.slug === lessonIdOrSlug
+    isUuid
+      ? l.id === lessonIdOrSlug
+      : foldLessonSlug(l.slug) === foldedParam || l.slug === lessonIdOrSlug
   );
   if (!lesson) return null;
 
@@ -293,7 +326,8 @@ export async function getLessonByIdOrSlug(
 }
 
 export async function countVideoLessons(): Promise<number> {
-  const admin = adminClient();
+  const admin = tryAdminClient();
+  if (!admin) return 0;
   const { count, error } = await admin
     .from("lessons")
     .select("*", { count: "exact", head: true })
@@ -308,7 +342,8 @@ export async function countVideoLessons(): Promise<number> {
 }
 
 export async function countClinicalSimulations(): Promise<number> {
-  const admin = adminClient();
+  const admin = tryAdminClient();
+  if (!admin) return 0;
   const { count, error } = await admin
     .from("clinical_simulations")
     .select("*", { count: "exact", head: true })
@@ -549,6 +584,7 @@ export async function submitQuizAnswers(
 
 export async function getLeaderboard(period: LeaderboardPeriod = "all_time", limit = 20): Promise<LeaderboardEntry[]> {
   const supabase = await createClient();
+  if (!supabase) return [];
   const { data, error } = await supabase
     .from("leaderboard")
     .select("*")
@@ -597,9 +633,13 @@ export async function updateUserProgress(
 }
 
 export async function getAcademyCounts(): Promise<Record<string, number>> {
-  const admin = adminClient();
   const tables = ["courses", "lessons", "quizzes", "ai_tasks", "user_progress", "certificates"] as const;
   const counts: Record<string, number> = {};
+  const admin = tryAdminClient();
+  if (!admin) {
+    for (const table of tables) counts[table] = 0;
+    return counts;
+  }
 
   await Promise.all(
     tables.map(async (table) => {
@@ -612,7 +652,6 @@ export async function getAcademyCounts(): Promise<Record<string, number>> {
 }
 
 export async function checkAcademyTables(): Promise<Record<string, boolean>> {
-  const admin = adminClient();
   const tables = [
     "courses",
     "lessons",
@@ -630,6 +669,11 @@ export async function checkAcademyTables(): Promise<Record<string, boolean>> {
     "marketing_events",
   ];
   const result: Record<string, boolean> = {};
+  const admin = tryAdminClient();
+  if (!admin) {
+    for (const table of tables) result[table] = false;
+    return result;
+  }
 
   for (const table of tables) {
     const { error } = await admin.from(table).select("id", { count: "exact", head: true });
@@ -672,8 +716,25 @@ export async function listPublishedQuizzes(limit = 50) {
   return data ?? [];
 }
 
+export async function listPublishedQuizzesByCourseId(courseId: string): Promise<AcademyQuiz[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("quizzes")
+    .select("*")
+    .eq("course_id", courseId)
+    .eq("status", "published")
+    .order("updated_at", { ascending: false });
+
+  if (error) {
+    console.error("[academy] listPublishedQuizzesByCourseId", error.message);
+    return [];
+  }
+  return (data ?? []) as AcademyQuiz[];
+}
+
 export async function listMarketplaceListings(limit = 20) {
   const supabase = await createClient();
+  if (!supabase) return [];
   const { data, error } = await supabase
     .from("marketplace_courses")
     .select("*")
@@ -737,6 +798,7 @@ export async function listVideoAssets(limit = 20) {
 
 export async function listClinicalSimulations(limit = 20) {
   const supabase = await createClient();
+  if (!supabase) return [];
   const { data, error } = await supabase
     .from("clinical_simulations")
     .select("*")
@@ -766,6 +828,7 @@ export async function getSimulationBySlug(slug: string) {
 
 export async function listTextbooks(limit = 20) {
   const supabase = await createClient();
+  if (!supabase) return [];
   const { data, error } = await supabase
     .from("textbooks")
     .select("*")
@@ -826,14 +889,18 @@ export async function listAiScenarios(limit = 20) {
 }
 
 export async function listAiLogs(limit = 50) {
-  const admin = adminClient();
+  const admin = tryAdminClient();
+  if (!admin) return [];
   const { data, error } = await admin
     .from("ai_logs")
     .select("*")
     .order("created_at", { ascending: false })
     .limit(limit);
 
-  if (error) throw new Error(error.message);
+  if (error) {
+    console.error("[academy] listAiLogs", error.message);
+    return [];
+  }
   return data ?? [];
 }
 

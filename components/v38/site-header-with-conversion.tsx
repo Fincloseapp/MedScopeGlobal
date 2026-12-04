@@ -1,12 +1,21 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { usePathname } from "next/navigation";
 import { SiteHeader } from "@/components/layout/site-header";
 import { SubscriptionNudgeStrip } from "@/components/v38/subscription-nudge-strip";
 import type { AppUser, Category } from "@/types/database";
 import type { AccessLevelId } from "@/lib/config/access-levels";
 import type { StoredNudge } from "@/lib/v38/conversion-engine";
-import { getStaticCopy } from "@/lib/v38/conversion-copy";
+import {
+  getStaticCopy,
+  isMediFlowAudiencePath,
+  isPhysicianAudiencePath,
+  isPublicAudiencePath,
+  isStudentAudiencePath,
+  isVipAudiencePath,
+  navStripForPath,
+} from "@/lib/v38/conversion-copy";
 
 type ReaderPayload = {
   user: { id: string; email?: string | null } | null;
@@ -27,6 +36,7 @@ type Props = {
   locale: string;
   region: string;
   navStripCopy?: StoredNudge;
+  initialPathname?: string;
 };
 
 /** v38 — header + optional conversion strip for non-VIP */
@@ -35,10 +45,33 @@ export function SiteHeaderWithConversion({
   locale,
   region,
   navStripCopy,
+  initialPathname,
 }: Props) {
+  const pathname = usePathname() || initialPathname || "";
+  const studentPath = isStudentAudiencePath(pathname);
+  const publicPath = isPublicAudiencePath(pathname);
+  const physicianPath = isPhysicianAudiencePath(pathname);
+  const mediflowPath = isMediFlowAudiencePath(pathname);
+  const vipPath = isVipAudiencePath(pathname);
+  /** Homepage hero owns first viewport — hide competing conversion strip */
+  const isMagazineHome = useMemo(() => {
+    if (!pathname) return false;
+    const p = pathname.replace(/\/$/, "") || "/";
+    return (
+      p === "/" ||
+      p === "/cs" ||
+      p === "/en" ||
+      /^\/[a-z]{2}(-[a-zA-Z]+)?$/.test(p)
+    );
+  }, [pathname]);
+  const audienceStrip = useMemo(() => {
+    const copy = navStripForPath(pathname, locale);
+    return copy ? { ...copy, generatedBy: "static" as const } : null;
+  }, [pathname, locale]);
+
   const [reader, setReader] = useState<ReaderPayload>(DEFAULT_READER);
   const [stripCopy, setStripCopy] = useState<StoredNudge>(
-    navStripCopy ?? { ...getStaticCopy("nav_strip"), generatedBy: "static" }
+    navStripCopy ?? { ...getStaticCopy("nav_strip", 0, locale), generatedBy: "static" }
   );
 
   useEffect(() => {
@@ -50,8 +83,8 @@ export function SiteHeaderWithConversion({
       })
       .catch(() => {});
 
-    if (!navStripCopy) {
-      fetch("/api/v38/conversion-copy?slot=nav_strip")
+    if (!audienceStrip && !navStripCopy) {
+      fetch(`/api/v38/conversion-copy?slot=nav_strip&locale=${encodeURIComponent(locale)}`)
         .then((r) => (r.ok ? r.json() : null))
         .then((data: StoredNudge | null) => {
           if (!cancelled && data) setStripCopy(data);
@@ -62,7 +95,9 @@ export function SiteHeaderWithConversion({
     return () => {
       cancelled = true;
     };
-  }, [navStripCopy]);
+  }, [navStripCopy, audienceStrip, locale]);
+
+  const effectiveStrip = audienceStrip ?? stripCopy;
 
   return (
     <>
@@ -74,8 +109,26 @@ export function SiteHeaderWithConversion({
         profile={reader.profile}
         isVip={reader.isVip}
         accessLevel={reader.accessLevel}
+        studentSurface={studentPath}
       />
-      {!reader.isVip ? <SubscriptionNudgeStrip copy={stripCopy} /> : null}
+      {!reader.isVip && !isMagazineHome ? (
+        <SubscriptionNudgeStrip
+          copy={effectiveStrip}
+          ctaDataAttr={
+            mediflowPath
+              ? "nav-strip-mediflow"
+              : vipPath
+                ? "nav-strip-vip"
+                : studentPath
+                  ? "nav-strip-student-trial"
+                  : publicPath
+                    ? "nav-strip-public-app"
+                    : physicianPath
+                      ? "nav-strip-physician"
+                      : "nav-strip-trial"
+          }
+        />
+      ) : null}
     </>
   );
 }

@@ -2,126 +2,163 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { PublicHealthVideoCard } from "@/components/verejnost/public-health-video-card";
 import { PublicLeaderboard, PublicLeaderboardCta } from "@/components/verejnost/public-leaderboard";
+import { VerejnostArticleCard } from "@/components/verejnost/verejnost-article-card";
+import {
+  MagazineHubSectionHeader,
+  MagazineSectionHub,
+} from "@/components/portal/magazine-section-hub";
+import { OSVETA_MAGAZINE_HUB } from "@/lib/portal/magazine-section-hub";
+import { getServerLocale } from "@/lib/i18n/server-locale";
+import { listPublicArticles } from "@/lib/queries/verejnost";
+import { buildLocalizedV20PageMetadata } from "@/lib/v20/seo";
+import { getVerejnostChrome } from "@/lib/i18n/verejnost-chrome";
+import { localizePublicHref } from "@/lib/i18n/nav-copy";
+import { topicLabelForSlug } from "@/lib/config/verejnost-topics";
+import { translatePublicTitle } from "@/lib/verejnost/translate-public-text";
+import { localizeMagazineHubConfig } from "@/lib/i18n/localize-magazine-hub";
 import {
   getPublicOsvetaLeaderboard,
   getTodayPublicHealthVideo,
   listPublicHealthTopics,
   listPublicHealthVideos,
 } from "@/lib/verejnost/osveta/db";
+import { ListingAffiliateBox } from "@/components/monetization/affiliate-box";
+import { SocialShareStrip } from "@/components/social/social-share-strip";
+import { getShareCopy } from "@/lib/i18n/share-copy";
+import type { GlobalLocaleCode } from "@/lib/ecosystem/locales";
 
 export const revalidate = 120;
 
-export const metadata: Metadata = {
-  title: "Denní zdravotní videa | Veřejnost | MedScopeGlobal",
-  description:
-    "Krátká zdravotní videa s avatary — prevence, nemoci, dlouhověkost a životní styl. Sledujte, učte se a sbírejte XP.",
-};
-
-const CATEGORY_LABELS: Record<string, string> = {
-  prevence: "Prevence",
-  nemoc: "Nemoci",
-  dlouhovekost: "Dlouhověkost",
-  "zivotni-styl": "Životní styl",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const locale = await getServerLocale();
+  const hub = localizeMagazineHubConfig(OSVETA_MAGAZINE_HUB, locale);
+  return await buildLocalizedV20PageMetadata({
+    title: `${hub.title} | MedScopeGlobal`,
+    description: hub.heroDeck,
+    path: "/verejnost/osveta",
+    locale,
+  });
+}
 
 export default async function OsvetaHubPage() {
-  const [today, videos, topics, leaderboard] = await Promise.all([
+  const locale = await getServerLocale();
+  const chrome = getVerejnostChrome(locale);
+  const hub = localizeMagazineHubConfig(OSVETA_MAGAZINE_HUB, locale);
+  const [today, videos, topics, leaderboard, articles] = await Promise.all([
     getTodayPublicHealthVideo(),
     listPublicHealthVideos({ limit: 20 }),
     listPublicHealthTopics(),
     getPublicOsvetaLeaderboard(5),
+    listPublicArticles({ limit: 3, ensureContent: false, mode: "card", locale }),
   ]);
 
   const archive = videos.filter((v) => v.id !== today?.id);
+  const primaryCtaHref = today ? `/verejnost/osveta/${today.slug}` : "#dnesni-lekce";
+  const nav = hub.articlesNav;
+  const topicChips = await Promise.all(
+    topics.map(async (t) => ({
+      id: t.id,
+      label: topicLabelForSlug(t.category, locale),
+      title: await translatePublicTitle(t.title, locale, topicLabelForSlug(t.category, locale)),
+    }))
+  );
 
   return (
-    <div className="min-h-screen bg-[#f4f8fc]">
-      <section className="relative overflow-hidden bg-gradient-to-br from-[#021d33] via-[#003d6b] to-[#005B96] px-4 py-14 sm:px-6 sm:py-16">
-        <div className="relative mx-auto max-w-4xl">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.25em] text-white/60">
-            Veřejnost · Osvěta · medscopeglobal.com
-          </p>
-          <h1 className="mt-3 font-display text-4xl font-bold tracking-tight text-white sm:text-5xl">
-            Denní zdravotní videa
-          </h1>
-          <p className="mt-4 max-w-2xl text-lg leading-relaxed text-white/85">
-            Krátká videa s avatary — prevence, nemoci, dlouhověkost a životní styl. Zábavně,
-            srozumitelně a v češtině. Sledujte, plňte mini-kvízy a sbírejte XP.
-          </p>
-          <div className="mt-6 flex flex-wrap gap-3">
-            <Link
-              href="/verejnost/zebricek"
-              className="rounded-full bg-white px-5 py-2.5 text-sm font-semibold text-[#005B96] shadow-sm transition hover:bg-white/90"
-            >
-              Žebříček uživatelů
-            </Link>
-            <Link
-              href="/verejnost"
-              className="rounded-full border border-white/30 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-white/10"
-            >
-              ← Veřejné zdraví
-            </Link>
+    <MagazineSectionHub config={OSVETA_MAGAZINE_HUB} primaryCtaHref={primaryCtaHref}>
+      {today ? (
+        <section id="dnesni-lekce" className="mb-12 scroll-mt-24">
+          <MagazineHubSectionHeader
+            eyebrow={chrome.todayLessonEyebrow}
+            title={chrome.todayLessonTitle}
+            description={chrome.todayLessonLead}
+          />
+          <PublicHealthVideoCard video={today} featured locale={locale} />
+          <div className="mt-4">
+            <SocialShareStrip
+              title={await translatePublicTitle(today.title, locale, getShareCopy(locale).clipsTitle)}
+              path={`/verejnost/osveta/${today.slug}`}
+              locale={locale}
+            />
           </div>
-        </div>
-      </section>
+        </section>
+      ) : (
+        <section id="dnesni-lekce" className="mb-12 scroll-mt-24">
+          <MagazineHubSectionHeader eyebrow={chrome.listenBadge} title={chrome.todayLessonTitle} />
+          <p className="rounded-2xl border border-dashed border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
+            {chrome.noLesson}
+          </p>
+        </section>
+      )}
 
-      <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
-        {today ? (
-          <section className="mb-12">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#005B96]">
-              Dnešní video
-            </p>
-            <h2 className="mt-1 font-display text-2xl font-bold text-[#021d33]">Tip dne</h2>
-            <div className="mt-4">
-              <PublicHealthVideoCard video={today} featured />
-            </div>
-          </section>
-        ) : null}
-
+      {articles.length ? (
         <section className="mb-12">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-slate-400">Kategorie</p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            {topics.map((t) => (
-              <span
-                key={t.id}
-                className="rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-medium text-slate-600"
-              >
-                {CATEGORY_LABELS[t.category] ?? t.category} · {t.title}
-              </span>
+          <MagazineHubSectionHeader
+            eyebrow={nav.eyebrow}
+            title={nav.title}
+            description={nav.description}
+            href={nav.href}
+            ctaLabel={nav.ctaLabel}
+          />
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {articles.map((item) => (
+              <VerejnostArticleCard key={item.id} article={item} locale={locale} />
             ))}
           </div>
         </section>
+      ) : null}
 
-        <div className="grid gap-10 lg:grid-cols-3">
-          <section className="lg:col-span-2">
-            <div className="mb-4 flex items-end justify-between">
-              <h2 className="font-display text-2xl font-bold text-[#021d33]">Archiv videí</h2>
-            </div>
-            {archive.length ? (
-              <div className="grid gap-4 sm:grid-cols-2">
-                {archive.map((v) => (
-                  <PublicHealthVideoCard key={v.id} video={v} />
-                ))}
-              </div>
-            ) : (
-              <p className="rounded-2xl border border-dashed border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
-                Archiv se plní každý den novým videem.
-              </p>
-            )}
-          </section>
-
-          <aside>
-            <div className="mb-4 flex items-end justify-between">
-              <h2 className="font-display text-xl font-bold text-[#021d33]">Top 5 XP</h2>
-              <PublicLeaderboardCta />
-            </div>
-            <PublicLeaderboard entries={leaderboard} />
-            <p className="mt-4 text-xs text-slate-400">
-              +10 XP za video · +20 XP za kvíz · odznaky: První video, Týden prevence
-            </p>
-          </aside>
+      <section className="mb-10">
+        <MagazineHubSectionHeader
+          eyebrow={chrome.listenRubrics}
+          title={chrome.archiveTopics}
+        />
+        <div className="flex flex-wrap gap-2">
+          {topicChips.map((t) => (
+            <span
+              key={t.id}
+              className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600"
+            >
+              {t.label} · {t.title}
+            </span>
+          ))}
         </div>
+      </section>
+
+      <div className="grid gap-10 lg:grid-cols-3">
+        <section className="lg:col-span-2">
+          <MagazineHubSectionHeader eyebrow={chrome.archiveEyebrow} title={chrome.archiveTitle} />
+          {archive.length ? (
+            <div className="grid gap-4 sm:grid-cols-2">
+              {archive.map((v) => (
+                <PublicHealthVideoCard key={v.id} video={v} locale={locale} />
+              ))}
+            </div>
+          ) : (
+            <p className="rounded-2xl border border-dashed border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
+              {chrome.archiveEmpty}{" "}
+              <Link
+                href={localizePublicHref("/articles", locale)}
+                className="font-medium text-[#005B96] hover:underline"
+              >
+                {chrome.archiveEmptyLink}
+              </Link>
+              .
+            </p>
+          )}
+        </section>
+
+        <aside>
+          <div className="mb-4 flex items-end justify-between">
+            <h2 className="font-display text-xl font-bold text-[#021d33]">Top 5 XP</h2>
+            <PublicLeaderboardCta locale={locale} />
+          </div>
+          <PublicLeaderboard entries={leaderboard} locale={locale} />
+          <p className="mt-4 text-xs leading-relaxed text-slate-400">{chrome.xpAsideLead}</p>
+        </aside>
       </div>
-    </div>
+      <div className="mt-10">
+        <ListingAffiliateBox locale={locale as GlobalLocaleCode} topic="dlouhovekost" />
+      </div>
+    </MagazineSectionHub>
   );
 }

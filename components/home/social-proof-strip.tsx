@@ -2,7 +2,7 @@ import { Quote } from "lucide-react";
 
 const STATS = [
   { value: "500+", label: "Odborných článků" },
-  { value: "2 800+", label: "Studentů v Academy" },
+  { value: "2 800+", label: "Zdravotnických profesionálů a studentů medicíny" },
   { value: "120+", label: "Kurzů a simulací" },
   { value: "14 dní", label: "Zkušební verze zdarma" },
 ];
@@ -11,20 +11,20 @@ const TESTIMONIALS = [
   {
     quote:
       "MedScopeGlobal mi pomáhá rychle najít guidelines a studie v českém kontextu — ideální mezi pacienty.",
-    author: "MUDr. Novák",
-    role: "Praktický lékař, Praha",
+    author: "MUDr. R. S.",
+    role: "Praktický lékař · primární péče (ČR)",
   },
   {
     quote:
       "Kurzy pro přijímačky a AI tutor jsou pro mě nejlepší doplněk k doučování — strukturované a srozumitelné.",
-    author: "Lucie K.",
-    role: "Uchazečka o LF Praha",
+    author: "Uchazečka o medicínu",
+    role: "Příprava na přijímačky (ČR)",
   },
   {
     quote:
       "Konečně magazín, který respektuje odbornou hloubku i srozumitelnost pro laiky. Doporučuji kolegům.",
-    author: "PhDr. Krejčí",
-    role: "Klinický výzkumník, FN",
+    author: "PhDr. E. N., Ph.D.",
+    role: "Klinický výzkum · zdravotnické zařízení (ČR)",
   },
 ];
 
@@ -76,7 +76,7 @@ export function SocialProofStrip({ isCs = true }: { isCs?: boolean }) {
             >
               <Quote className="h-5 w-5 text-[#005B96]/40" aria-hidden />
               <blockquote className="mt-2 text-sm leading-relaxed text-slate-700">
-                „{t.quote}"
+                {`\u201E${t.quote}\u201C`}
               </blockquote>
               <figcaption className="mt-4 text-xs text-slate-500">
                 <span className="font-semibold text-[#021d33]">{t.author}</span>

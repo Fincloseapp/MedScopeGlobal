@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Image from "next/image";
 import { ArrowRight, Quote } from "lucide-react";
 import { V20ArticleCard } from "@/components/v20/article-card";
 import { V27CheckoutButton } from "@/components/v27/checkout-button";
@@ -7,14 +8,24 @@ import { getArticlesByMetadataSection } from "@/lib/queries/articles";
 import {
   V271_AUDIENCES,
   V271_AKTUALNI,
-  V271_B2B,
   V271_SOCIAL_PROOF_STATS,
   V271_SUBSCRIPTION_PLANS,
   V271_TESTIMONIALS,
-  V271_WHY_TRUST,
 } from "@/lib/v271/homepage";
 import { subscriptionProductId } from "@/lib/v27/config";
+import { DokumentaceDownloadPanel } from "@/components/lekari/dokumentace-download-panel";
+import { OrdiZapisLockup } from "@/components/lekari/ordizapis-mark";
+import { APP_PRODUCTS } from "@/lib/apps/catalog";
+import { APP_MARKETING_IMAGE } from "@/lib/brand/marketing-visuals";
+import { AppOpenLink } from "@/components/apps/app-origin-bar";
+import { getSurfaceCopy } from "@/lib/i18n/surface-copy";
+import { getRevenueCopy } from "@/lib/i18n/revenue-copy";
+import { formatCzkListPrice, localizeListedCzk } from "@/lib/i18n/payment-currency";
+import { localizePublicHref } from "@/lib/i18n/nav-copy";
+import { getDokumentaceCopy } from "@/lib/i18n/dokumentace-copy";
+import { getServerLocale } from "@/lib/i18n/server-locale";
 
+/** Not mounted on the live homepage — counts and quotes are unverified. Do not re-wire. */
 export function V272SocialProofBlock() {
   return (
     <section className="border-b border-slate-200 bg-white">
@@ -24,7 +35,7 @@ export function V272SocialProofBlock() {
             Důvěřují nám
           </p>
           <h2 className="mt-2 font-display text-3xl font-semibold text-[#021d33]">
-            Čtenáři z celé České republiky
+            Pacienti, studenti i lékaři v Česku
           </h2>
           <p className="mx-auto mt-2 max-w-2xl text-sm text-slate-600">
             Studenti LF, lékaři v praxi i laici, kteří chtějí spolehlivé zdravotní informace — ne
@@ -44,7 +55,7 @@ export function V272SocialProofBlock() {
           ))}
         </dl>
 
-        <div className="mt-10 grid gap-5 lg:grid-cols-3">
+        <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-2">
           {V271_TESTIMONIALS.map((item) => (
             <figure
               key={item.author}
@@ -66,25 +77,25 @@ export function V272SocialProofBlock() {
   );
 }
 
-export function V272WhyTrustBlock() {
+export function V272WhyTrustBlock({ locale = "cs" }: { locale?: string }) {
+  const surface = getSurfaceCopy(locale);
   return (
     <section className="border-b border-slate-200 bg-slate-50">
       <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6">
         <div className="text-center">
           <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-primary">
-            Proč MedScopeGlobal
+            {surface.whyEyebrow}
           </p>
           <h2 className="mt-2 font-display text-3xl font-semibold text-[#021d33]">
-            Prémiový magazín, ne další zdravotní blog
+            {surface.whyTitle}
           </h2>
           <p className="mx-auto mt-2 max-w-2xl text-sm text-slate-600">
-            Redakční standard, ověřené zdroje a obsah psaný pro českou medicínu — od přijímaček po
-            klinickou praxi.
+            {surface.whyLead}
           </p>
         </div>
 
         <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {V271_WHY_TRUST.map((point) => (
+          {surface.why.map((point) => (
             <article
               key={point.title}
               className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"
@@ -97,18 +108,56 @@ export function V272WhyTrustBlock() {
 
         <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
           <Link
-            href="/predplatne?trial=1"
+            href={localizePublicHref("/predplatne#public", locale)}
             className="rounded-full bg-[#005B96] px-6 py-2.5 text-sm font-semibold text-white hover:bg-[#004a7a]"
           >
-            Vyzkoušet 14 dní zdarma
+            {surface.whyTrial}
           </Link>
           <Link
-            href="/predplatne"
+            href={localizePublicHref("/predplatne", locale)}
             className="rounded-full border border-[#005B96]/30 px-6 py-2.5 text-sm font-semibold text-[#005B96] hover:bg-[#005B96]/5"
           >
-            Předplatit
+            {surface.whySubscribe}
           </Link>
         </div>
+      </div>
+    </section>
+  );
+}
+
+export async function V272DokumentaceAppBlock({ locale }: { locale?: string } = {}) {
+  const loc = locale ?? (await getServerLocale());
+  const copy = getDokumentaceCopy(loc);
+  const clinic = formatCzkListPrice(390, loc);
+  return (
+    <section className="border-b border-slate-200 bg-gradient-to-b from-[#eef6fb] to-white">
+      <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 sm:py-12">
+        <div className="mb-6 flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+          <div className="max-w-3xl">
+            <div className="mb-4">
+              <OrdiZapisLockup showTagline locale={loc} />
+            </div>
+            <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-[#005B96]">
+              {copy.eyebrow} · medscopeglobal.com
+            </p>
+            <h2 className="mt-2 font-display text-3xl font-semibold text-[#021d33] sm:text-4xl">
+              OrdiZapis — {copy.tagline}
+            </h2>
+            <p className="mt-3 text-sm leading-6 text-slate-600 sm:text-base">
+              {copy.pitch}{" "}
+              <span className="font-semibold text-[#005B96]">{copy.monthlyCta(clinic)}</span>
+              {" · "}
+              {copy.trialLine}
+            </p>
+          </div>
+          <Link
+            href={localizePublicHref("/lekari/dokumentace", loc)}
+            className="inline-flex h-11 shrink-0 items-center justify-center rounded-full border border-[#005B96]/30 bg-white px-5 text-sm font-semibold text-[#005B96] hover:bg-[#005B96]/5"
+          >
+            {copy.moreAbout} →
+          </Link>
+        </div>
+        <DokumentaceDownloadPanel variant="homepage" locale={loc} />
       </div>
     </section>
   );
@@ -172,23 +221,46 @@ export function V271AudienceSections() {
   );
 }
 
-export function V271B2bBlock() {
+export function V271B2bBlock({ locale = "cs" }: { locale?: string }) {
+  const surface = getSurfaceCopy(locale);
+  const revenue = getRevenueCopy(locale);
+  const formHref = localizePublicHref("/firmy/reklama/nova", locale);
   return (
     <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
       <div className="rounded-3xl border border-[#005B96]/15 bg-[#005B96]/5 px-6 py-8">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#005B96]">B2B</p>
-            <h3 className="mt-1 font-display text-xl font-semibold text-[#021d33]">{V271_B2B.title}</h3>
-            <p className="mt-2 text-sm text-slate-600">{V271_B2B.description}</p>
+            <h3 className="mt-1 font-display text-xl font-semibold text-[#021d33]">{surface.b2bTitle}</h3>
+            <p className="mt-2 text-sm text-slate-600">{surface.b2bDescription}</p>
           </div>
           <Link
-            href={V271_B2B.href}
+            href={formHref}
             className="rounded-full bg-[#005B96] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#004a7a]"
           >
-            {V271_B2B.cta}
+            {revenue.mediaKitCta}
           </Link>
         </div>
+        <dl className="mt-6 grid gap-3 sm:grid-cols-3">
+          <div className="rounded-xl border border-[#005B96]/15 bg-white px-4 py-3">
+            <dt className="text-xs text-slate-500">{revenue.bannerName}</dt>
+            <dd className="font-display text-lg font-semibold text-[#021d33]">
+              {localizeListedCzk("5 000 Kč", locale)}
+            </dd>
+          </div>
+          <div className="rounded-xl border border-[#005B96]/15 bg-white px-4 py-3">
+            <dt className="text-xs text-slate-500">{revenue.sponsoredName}</dt>
+            <dd className="font-display text-lg font-semibold text-[#021d33]">
+              {localizeListedCzk("15 000 Kč", locale)}
+            </dd>
+          </div>
+          <div className="rounded-xl border border-[#005B96]/15 bg-white px-4 py-3">
+            <dt className="text-xs text-slate-500">{revenue.newsletterName}</dt>
+            <dd className="font-display text-lg font-semibold text-[#021d33]">
+              {localizeListedCzk("3 500 Kč", locale)}
+            </dd>
+          </div>
+        </dl>
       </div>
     </section>
   );
@@ -210,7 +282,7 @@ export async function V272AktualniBlock() {
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-primary">
-              Zpravodajství
+              ViaLongeVita · Zpravodajství
             </p>
             <h2 className="mt-2 font-display text-2xl font-semibold text-[#021d33]">
               {V271_AKTUALNI.title}
@@ -258,7 +330,7 @@ export function V272SubscriptionPlansBlock() {
         Plný přístup k prémiovému obsahu
       </h2>
       <p className="mt-1 text-sm text-slate-600">
-        Začněte 14denní zkušební období zdarma — veřejnost, studenti i lékaři bez jednorázových PDF.
+        Začněte tarifem Redakce hned — 25 Kč měsíčně nebo 250 Kč za rok. Studenti bez 14denního trialu. Lékaři a OrdiZapis: 14 dní zdarma.
       </p>
       <div className="mt-6 grid gap-5 lg:grid-cols-3">
         {V271_SUBSCRIPTION_PLANS.map((plan) => (
@@ -278,10 +350,10 @@ export function V272SubscriptionPlansBlock() {
             </ul>
             <div className="mt-4 space-y-2">
               <Link
-                href="/predplatne?trial=1"
+                href="/predplatne#public"
                 className="flex w-full items-center justify-center rounded-md bg-[#005B96] px-4 py-2 text-sm font-medium text-white hover:bg-[#004a7a]"
               >
-                Vyzkoušet 14 dní zdarma
+                Otevřít tarif Redakce
               </Link>
               <V27CheckoutButton
                 kind="subscription"
@@ -315,18 +387,18 @@ export function V272SubscriptionHeroBlock() {
           Předplatné MedScopeGlobal
         </p>
         <h2 className="mt-2 font-display text-3xl font-semibold">
-          14 dní zdarma · poté od 99 Kč / měsíc
+          Redakce od 25 Kč / měsíc · 250 Kč / rok
         </h2>
         <p className="mx-auto mt-3 max-w-2xl text-sm text-white/85">
-          Studenti 149 Kč · lékaři 490 Kč. Roční plány ušetří až 2 měsíce. Platba kartou, Apple Pay
+          Studenti 89 Kč, pak 149 Kč · lékaři 490 Kč s 14 dny. Roční Redakce 250 Kč. Platba kartou, Apple Pay
           a Google Pay přes Stripe.
         </p>
         <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
           <Link
-            href="/predplatne?trial=1"
+            href="/predplatne#public"
             className="inline-flex rounded-full bg-white px-6 py-2.5 text-sm font-semibold text-[#021d33] hover:bg-sky-50"
           >
-            Vyzkoušet 14 dní zdarma
+            Otevřít tarif Redakce
           </Link>
           <Link
             href="/predplatne"
@@ -367,10 +439,84 @@ export function V272AcademyCtaBlock() {
   );
 }
 
+export function V272AppsTrioBlock() {
+  return (
+    <section className="border-b border-slate-200 bg-white">
+      <div className="mx-auto max-w-7xl space-y-8 px-4 py-12 sm:px-6">
+        <div className="text-center">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-primary">
+            Aplikace MedScopeGlobal
+          </p>
+          <h2 className="mt-2 font-display text-3xl font-semibold text-[#021d33]">
+            Vyberte aplikaci a stáhněte ji na plochu
+          </h2>
+          <p className="mx-auto mt-2 max-w-2xl text-sm text-slate-600">
+            Chrome → Nainstalovat aplikaci. iPhone Safari → Sdílet → Přidat na plochu. Dashboardy už teď ukazují
+            zkušební data.
+          </p>
+        </div>
+        <div className="grid gap-4 md:grid-cols-3">
+          {APP_PRODUCTS.map((app) => (
+            <article
+              key={app.id}
+              className="flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-gradient-to-b from-slate-50 to-white shadow-sm"
+            >
+              <div className="relative aspect-[16/9] bg-slate-100">
+                <Image
+                  src={APP_MARKETING_IMAGE[app.id]}
+                  alt=""
+                  fill
+                  className="object-cover"
+                  sizes="(max-width: 768px) 100vw, 33vw"
+                />
+              </div>
+              <div className="flex flex-1 flex-col p-5">
+              <Image
+                src={app.assets.icon192}
+                alt={app.shortName}
+                width={56}
+                height={56}
+                className="rounded-[22%]"
+              />
+              <h3 className="mt-3 font-display text-xl font-semibold text-[#021d33]">{app.shortName}</h3>
+              <p className="mt-1 flex-1 text-sm text-slate-600">{app.tagline}</p>
+              <p className="mt-2 text-xs text-[#005B96]">{app.priceNote}</p>
+              <div className="mt-4 flex flex-wrap gap-2">
+                <AppOpenLink
+                  href={app.appPath}
+                  className="rounded-full bg-[#005B96] px-4 py-2 text-sm font-semibold text-white hover:bg-[#004a7a]"
+                >
+                  Otevřít
+                </AppOpenLink>
+                <Link
+                  href={app.downloadPath}
+                  className="rounded-full border border-[#005B96]/30 px-4 py-2 text-sm font-semibold text-[#005B96]"
+                >
+                  Stáhnout
+                </Link>
+              </div>
+              </div>
+            </article>
+          ))}
+        </div>
+        <p className="text-center text-sm text-slate-600">
+          Kompletní návod s QR kódem je na{" "}
+          <Link href="/aplikace" className="font-semibold text-[#005B96] hover:underline">
+            /aplikace
+          </Link>
+          .
+        </p>
+        <V272DokumentaceAppBlock />
+      </div>
+    </section>
+  );
+}
+
 export async function V272HomepageSections() {
   return (
     <>
       <V272SocialProofBlock />
+      <V272AppsTrioBlock />
       <V272WhyTrustBlock />
       <V271AudienceSections />
       <V272AcademyCtaBlock />

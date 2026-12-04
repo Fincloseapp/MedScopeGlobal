@@ -1,18 +1,24 @@
+import { MAGAZINE } from "@/lib/brand/magazine";
+
 /** MedScopeGlobal — central project configuration */
 export const SITE = {
   name: "MedScopeGlobal",
-  tagline: "Klinická inteligence a evidence-based medicína",
+  /** Global publication hosted on this platform */
+  magazineName: MAGAZINE.name,
+  tagline: "ViaLongeVita · MediFlow · MeDipacient · OrdiZapis",
   description:
-    "Český odborný medicínský magazín pro laiky, studenty medicíny, lékaře a výzkumníky — s citacemi, kurátorským obsahem a větví medicíny od přijímaček po 6. ročník LF.",
+    "ViaLongeVita — globální magazín zdraví a dlouhověkosti na MedScopeGlobal.com. MediFlow, VIP protokoly, MeDipacient a OrdiZapis. Evidence-based obsah ve 19 jazycích. OrdiZapis 14 dní zdarma. Magazín Redakce od 25 Kč.",
   domain: "medscopeglobal.com",
   url:
     process.env.NEXT_PUBLIC_SITE_URL ||
-    (process.env.VERCEL_URL
-      ? `https://${process.env.VERCEL_URL}`
+    (process.env.CF_PAGES_URL
+      ? process.env.CF_PAGES_URL.startsWith("http")
+        ? process.env.CF_PAGES_URL
+        : `https://${process.env.CF_PAGES_URL}`
       : "https://medscopeglobal.com"),
-  supportEmail: "support@medscopeglobal.com",
+  supportEmail: "info@medscopeglobal.com",
   adminNotifyEmail:
-    process.env.ADMIN_NOTIFY_EMAIL ?? "dawe.zegzul@seznam.cz",
+    process.env.ADMIN_NOTIFY_EMAIL ?? "info@medscopeglobal.com",
   colors: {
     primary: "#005B96",
     white: "#FFFFFF",

@@ -1,8 +1,10 @@
 import { academyGenerateJson } from "@/lib/academy/ai/workers/shared";
+import { isLlmConfigured } from "@/lib/ai/chat-json";
 import { createServiceRoleClient } from "@/lib/supabase/service";
 import { pickAvatarForCategory, getPublicAvatar } from "@/lib/verejnost/osveta/avatars";
 import { insertPublicHealthVideo } from "@/lib/verejnost/osveta/db";
 import { renderPublicOsvetaVideo } from "@/lib/verejnost/osveta/video-render";
+import { buildVideoEditorialMetadataPatch } from "@/lib/editorial/video-units";
 import type { PublicHealthCategory } from "@/types/public-osveta";
 
 export type DailyOsvetaGenerationResult = {
@@ -23,6 +25,9 @@ const TRENDING_TOPICS: Array<{ slug: string; title: string; category: PublicHeal
   { slug: "hypertension", title: "Vysoký tlak: tichý nepřítel", category: "nemoc" },
   { slug: "pohyb-kazdy-den", title: "Pohyb každý den — i 10 minut stačí", category: "zivotni-styl" },
   { slug: "mozek-zdravi", title: "Mozek a paměť: výživa a pohyb", category: "dlouhovekost" },
+  { slug: "healthspan-zaklady", title: "Healthspan — více zdravých let", category: "dlouhovekost" },
+  { slug: "biomarkery-prevence", title: "Biomarkery, které stojí za sledování", category: "dlouhovekost" },
+  { slug: "sarkopenie-prevence", title: "Svaly v každém věku — prevence úbytku", category: "dlouhovekost" },
   { slug: "imunita-posileni", title: "Imunita: mýty a fakta", category: "prevence" },
 ];
 
@@ -37,28 +42,42 @@ function slugify(text: string): string {
 }
 
 function buildStubScript(title: string, category: string): string {
-  return `Ahoj! Dnešní zdravotní tip: ${title}. Téma spadá do oblasti ${category}. Začněte jedním malým krokem ještě dnes — pravidelný pohyb, kvalitní spánek a vyvážená strava jsou základ. Máte otázky? Zeptejte se praktika. Informace nenahrazují lékařskou péči.`;
+  return `Dobrý den, vítá vás zdravotní osvěta MedScopeGlobal. Dnešní téma: ${title}. V oblasti ${category} platí, že malé každodenní kroky mají větší účinek než jednorázové extrémy. Začněte jednou konkrétní změnou ještě dnes — třeba desetiminutovou procházkou nebo sklenicí vody navíc. Máte otázky? Obraťte se na praktického lékaře. Informace nenahrazují lékařskou péči.`;
 }
 
-async function generateOsvetaScript(title: string, category: string, description: string) {
-  const { data, fallback } = await academyGenerateJson<{ script: string; duration_seconds: number }>({
+export async function generateOsvetaScript(title: string, category: string, description: string) {
+  const { data, fallback, provider } = await academyGenerateJson<{ script: string; duration_seconds: number }>({
     system:
-      "Jsi český zdravotní popularizátor pro veřejnost. Piš zábavně, srozumitelně, ale medicínsky přesně. Evropský kontext. Odpovídej pouze validním JSON.",
-    user: `Napiš mluvený scénář krátkého videa (60–90 sekund, max 900 znaků) na téma "${title}" (kategorie: ${category}).
+      "Jsi zkušený český zdravotní redaktor MedScopeGlobal. Piš přirozenou mluvenou češtinou pro dospělou veřejnost — klidně, srozumitelně, medicínsky přesně. Žádný marketingový slang, žádné emoji, žádná osobní jména moderátorů. Evropský/český kontext. Odpovídej pouze validním JSON.",
+    user: `Napiš mluvený scénář krátké poslechové lekce (60–90 sekund, max 900 znaků) na téma "${title}" (kategorie: ${category}).
 Popis: ${description}
 
-Tón: přátelský, engaging, vykání. Začni pozdravem avatara. Ukonči výzvou k akci.
+Požadavky:
+- Začni krátkým profesionálním uvedením (např. „Dobrý den, u mikrofonu zdravotní osvěta MedScopeGlobal.").
+- Hned poté konkrétní hook — otázka nebo překvapivý fakt přímo k tématu.
+- Scénář musí znít jako živý redakční příspěvek, ne jako generický AI text.
+- Uveď 2–3 praktické, proveditelné tipy s jasným prospěchem.
+- Tón: důvěryhodný, podpůrný, bez strašení a bez zbytečných anglicismů (healthspan vysvětli česky, pokud ho použiješ).
+- Ukonči výzvou k jednomu konkrétnímu kroku dnes.
+- Připomeň, že informace nenahrazují lékaře.
+
 JSON: {"script": "...", "duration_seconds": number}`,
     maxTokens: 1200,
   });
 
-  if (fallback || !data?.script) {
-    return { script: buildStubScript(title, category), duration: 75, fallback: true };
+  if (fallback || !data?.script?.trim()) {
+    if (isLlmConfigured()) {
+      console.warn(
+        `[osveta] LLM configured (${provider}) but script generation failed for "${title}" — using stub`
+      );
+    }
+    return { script: buildStubScript(title, category), duration: 75, fallback: true, provider };
   }
   return {
     script: data.script.slice(0, 1200),
     duration: data.duration_seconds ?? 75,
     fallback: false,
+    provider,
   };
 }
 
@@ -134,7 +153,23 @@ export async function runDailyPublicOsvetaGeneration(): Promise<DailyOsvetaGener
 
   const avatarType = pickAvatarForCategory(topic.category);
   const avatar = getPublicAvatar(avatarType);
-  const { script, duration } = await generateOsvetaScript(topic.title, topic.category, topic.description);
+  const { script, duration, fallback, provider } = await generateOsvetaScript(
+    topic.title,
+    topic.category,
+    topic.description
+  );
+
+  const editorialMeta = {
+    ...buildVideoEditorialMetadataPatch({
+      audience: "osveta",
+      slug: topic.slug,
+      category: topic.category,
+      avatarType,
+      aiAssisted: true,
+    }),
+    script_fallback: fallback,
+    llm_provider: provider,
+  };
 
   const video = await insertPublicHealthVideo({
     topicId: topic.topicId,
@@ -146,6 +181,7 @@ export async function runDailyPublicOsvetaGeneration(): Promise<DailyOsvetaGener
     thumbnailUrl: avatar.imageUrl,
     publishedAt: new Date().toISOString(),
     status: "processing",
+    metadata: editorialMeta,
   });
 
   if (!video) {
@@ -161,30 +197,46 @@ export async function runDailyPublicOsvetaGeneration(): Promise<DailyOsvetaGener
   });
 
   const admin = createServiceRoleClient();
+  const categoryLabels: Record<string, string> = {
+    prevence: "Prevence a ochrana zdraví",
+    nemoc: "Porozumění nemocem",
+    dlouhovekost: "Dlouhověkost a zdravé stárnutí",
+    "zivotni-styl": "Zdravý životní styl",
+  };
+  const topicCategoryLabel = categoryLabels[topic.category] ?? "Zdravotní osvěta";
+
   const quizQuestions = [
     {
-      question_text: `Co je hlavní téma videa „${topic.title}"?`,
-      options: [topic.category, "Sport", "Politika"],
-      correct_answer: topic.category,
-      explanation: "Téma odpovídá kategorii dnešního tipu.",
+      question_text: `Do jaké oblasti patří lekce „${topic.title}"?`,
+      options: [topicCategoryLabel, "Sportovní výsledky", "Politické zpravodajství"],
+      correct_answer: topicCategoryLabel,
+      explanation: "Lekce patří do zdravotní osvěty v uvedené kategorii.",
     },
     {
-      question_text: "Nahrazuje video lékařskou péči?",
-      options: ["Ano vždy", "Ne, je to osvěta", "Jen u dětí"],
-      correct_answer: "Ne, je to osvěta",
-      explanation: "Osvětová videa nenahrazují konzultaci s lékařem.",
+      question_text: "Nahrazuje tato lekce vyšetření nebo radu lékaře?",
+      options: [
+        "Ano, plně nahrazuje návštěvu lékaře",
+        "Ne — jde o obecnou osvětu",
+        "Ano, ale jen u dětí",
+      ],
+      correct_answer: "Ne — jde o obecnou osvětu",
+      explanation: "Osvětové lekce nenahrazují individuální lékařskou péči.",
     },
     {
-      question_text: "Co je nejlepší první krok?",
-      options: ["Extrémní dieta", "Jeden malý návyk", "Ignorovat"],
-      correct_answer: "Jeden malý návyk",
-      explanation: "Malé udržitelné změny fungují nejlépe.",
+      question_text: "Jaký první krok obvykle pomáhá nejvíce?",
+      options: [
+        "Extrémní změna jídelníčku ze dne na den",
+        "Jeden malý a udržitelný návyk",
+        "Neřešit téma vůbec",
+      ],
+      correct_answer: "Jeden malý a udržitelný návyk",
+      explanation: "Malé udržitelné změny mají největší šanci vydržet.",
     },
   ];
 
   await admin.from("public_health_quizzes").insert({
     video_id: video.id,
-    title: `Mini kvíz: ${topic.title}`,
+    title: `Kontrolní otázky: ${topic.title}`,
     passing_score: 67,
     questions: quizQuestions,
   });

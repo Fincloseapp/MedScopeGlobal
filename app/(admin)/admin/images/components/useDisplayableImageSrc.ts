@@ -1,0 +1,45 @@
+"use client";
+
+import { useEffect, useState } from "react";
+
+/** Supabase sometimes serves older SVG uploads as image/jpeg; blob URL fixes img rendering. */
+export function useDisplayableImageSrc(url: string | null | undefined): string | null {
+  const [src, setSrc] = useState<string | null>(url ?? null);
+
+  useEffect(() => {
+    if (!url) {
+      setSrc(null);
+      return;
+    }
+    if (!/\.svg(\?|$)/i.test(url)) {
+      setSrc(url);
+      return;
+    }
+
+    let objectUrl: string | null = null;
+    let cancelled = false;
+
+    (async () => {
+      try {
+        const res = await fetch(url, { cache: "no-store" });
+        const text = await res.text();
+        if (cancelled) return;
+        if (!/<svg[\s>]/i.test(text)) {
+          setSrc(url);
+          return;
+        }
+        objectUrl = URL.createObjectURL(new Blob([text], { type: "image/svg+xml" }));
+        setSrc(objectUrl);
+      } catch {
+        if (!cancelled) setSrc(url);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [url]);
+
+  return src;
+}

@@ -1,11 +1,13 @@
 {
   "site": {
     "name": "MedScopeGlobal",
-    "tagline": "Clinical intelligence & evidence-based medicine"
+    "magazine": "ViaLongeVita",
+    "tagline": "See life clearly. Live it longer.",
+    "magazineTagline": "Global health & longevity magazine — live well, longer, at every age"
   },
   "nav": {
     "home": "Home",
-    "magazine": "Magazine",
+    "magazine": "ViaLongeVita",
     "pricing": "Pricing",
     "welcome": "Platform",
     "sections": "Sections",
@@ -121,7 +123,7 @@
     "basic": "Basic",
     "vip": "VIP",
     "yearly": "Yearly",
-    "trial": "7-day trial",
+    "trial": "14-day free trial",
     "cta": "Choose plan"
   },
   "specialties": {

@@ -1,4 +1,12 @@
-import { createClient } from "@/lib/supabase/server";
+/**
+ * Empty-DB seed only. Daily magazine fill is Cloudflare cron
+ * `/api/cron/public-articles` (7×/day) plus the Czech native desk floor
+ * in `lib/editorial/cs-public-desk-seeds.ts` (yoga / movement / sleep longform
+ * in `lib/editorial/cs-desk-yoga-pohyb-spanek.ts`, sourced from WHO, NZIP,
+ * AASM and NIH/NCCIH). Public pages must not call this on request
+ * (`ensureContent: false`).
+ */
+import { createDataClient } from "@/lib/supabase/data";
 import { seedPublicArticlesIfEmpty } from "@/lib/verejnost/seed-public-articles";
 
 let ensureDateKey: string | null = null;
@@ -9,7 +17,8 @@ function todayKey() {
 }
 
 export async function countPublicArticles(): Promise<number> {
-  const supabase = await createClient();
+  const supabase = await createDataClient();
+  if (!supabase) return 0;
   const { count, error } = await supabase
     .from("articles")
     .select("id", { count: "exact", head: true })
@@ -24,7 +33,8 @@ export async function countPublicArticles(): Promise<number> {
 }
 
 export async function countPublicArticlesToday(): Promise<number> {
-  const supabase = await createClient();
+  const supabase = await createDataClient();
+  if (!supabase) return 0;
   const start = `${todayKey()}T00:00:00.000Z`;
   const end = `${todayKey()}T23:59:59.999Z`;
   const { count, error } = await supabase

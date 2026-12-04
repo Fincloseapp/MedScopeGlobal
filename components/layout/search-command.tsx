@@ -12,21 +12,27 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { createClient } from "@/lib/supabase/client";
+import { tryCreateClient } from "@/lib/supabase/client";
 import Link from "next/link";
 import { mergedArticleSearch } from "@/utils/merged-article-search";
 import { sanitizeSearchInput } from "@/utils/search";
 
 import type { AccessLevelId } from "@/lib/config/access-levels";
+import { APP_PRODUCTS } from "@/lib/apps/catalog";
+import { getSurfaceCopy } from "@/lib/i18n/surface-copy";
+import { buildLocalePath } from "@/lib/i18n/locale-path";
 
 export function SearchCommand({
   isVip = false,
   accessLevel = "public",
+  locale = "cs",
 }: {
   isVip?: boolean;
   accessLevel?: AccessLevelId;
+  locale?: string;
 }) {
   const router = useRouter();
+  const copy = getSurfaceCopy(locale);
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
   const [results, setResults] = useState<
@@ -41,7 +47,12 @@ export function SearchCommand({
       return;
     }
     setLoading(true);
-    const supabase = createClient();
+    const supabase = tryCreateClient();
+    if (!supabase) {
+      setLoading(false);
+      setResults([]);
+      return;
+    }
     const rows = await mergedArticleSearch(supabase, term, 12, isVip, accessLevel);
     setLoading(false);
     setResults(rows);
@@ -57,30 +68,44 @@ export function SearchCommand({
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button variant="outline" size="sm" className="hidden gap-2 md:flex" aria-label="Vyhledávání">
+        <Button variant="outline" size="sm" className="hidden gap-2 md:flex">
           <Search className="h-4 w-4" />
-          Hledat
+          {copy.searchTab}
         </Button>
       </DialogTrigger>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>Vyhledávání článků</DialogTitle>
+          <DialogTitle>{copy.searchLabel}</DialogTitle>
         </DialogHeader>
         <Input
           autoFocus
-          placeholder="Zadejte alespoň 2 znaky"
+          placeholder={copy.headerSearchPlaceholder}
           value={q}
           onChange={(e) => setQ(e.target.value)}
         />
         <div className="max-h-72 space-y-2 overflow-auto">
-          {loading && (
-            <p className="text-sm text-muted-foreground">Vyhledávání…</p>
-          )}
+          {q.trim().length < 2 ? (
+            <div className="space-y-2">
+              <p className="text-xs font-semibold uppercase tracking-wide text-[#005B96]">{copy.footer.apps}</p>
+              {APP_PRODUCTS.map((app) => (
+                <Link
+                  key={app.id}
+                  href={app.appPath}
+                  className="block rounded-md border p-3 text-left transition hover:bg-muted"
+                  onClick={() => setOpen(false)}
+                >
+                  <p className="font-medium">{app.shortName}</p>
+                  <p className="text-sm text-muted-foreground">{copy.appTaglines[app.id] ?? app.tagline}</p>
+                </Link>
+              ))}
+            </div>
+          ) : null}
+          {loading && <p className="text-sm text-muted-foreground">{copy.searching}</p>}
           {!loading &&
             results.map((r) => (
               <Link
                 key={r.slug}
-                href={`/article/${r.slug}`}
+                href={buildLocalePath(locale, `/article/${r.slug}`)}
                 className="block rounded-md border p-3 text-left transition hover:bg-muted"
                 onClick={() => setOpen(false)}
               >
@@ -93,18 +118,18 @@ export function SearchCommand({
               </Link>
             ))}
           {!loading && q.trim().length >= 2 && results.length === 0 && (
-            <p className="text-sm text-muted-foreground">Žádné výsledky.</p>
+            <p className="text-sm text-muted-foreground">{copy.searchNoResults}</p>
           )}
         </div>
         <Button
           variant="secondary"
           className="w-full"
           onClick={() => {
-            router.push(`/hledat?q=${encodeURIComponent(q)}`);
+            router.push(`/search?q=${encodeURIComponent(q)}`);
             setOpen(false);
           }}
         >
-          Otevřít plné vyhledávání
+          {copy.searchOpenFull}
         </Button>
       </DialogContent>
     </Dialog>

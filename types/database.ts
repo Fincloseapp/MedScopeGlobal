@@ -50,6 +50,9 @@ export interface Article {
   source_url?: string | null;
   source_name?: string | null;
   quiz_json?: Record<string, unknown> | null;
+  meta_description?: string | null;
+  ai_generated?: boolean | null;
+  metadata?: Record<string, unknown> | null;
   created_at: string;
   updated_at: string | null;
 }
@@ -94,6 +97,22 @@ export interface AdRow {
   campaign_id?: string | null;
 }
 
+export interface PublicAdCampaignRow {
+  id: string;
+  title: string;
+  body_html: string;
+  type: "inline" | "banner" | "sidebar" | "footer";
+  target_topics: string[];
+  affiliate_url: string | null;
+  cta_text: string | null;
+  frequency: number;
+  active: boolean;
+  impressions: number;
+  clicks: number;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface AdsRequestRow {
   id: string;
   company: string;
@@ -114,6 +133,16 @@ export interface AdsRequestRow {
   approval_token: string | null;
   stripe_payment_link: string | null;
   created_at: string;
+  locale?: string | null;
+  buyer_address?: string | null;
+  editorial_review?: Record<string, unknown> | null;
+  decision?: string | null;
+  decided_at?: string | null;
+  decided_by?: string | null;
+  denial_reason?: string | null;
+  variable_symbol?: string | null;
+  payment_method?: string | null;
+  invoice_sent_at?: string | null;
 }
 
 export interface JobPostingRow {

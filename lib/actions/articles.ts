@@ -1,9 +1,16 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireAdmin } from "@/lib/auth/admin";
+import {
+  getAuthorizedAdminClient,
+  resolveAdminWriterId,
+} from "@/lib/auth/require-admin-access";
+import {
+  buildEditorialMetadataPatch,
+  formatEditorialUnitDisplay,
+  type EditorialUnitId,
+} from "@/lib/editorial/units";
 import { logAdminEvent } from "@/lib/logging";
-import { createClient } from "@/lib/supabase/server";
 import { slugify } from "@/lib/utils";
 
 export async function saveArticle(input: {
@@ -16,14 +23,22 @@ export async function saveArticle(input: {
   cover_image_url: string | null;
   published: boolean;
   vip_only: boolean;
+  editorial_unit_primary?: EditorialUnitId;
+  editorial_unit_reviewer?: EditorialUnitId | null;
+  ai_assisted?: boolean;
 }) {
-  const gate = await requireAdmin();
-  if (!gate.ok) throw new Error("Unauthorized");
-
-  const supabase = await createClient();
+  const supabase = await getAuthorizedAdminClient();
   const slug = input.slug?.trim() || slugify(input.title);
-  const published_at =
-    input.published ? new Date().toISOString() : null;
+  const published_at = input.published ? new Date().toISOString() : null;
+
+  const primary = input.editorial_unit_primary ?? "medscope_global_editorial_board";
+  const aiAssisted = input.ai_assisted ?? true;
+  const editorialMeta = buildEditorialMetadataPatch({
+    primary,
+    reviewer: input.editorial_unit_reviewer ?? undefined,
+    aiAssisted,
+  });
+  const sourceName = formatEditorialUnitDisplay(primary, "cs", aiAssisted);
 
   const basePayload = {
     title: input.title.trim(),
@@ -36,12 +51,23 @@ export async function saveArticle(input: {
     vip_only: input.vip_only,
     published_at,
     updated_at: new Date().toISOString(),
+    ai_generated: aiAssisted,
+    source_name: sourceName,
   };
 
   if (input.id) {
+    const { data: existing } = await supabase
+      .from("articles")
+      .select("metadata")
+      .eq("id", input.id)
+      .maybeSingle();
+
     const { error } = await supabase
       .from("articles")
-      .update(basePayload)
+      .update({
+        ...basePayload,
+        metadata: { ...(existing?.metadata ?? {}), ...editorialMeta },
+      })
       .eq("id", input.id);
     if (error) throw error;
     await logAdminEvent("ARTICLE_UPDATE", {
@@ -53,7 +79,8 @@ export async function saveArticle(input: {
       .from("articles")
       .insert({
         ...basePayload,
-        author_id: gate.user.id,
+        author_id: await resolveAdminWriterId(),
+        metadata: editorialMeta,
       })
       .select("id")
       .single();
@@ -69,9 +96,7 @@ export async function saveArticle(input: {
 }
 
 export async function deleteArticle(id: string) {
-  const gate = await requireAdmin();
-  if (!gate.ok) throw new Error("Unauthorized");
-  const supabase = await createClient();
+  const supabase = await getAuthorizedAdminClient();
   const { error } = await supabase.from("articles").delete().eq("id", id);
   if (error) throw error;
   await logAdminEvent("ARTICLE_DELETE", { article_id: id });
@@ -96,9 +121,7 @@ export async function articleListAction(formData: FormData) {
 }
 
 export async function toggleArticlePublished(id: string, published: boolean) {
-  const gate = await requireAdmin();
-  if (!gate.ok) throw new Error("Unauthorized");
-  const supabase = await createClient();
+  const supabase = await getAuthorizedAdminClient();
   const { error } = await supabase
     .from("articles")
     .update({

@@ -2,11 +2,16 @@
 
 import Image from "next/image";
 import { getArticleCoverLabel, getArticleCoverStyles } from "@/lib/utils/article-visuals";
+import { resolveArticleCoverUrl } from "@/lib/ecosystem/editorial/images/cover";
+import { isBannedCoverUrl } from "@/lib/editorial/image-policy";
 
 type Props = {
   title: string;
   category?: string | null;
   coverUrl?: string | null;
+  slug?: string | null;
+  excerpt?: string | null;
+  publicTopic?: string | null;
   priority?: boolean;
   className?: string;
 };
@@ -16,20 +21,34 @@ export function V20ArticleCover({
   title,
   category,
   coverUrl,
+  slug,
+  excerpt,
+  publicTopic,
   priority = false,
   className = "",
 }: Props) {
   const coverStyles = getArticleCoverStyles(title, category ?? undefined);
   const coverMeta = getArticleCoverLabel(title, category ?? undefined);
+  const gated = resolveArticleCoverUrl({
+    title,
+    slug: slug ?? undefined,
+    excerpt,
+    category,
+    publicTopic,
+    coverImageUrl: coverUrl && !isBannedCoverUrl(coverUrl) ? coverUrl : null,
+    preferCurated: true,
+    keepAssignedCover: true,
+  });
+  const safeCover = gated && !isBannedCoverUrl(gated) ? gated : null;
 
   return (
     <div
       className={`relative aspect-[16/10] w-full overflow-hidden rounded-t-2xl bg-slate-100 ${className}`}
     >
-      {coverUrl ? (
+      {safeCover ? (
         <>
           <Image
-            src={coverUrl}
+            src={safeCover}
             alt={title}
             fill
             priority={priority}

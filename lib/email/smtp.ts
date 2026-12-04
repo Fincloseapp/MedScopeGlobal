@@ -1,4 +1,12 @@
 import type { EmailSendRequest } from "@/lib/email/types";
+import { getDefaultFromEmail } from "@/lib/email/from";
+
+/** Cloudflare Email Sending (beta) — username is always the literal string api_token. */
+export const CLOUDFLARE_EMAIL_SMTP = {
+  host: "smtp.mx.cloudflare.net",
+  port: 465,
+  user: "api_token",
+} as const;
 
 export function isSmtpConfigured(): boolean {
   return Boolean(
@@ -9,12 +17,10 @@ export function isSmtpConfigured(): boolean {
 }
 
 export function getSmtpFromEmail(): string {
-  return (
-    process.env.SMTP_FROM_EMAIL?.trim() ||
-    process.env.SENDGRID_FROM_EMAIL?.trim() ||
-    process.env.SMTP_USER?.trim() ||
-    "noreply@medscopeglobal.com"
-  );
+  const user = process.env.SMTP_USER?.trim();
+  const userAsFrom =
+    user && user.toLowerCase() !== "api_token" ? user : undefined;
+  return process.env.SMTP_FROM_EMAIL?.trim() || userAsFrom || getDefaultFromEmail();
 }
 
 export async function sendViaSmtp(
@@ -25,10 +31,17 @@ export async function sendViaSmtp(
   }
 
   const host = process.env.SMTP_HOST!.trim();
-  const port = Number(process.env.SMTP_PORT ?? 587);
+  const isCloudflare = host.includes("cloudflare");
+  const port = Number(
+    process.env.SMTP_PORT ?? (isCloudflare ? CLOUDFLARE_EMAIL_SMTP.port : 587)
+  );
   const user = process.env.SMTP_USER!.trim();
   const pass = process.env.SMTP_PASS!.trim();
-  const secure = port === 465 || process.env.SMTP_SECURE === "true";
+  // Cloudflare Email Sending: port 465 + implicit TLS only (no STARTTLS / 587)
+  const secure =
+    port === 465 ||
+    process.env.SMTP_SECURE === "true" ||
+    isCloudflare;
   const fromEmail = request.fromEmail ?? getSmtpFromEmail();
   const fromName = request.fromName ?? "MedScopeGlobal";
   const recipients = Array.isArray(request.to) ? request.to : [request.to];
@@ -40,6 +53,7 @@ export async function sendViaSmtp(
       port,
       secure,
       auth: { user, pass },
+      ...(isCloudflare ? { requireTLS: false } : {}),
     });
 
     const info = await transport.sendMail({
@@ -51,7 +65,10 @@ export async function sendViaSmtp(
       replyTo: request.replyTo,
       attachments: request.attachments?.map((a) => ({
         filename: a.filename,
-        content: a.content,
+        content:
+          a.encoding === "base64"
+            ? Buffer.from(a.content, "base64")
+            : a.content,
         contentType: a.type,
       })),
     });

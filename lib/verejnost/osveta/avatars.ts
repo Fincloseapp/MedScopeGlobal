@@ -1,35 +1,42 @@
+import {
+  editorialUnitLabel,
+  type EditorialUnitId,
+} from "@/lib/editorial/units";
+import { OSVETA_AVATAR_TO_UNIT } from "@/lib/editorial/video-units";
+
 export type PublicAvatarType = "friendly_doctor" | "nurse" | "wellness_coach";
 
 export type PublicAvatarConfig = {
   id: PublicAvatarType;
-  name: string;
-  role: string;
+  editorialUnitId: EditorialUnitId;
+  /** Czech editorial unit label — no personal names */
+  label: string;
   imageUrl: string;
   heygenAvatarId?: string;
   voiceHint: string;
 };
 
-/** European-style public health presenters */
+/** Public health video avatars — editorial units only, curated clinical imagery. */
 export const PUBLIC_OSVTA_AVATARS: Record<PublicAvatarType, PublicAvatarConfig> = {
   friendly_doctor: {
     id: "friendly_doctor",
-    name: "MUDr. Martin Novák",
-    role: "Praktický lékař",
-    imageUrl: "https://images.unsplash.com/photo-1612349317150-e413f6a5b16d?w=640&q=80",
+    editorialUnitId: OSVETA_AVATAR_TO_UNIT.friendly_doctor!,
+    label: editorialUnitLabel(OSVETA_AVATAR_TO_UNIT.friendly_doctor!, "cs"),
+    imageUrl: "/assets/covers/clinical.webp",
     voiceHint: "cs_male_warm",
   },
   nurse: {
     id: "nurse",
-    name: "Sestra Klára Horáková",
-    role: "Všeobecná sestra",
-    imageUrl: "https://images.unsplash.com/photo-1559839734-2b71ea197ec2?w=640&q=80",
+    editorialUnitId: OSVETA_AVATAR_TO_UNIT.nurse!,
+    label: editorialUnitLabel(OSVETA_AVATAR_TO_UNIT.nurse!, "cs"),
+    imageUrl: "/assets/covers/clinical-2.webp",
     voiceHint: "cs_female_caring",
   },
   wellness_coach: {
     id: "wellness_coach",
-    name: "Petra Svobodová",
-    role: "Wellness kouč",
-    imageUrl: "https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=640&q=80",
+    editorialUnitId: OSVETA_AVATAR_TO_UNIT.wellness_coach!,
+    label: editorialUnitLabel(OSVETA_AVATAR_TO_UNIT.wellness_coach!, "cs"),
+    imageUrl: "/assets/covers/movement.webp",
     voiceHint: "cs_female_energetic",
   },
 };

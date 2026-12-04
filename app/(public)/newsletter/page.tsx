@@ -1,31 +1,46 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ModulePageShell } from "@/components/b2b/module-page-shell";
+import { V22NewsletterHub } from "@/components/v22/newsletter-view";
+import { ListingAffiliateBox } from "@/components/monetization/affiliate-box";
+import type { GlobalLocaleCode } from "@/lib/ecosystem/locales";
+import { getServerLocale } from "@/lib/i18n/server-locale";
+import { getNewsletterCopy } from "@/lib/i18n/newsletter-copy";
 import { buildPageMetadata } from "@/lib/seo/metadata";
+import { localizePublicHref } from "@/lib/i18n/nav-copy";
 
-export const metadata: Metadata = buildPageMetadata({
-  title: "Newsletter",
-  description: "Odborný newsletter 2× měsíčně — PDF text, reklamy a AI layout.",
-  path: "/newsletter",
-});
+export const revalidate = 120;
 
-export default function NewsletterPage() {
+export async function generateMetadata(): Promise<Metadata> {
+  const locale = await getServerLocale();
+  const copy = getNewsletterCopy(locale);
+  return buildPageMetadata({
+    title: copy.hubTitle,
+    description: copy.hubDescription,
+    path: "/newsletter",
+    locale,
+  });
+}
+
+export default async function NewsletterPage() {
+  const locale = await getServerLocale();
+  const copy = getNewsletterCopy(locale);
+  const archiveHref = localizePublicHref("/newsletter/archiv", locale);
+
   return (
     <ModulePageShell
-      eyebrow="Newsletter"
-      title="MedScopeGlobal Newsletter"
-      description="Automatické generování 2× měsíčně: články, studie, legislativa, DRG, digital health, novinky, léky a partnerské reklamy."
-      ctaHref="/newsletter/posledni"
-      ctaLabel="Poslední vydání"
+      eyebrow={copy.hubEyebrow}
+      title={copy.hubTitle}
+      description={copy.hubDescription}
+      hideIntro
     >
-      <div className="flex flex-wrap gap-2 text-sm">
-        <Link href="/newsletter/posledni" className="rounded-full bg-[#005B96] px-3 py-1 text-white">
-          Poslední
-        </Link>
-        <Link href="/newsletter/ai" className="rounded-full border border-[#8dc4ea] px-3 py-1 text-[#005B96]">
-          AI newsletter
+      <V22NewsletterHub locale={locale} />
+      <div className="mt-6 flex flex-wrap gap-2 text-sm">
+        <Link href={archiveHref} className="rounded-full border border-primary/30 px-3 py-1 text-primary">
+          {copy.hubArchive}
         </Link>
       </div>
+      <ListingAffiliateBox locale={locale as GlobalLocaleCode} />
     </ModulePageShell>
   );
 }

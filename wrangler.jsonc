@@ -1,0 +1,99 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // Cloudflare Workers Builds / Create and deploy:
+  //   Project name: medscopeglobal
+  //   Production branch: main
+  //   Root directory: /
+  //   Build command: npm run cf:build
+  //   Deploy command: npx opennextjs-cloudflare deploy
+  //   (or Deploy only: npm run deploy)
+  "name": "medscopeglobal",
+  "main": "cloudflare/entry.js",
+  "triggers": {
+    // Stay on Workers Free (100k HTML/API req/day, up to 5 crons). Static assets are unlimited.
+    "crons": ["0 6,18 * * *", "0 5 1 * *", "0 * * * *"]
+  },
+  "compatibility_date": "2026-10-31",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "cache": {
+    // Stay off. With Workers Cache on, Cloudflare bills every request on the
+    // Free plan — cache HITs and static assets included. Those assets are
+    // otherwise unlimited, and billing them is what hits Error 1027.
+    "enabled": false
+  },
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS",
+    // Extensionless /protokoly → protokoly.html from ASSETS (Free tier: no Worker CPU).
+    "html_handling": "drop-trailing-slash",
+    "run_worker_first": [
+      "/*",
+      "!/_next/static/*",
+      "!/assets/*",
+      "!/fonts/*",
+      "!/favicon.ico",
+      "!/ads.txt",
+      "!/*.png",
+      "!/*.jpg",
+      "!/*.jpeg",
+      "!/*.webp",
+      "!/*.gif",
+      "!/*.svg",
+      "!/*.ico",
+      "!/*.woff",
+      "!/*.woff2",
+      "!/sw-medipacient.js",
+      "!/sw-mediprep.js",
+      "!/sw-dokumentace.js",
+      "!/sw-vlv-flow.js",
+      "!/vialongevita/sw.js",
+      "!/vialongevita/manifest.webmanifest",
+      "!/protokoly-manifest.json",
+      "!/*.webmanifest",
+      // Flow HTML shells — ASSETS only (avoid Free Worker cold-start 1101).
+      "!/cs/vialongevita/protokoly",
+      "!/cs/vialongevita/protokoly/",
+      "!/en/vialongevita/protokoly",
+      "!/en/vialongevita/protokoly/",
+      "!/vialongevita/protokoly",
+      "!/vialongevita/protokoly/",
+      "!/_vlv/*"
+    ]
+  },
+  "services": [
+    {
+      "binding": "WORKER_SELF_REFERENCE",
+      "service": "medscopeglobal"
+    }
+  ],
+  "images": {
+    "binding": "IMAGES"
+  },
+  "ai": {
+    "binding": "AI"
+  },
+  "send_email": [
+    {
+      "name": "EMAIL"
+    }
+  ],
+  "observability": {
+    "enabled": true
+  },
+  "vars": {
+    "MEDSCOPE_RUNTIME": "cloudflare-workers",
+    "NEXT_PUBLIC_SITE_URL": "https://medscopeglobal.com",
+    "NEXT_PUBLIC_ADS_ENABLED": "true",
+    "NEXT_PUBLIC_ADSENSE_CLIENT_ID": "ca-pub-6820104998820692",
+    "NEXT_PUBLIC_GA_MEASUREMENT_ID": "G-6DX8RC4VZ1",
+    "SENDGRID_FROM_EMAIL": "info@medscopeglobal.com",
+    "SMTP_FROM_EMAIL": "info@medscopeglobal.com",
+    "CF_EMAIL_SENDING": "1"
+  },
+  "routes": [
+    { "pattern": "medscopeglobal.com/*", "zone_name": "medscopeglobal.com" },
+    { "pattern": "www.medscopeglobal.com/*", "zone_name": "medscopeglobal.com" },
+    { "pattern": "vialongevita.com/*", "zone_name": "vialongevita.com" },
+    { "pattern": "www.vialongevita.com/*", "zone_name": "vialongevita.com" }
+  ]
+}

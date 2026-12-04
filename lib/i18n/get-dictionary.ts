@@ -4,19 +4,110 @@ type Dictionary = Record<string, string | Record<string, string>>;
 
 const cache = new Map<LocaleCode, Dictionary>();
 
-export async function getDictionary(locale: LocaleCode): Promise<Dictionary> {
-  const key = locale.startsWith("en") ? (locale === "en-UK" ? "en" : locale.startsWith("en") ? "en" : locale) : locale;
-  const loadLocale =
-    key === "cs" || key === "en" ? key : "en";
+/** Locale codes that share another locale's dictionary file. */
+const LOCALE_ALIASES: Partial<Record<LocaleCode, string>> = {
+  "en-UK": "en",
+  "pt-BR": "pt",
+  jp: "ja",
+  kr: "ko",
+  cn: "zh-CN",
+  nl: "en",
+};
 
-  if (cache.has(loadLocale as LocaleCode)) {
-    return cache.get(loadLocale as LocaleCode)!;
+const LOCALE_FILES = new Set([
+  "cs",
+  "sk",
+  "pl",
+  "de",
+  "fr",
+  "it",
+  "es",
+  "ro",
+  "hu",
+  "ru",
+  "uk",
+  "be",
+  "zh-CN",
+  "ja",
+  "ko",
+  "vi",
+  "id",
+  "en",
+  "en-US",
+  "pt",
+  "ar",
+  "hi",
+]);
+
+function resolveLocaleChain(locale: LocaleCode): string[] {
+  const chain: string[] = [];
+  const alias = LOCALE_ALIASES[locale];
+  if (alias) chain.push(alias);
+  if (LOCALE_FILES.has(locale)) chain.push(locale);
+  if (locale.startsWith("en") && locale !== "en" && locale !== "en-US") {
+    chain.push("en");
+  }
+  if (!locale.startsWith("en") && locale !== "en" && locale !== "en-US") {
+    chain.push("en");
+  }
+  chain.push("cs");
+
+  return [...new Set(chain)];
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
+}
+
+/** Deep-merge dictionaries; earlier (more specific) locales win. */
+function mergeDictionaries(base: Dictionary, overlay: Dictionary): Dictionary {
+  const out: Dictionary = { ...base };
+  for (const [key, value] of Object.entries(overlay)) {
+    const existing = out[key];
+    if (isPlainObject(existing) && isPlainObject(value)) {
+      out[key] = mergeDictionaries(
+        existing as Dictionary,
+        value as Dictionary
+      ) as Dictionary[string];
+    } else {
+      out[key] = value;
+    }
+  }
+  return out;
+}
+
+async function loadLocaleFile(locale: string): Promise<Dictionary | null> {
+  try {
+    const mod = await import(`@/locales/${locale}/common.json`);
+    return mod.default as unknown as Dictionary;
+  } catch {
+    return null;
+  }
+}
+
+export async function getDictionary(locale: LocaleCode): Promise<Dictionary> {
+  if (cache.has(locale)) {
+    return cache.get(locale)!;
   }
 
-  const mod = await import(`@/locales/${loadLocale}/common.json`);
-  const dict = mod.default as Dictionary;
-  cache.set(loadLocale as LocaleCode, dict);
-  return dict;
+  // Load fallbacks first (cs → en → …), then overlay more specific locales
+  const chain = resolveLocaleChain(locale).reverse();
+  let merged: Dictionary = {};
+
+  for (const loadLocale of chain) {
+    const dict = await loadLocaleFile(loadLocale);
+    if (dict) {
+      merged = mergeDictionaries(merged, dict);
+    }
+  }
+
+  if (Object.keys(merged).length === 0) {
+    const fallback = await loadLocaleFile("en");
+    merged = fallback ?? {};
+  }
+
+  cache.set(locale, merged);
+  return merged;
 }
 
 export function t(

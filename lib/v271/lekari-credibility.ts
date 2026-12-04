@@ -9,6 +9,13 @@ export const V271_LEKARI_CREDIBILITY = [
     badge: "CME",
   },
   {
+    id: "dokumentace",
+    title: "OrdiZapis od MedScopeGlobal",
+    description:
+      "AI zapisovatel: nahrávání v mobilu — diktát nebo konzultace s pacientem/pacientkou → český přepis → strukturovaný zápis.",
+    badge: "AI scribe",
+  },
+  {
     id: "clk",
     title: "Partnerství s ČLK",
     description:
@@ -33,6 +40,7 @@ export const V271_PHYSICIAN_TIER = {
     "Odborná sekce, guidelines a diagnostické algoritmy",
     "Kurátorované souhrny studií s DOI a PMID",
     "Klinický AI asistent a Research Hub",
+    "OrdiZapis od MedScopeGlobal — nahrávání v mobilu → zápis",
     "CME přehledy a prioritní notifikace novinek",
   ],
   comparisonNote:

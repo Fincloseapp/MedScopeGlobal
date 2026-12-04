@@ -1,66 +1,87 @@
-import { Crown, Lock } from "lucide-react";
-import Link from "next/link";
-import { Button } from "@/components/ui/button";
-import { getPaywallPreviewHtml, VIP_TRIAL_DAYS } from "@/lib/vip";
+import type { ReactNode } from "react";
+import { ArticleConversionGate } from "@/components/v38/article-conversion-gate";
+import type { StoredNudge } from "@/lib/v38/conversion-engine";
+import { getStaticCopy } from "@/lib/v38/conversion-copy";
+import {
+  getArticleRemainder,
+  getPaywallPreviewHtml,
+  type ArticleRemainder,
+} from "@/lib/monetization/paywall-preview";
+import { splitHtmlAfterParagraphs } from "@/lib/monetization/split-article-html";
 
 export function ArticleBody({
   html,
   locked,
   title,
+  gateCopy,
+  midSlot,
+  locale,
+  returnPath,
+  remainder,
 }: {
   html: string;
   locked: boolean;
   title?: string;
+  gateCopy?: StoredNudge;
+  midSlot?: ReactNode;
+  locale?: string | null;
+  returnPath?: string;
+  remainder?: ArticleRemainder | null;
 }) {
   if (locked) {
+    const copy = gateCopy ?? { ...getStaticCopy("article_gate", 0, locale ?? "cs"), generatedBy: "static" as const };
     const previewHtml = getPaywallPreviewHtml(html);
+    const leftover = remainder ?? getArticleRemainder(html);
     return (
       <>
         {previewHtml ? (
           <div className="relative">
             <div
-              className="prose prose-slate max-w-none prose-headings:font-display prose-a:text-primary prose-img:rounded-lg"
+              className="article-prose prose prose-slate"
               dangerouslySetInnerHTML={{ __html: previewHtml }}
             />
             <div
-              className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-white to-transparent"
+              className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-white to-transparent dark:from-background"
               aria-hidden
             />
           </div>
         ) : null}
-        <div
-          className={`rounded-2xl border border-dashed border-[#005B96]/30 bg-[#f0f7ff]/50 px-6 py-10 text-center ${previewHtml ? "mt-6" : ""}`}
-        >
-          <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-amber-100 text-amber-900">
-            <Lock className="h-7 w-7" aria-hidden />
-          </span>
-          <p className="mt-4 font-display text-xl font-semibold text-[#021d33]">
-            {title ? `Pokračování: ${title}` : "Pokračování článku je v prémiovém obsahu"}
-          </p>
-          <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
-            Tento článek je součástí VIP obsahu. Vyzkoušejte {VIP_TRIAL_DAYS} dní zdarma — plný
-            přístup k odborným článkům, AI asistentům a obsahu bez reklam.
-          </p>
-          <div className="mt-6 flex flex-wrap justify-center gap-3">
-            <Button asChild className="bg-[#005B96] hover:bg-[#004a7a]">
-              <Link href="/predplatne">
-                <Crown className="mr-2 h-4 w-4" aria-hidden />
-                Vyzkoušet {VIP_TRIAL_DAYS} dní zdarma
-              </Link>
-            </Button>
-            <Button asChild variant="outline">
-              <Link href="/signup">Registrace</Link>
-            </Button>
-          </div>
+        <div className={previewHtml ? "mt-6" : undefined}>
+          <ArticleConversionGate
+            copy={copy}
+            title={title}
+            locale={locale}
+            returnPath={returnPath}
+            remainder={leftover}
+          />
         </div>
       </>
     );
   }
 
+  if (!midSlot) {
+    return (
+      <div
+        className="article-prose prose prose-slate"
+        dangerouslySetInnerHTML={{ __html: html }}
+      />
+    );
+  }
+
+  const [lead, rest] = splitHtmlAfterParagraphs(html, 2);
   return (
-    <div
-      className="prose prose-slate max-w-none prose-headings:font-display prose-a:text-primary prose-img:rounded-lg"
-      dangerouslySetInnerHTML={{ __html: html }}
-    />
+    <>
+      <div
+        className="article-prose prose prose-slate"
+        dangerouslySetInnerHTML={{ __html: lead }}
+      />
+      {midSlot}
+      {rest ? (
+        <div
+          className="article-prose prose prose-slate"
+          dangerouslySetInnerHTML={{ __html: rest }}
+        />
+      ) : null}
+    </>
   );
 }

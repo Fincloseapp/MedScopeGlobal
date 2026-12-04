@@ -1,6 +1,10 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getClientIp } from "@/lib/security/client-ip";
-import { checkPublicPageRateLimit } from "@/lib/security/rate-limit";
+import {
+  checkPublicPageRateLimit,
+  isNextJsSubRequest,
+  isRateLimitExemptPath,
+} from "@/lib/security/rate-limit";
 import { shouldBlockScraper } from "@/lib/security/scraper-filter";
 import { logSecurityEvent } from "@/lib/security/security-log";
 
@@ -13,7 +17,7 @@ export async function applySecurityMiddleware(
   const pathname = request.nextUrl.pathname;
 
   if (shouldBlockScraper(ua, pathname)) {
-    await logSecurityEvent({
+    void logSecurityEvent({
       ip,
       action: "middleware:scraper_blocked",
       status: "blocked",
@@ -25,11 +29,12 @@ export async function applySecurityMiddleware(
   if (
     !pathname.startsWith("/api/") &&
     !pathname.startsWith("/admin") &&
-    !pathname.startsWith("/_next")
+    !isRateLimitExemptPath(pathname) &&
+    !isNextJsSubRequest(request)
   ) {
-    const limit = await checkPublicPageRateLimit(ip);
+    const limit = await checkPublicPageRateLimit(ip, pathname);
     if (!limit.ok) {
-      await logSecurityEvent({
+      void logSecurityEvent({
         ip,
         action: "middleware:public_rate_limit",
         status: "blocked",

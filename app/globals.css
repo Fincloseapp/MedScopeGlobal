@@ -54,5 +54,297 @@
 
   body {
     @apply bg-background text-foreground antialiased;
+    overflow-x: hidden;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  /* v20 — medical portal typography & spacing */
+  .v20-home h1,
+  .v20-home h2,
+  .v20-home h3 {
+    @apply text-balance;
+  }
+
+  .v20-article-card,
+  .v20-category-card {
+    @apply overflow-hidden;
+  }
+
+  .site-header .logo-block {
+    @apply relative z-10 shrink-0;
+  }
+
+  .site-header .header-nav-bar {
+    @apply max-w-none;
+  }
+
+  .site-header {
+    @apply isolate;
+  }
+
+  /* v33 — primary CTA buttons */
+  .btn-primary-v33 {
+    @apply rounded-lg bg-[#005B96] text-white hover:bg-[#004a7a];
+  }
+}
+
+/* VitaScope portal homepage — marketing hero atmosphere + motion */
+.portal-hero-atmosphere {
+  background:
+    radial-gradient(ellipse 80% 60% at 15% 20%, rgba(0, 120, 170, 0.55), transparent 55%),
+    radial-gradient(ellipse 70% 50% at 85% 75%, rgba(0, 70, 120, 0.5), transparent 50%),
+    linear-gradient(155deg, #021d33 0%, #0a3d5c 42%, #005b96 78%, #1478b0 100%);
+}
+
+.portal-hero-pattern {
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: radial-gradient(ellipse 70% 60% at 50% 40%, #000 20%, transparent 75%);
+}
+
+.portal-cta-glow {
+  background:
+    radial-gradient(ellipse 50% 80% at 90% 50%, rgba(0, 91, 150, 0.45), transparent 60%),
+    radial-gradient(ellipse 40% 60% at 10% 80%, rgba(20, 120, 176, 0.25), transparent 55%);
+}
+
+@keyframes portal-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes portal-phone-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-10px);
+  }
+}
+
+@keyframes portal-phone-float-alt {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+.portal-hero-copy {
+  animation: portal-fade-up 0.75s ease-out both;
+}
+
+.portal-hero-visual {
+  animation: portal-fade-up 0.9s ease-out 0.12s both;
+}
+
+.portal-phone-a {
+  animation: portal-phone-float 7s ease-in-out infinite;
+}
+
+.portal-phone-b {
+  animation: portal-phone-float-alt 8.5s ease-in-out 0.4s infinite;
+}
+
+.portal-phone-c {
+  animation: portal-phone-float 9s ease-in-out 0.8s infinite;
+}
+
+.portal-reveal {
+  animation: portal-fade-up 0.7s ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .portal-hero-copy,
+  .portal-hero-visual,
+  .portal-phone-a,
+  .portal-phone-b,
+  .portal-phone-c,
+  .portal-reveal {
+    animation: none;
+  }
+}
+
+/* Marketing landings — intentional motion (MediFlow / Ordi / VIP / Apps) */
+@keyframes mkt-rise {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes mkt-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes mkt-drift {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(1.5%, -1.5%, 0) scale(1.03);
+  }
+}
+
+.mkt-rise {
+  animation: mkt-rise 0.7s ease-out both;
+}
+
+.mkt-rise-delay-1 {
+  animation: mkt-rise 0.7s ease-out 0.12s both;
+}
+
+.mkt-rise-delay-2 {
+  animation: mkt-rise 0.7s ease-out 0.24s both;
+}
+
+.mkt-fade {
+  animation: mkt-fade 1s ease-out 0.2s both;
+}
+
+.mkt-drift {
+  animation: mkt-drift 18s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mkt-rise,
+  .mkt-rise-delay-1,
+  .mkt-rise-delay-2,
+  .mkt-fade,
+  .mkt-drift {
+    animation: none;
+  }
+}
+
+/* Article detail — calm longform reading layout */
+.article-reading-page {
+  @apply mx-auto grid max-w-6xl gap-10 px-4 py-10 sm:px-6 lg:grid-cols-[minmax(0,1fr)_15rem] lg:gap-12 lg:py-14;
+}
+
+.article-reading-shell {
+  @apply min-w-0;
+}
+
+.article-reading-aside {
+  @apply hidden space-y-6 lg:block;
+}
+
+.article-brand-kicker {
+  @apply text-xs font-semibold uppercase tracking-[0.22em] text-[#005B96];
+}
+
+.article-category-link {
+  @apply mt-3 inline-block text-sm font-medium text-slate-600 underline-offset-2 hover:text-[#005B96] hover:underline;
+}
+
+.article-reading-title {
+  @apply mt-4 max-w-[22ch] font-display text-[1.85rem] font-semibold leading-[1.15] tracking-tight text-[#021d33] sm:max-w-none sm:text-4xl lg:text-[2.65rem];
+}
+
+.article-reading-deck {
+  @apply mt-4 max-w-[42rem] text-lg leading-relaxed text-slate-600;
+}
+
+.article-meta-row {
+  @apply mt-6 flex flex-col gap-3 border-y border-slate-200 py-4 text-sm text-slate-600 sm:flex-row sm:items-end sm:justify-between;
+}
+
+.article-disclaimer {
+  @apply mt-3 max-w-[42rem] text-xs leading-relaxed text-slate-500;
+}
+
+.article-title-spread {
+  @apply relative mx-auto mb-10 aspect-[3/4] w-full max-w-[42rem] overflow-hidden bg-[#021d33];
+}
+
+.article-title-spread.is-full {
+  @apply mx-auto mb-0 max-w-none;
+}
+
+.article-title-spread-veil {
+  @apply pointer-events-none absolute inset-x-0 bottom-0 h-[42%] bg-gradient-to-t from-[#021d33] via-[#021d33]/75 to-transparent;
+}
+
+.article-title-spread-caption {
+  @apply absolute inset-x-0 bottom-0 px-6 pb-7 text-center text-white;
+}
+
+.article-title-spread-brand {
+  @apply font-display text-3xl font-semibold tracking-tight sm:text-4xl;
+}
+
+.article-title-spread-line {
+  @apply mt-2 text-sm leading-relaxed text-white/85;
+}
+
+.article-title-spread-site {
+  @apply mt-2 text-xs font-semibold tracking-[0.16em] text-white/70;
+}
+
+.article-cover {
+  @apply relative mt-8 aspect-[16/9] w-full max-w-[42rem] overflow-hidden bg-slate-900;
+}
+
+.article-support-nudge {
+  @apply mt-2 max-w-[42rem] text-center text-[11px] leading-relaxed text-slate-500;
+}
+
+.article-audio-bar {
+  @apply mb-8 flex flex-wrap items-center gap-3 border border-slate-200 bg-slate-50/90 px-4 py-3;
+}
+
+.article-body-column {
+  @apply mt-8 max-w-[42rem] overflow-x-hidden;
+}
+
+.article-prose {
+  @apply max-w-none
+    prose-headings:font-display prose-headings:tracking-tight prose-headings:text-[#021d33]
+    prose-h2:mb-4 prose-h2:mt-12 prose-h2:border-t prose-h2:border-slate-200 prose-h2:pt-8 prose-h2:text-[1.35rem] prose-h2:font-semibold prose-h2:leading-snug
+    prose-h3:mb-3 prose-h3:mt-8 prose-h3:text-[1.125rem] prose-h3:font-semibold prose-h3:leading-snug
+    prose-p:my-[1.05em] prose-p:text-[1.0625rem] prose-p:leading-[1.8] prose-p:text-slate-700
+    prose-li:my-1 prose-li:text-[1.0625rem] prose-li:leading-[1.7] prose-li:text-slate-700
+    prose-ul:my-5 prose-ol:my-5
+    prose-strong:font-semibold prose-strong:text-[#021d33]
+    prose-a:font-medium prose-a:text-[#005B96] prose-a:underline-offset-2
+    prose-blockquote:border-l-[#005B96] prose-blockquote:bg-slate-50/80 prose-blockquote:py-1 prose-blockquote:not-italic prose-blockquote:text-slate-700
+    prose-hr:my-12 prose-hr:border-slate-200
+    prose-img:my-10 prose-img:rounded-none
+    [&>h2:first-of-type]:mt-0 [&>h2:first-of-type]:border-t-0 [&>h2:first-of-type]:pt-0;
+}
+
+/* Contribution is interactive — contained measure aligned with prose */
+.article-contribute {
+  @apply my-12 max-w-[42rem] scroll-mt-24 border border-slate-200/90 bg-slate-50/60 px-5 py-8 sm:px-7 sm:py-9;
+}
+
+.article-related {
+  @apply mt-14 max-w-[42rem] border-t border-slate-200 pt-10 lg:max-w-none;
+}
+
+@media (min-width: 640px) {
+  .article-prose {
+    @apply prose-p:text-[1.125rem] prose-p:leading-[1.85] prose-li:text-[1.125rem];
   }
 }

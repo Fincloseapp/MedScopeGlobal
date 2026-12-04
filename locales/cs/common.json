@@ -1,11 +1,13 @@
 {
   "site": {
     "name": "MedScopeGlobal",
-    "tagline": "Klinická inteligence a evidence-based medicína"
+    "magazine": "ViaLongeVita",
+    "tagline": "Jasně o zdraví. Délka i kvalita života.",
+    "magazineTagline": "Globální magazín zdraví a dlouhověkosti — pro každého, kdo chce být lépe"
   },
   "nav": {
     "home": "Domů",
-    "magazine": "Magazín",
+    "magazine": "ViaLongeVita",
     "pricing": "Ceník",
     "welcome": "O platformě",
     "sections": "Sekce",
@@ -124,7 +126,7 @@
     "basic": "Basic",
     "vip": "VIP",
     "yearly": "Roční",
-    "trial": "7 dní zkušební verze",
+    "trial": "14denní zkušební verze zdarma",
     "cta": "Vybrat plán"
   },
   "specialties": {

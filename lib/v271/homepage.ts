@@ -1,49 +1,66 @@
 /** MedScope v28 — homepage copy and CTA wiring */
+import { MAGAZINE } from "@/lib/brand/magazine";
 import { V27_SUBSCRIPTION_PLANS } from "@/lib/v27/config";
 
 export const V271_HERO = {
-  eyebrow: "Prémiový zdravotnický magazín",
-  claim: "Medicína, kterou čtete s důvěrou — od prvního ročníku po klinickou praxi",
+  eyebrow: MAGAZINE.heroEyebrow.cs,
+  claim: MAGAZINE.heroClaim.cs,
   subtitle:
-    "Redakčně kurátorované studie, guidelines a vzdělávání v češtině. Pro ty, kdo chtějí víc než generické zdravotní rady — s citacemi, klinickým dopadem a AI, které rozumí kontextu.",
+    "Magazín ViaLongeVita, wellness deník MediFlow, VIP protokoly a aplikace MeDipacient a OrdiZapis. MeDiprep zůstává pro přípravu na LF. Redakce od 25 Kč. OrdiZapis 14 dní.",
 } as const;
 
 export const V271_HERO_CTAS = [
-  { label: "Vyzkoušet 14 dní zdarma", href: "/predplatne?trial=1", primary: true },
-  { label: "Předplatit", href: "/predplatne", primary: false },
-  { label: "Pro studenty", href: "/studenti", primary: false },
-  { label: "Pro lékaře", href: "/lekari", primary: false },
+  { label: "Stáhnout aplikace", href: "/aplikace", primary: true },
+  { label: "Tarif Redakce", href: "/predplatne#public", primary: false },
+  { label: "Ukázkový dashboard", href: "/dashboard", primary: false },
+] as const;
+
+export const V271_HERO_APP_CHIPS = [
+  { label: "MediFlow", href: "/app/mediflow" },
+  { label: "MeDipacient", href: "/app/pacient" },
+  { label: "OrdiZapis", href: "/app/dokumentace" },
 ] as const;
 
 export const V271_SOCIAL_PROOF_STATS = [
-  { value: "2 800+", label: "studentů medicíny" },
-  { value: "500+", label: "odborných článků" },
-  { value: "1 200+", label: "studijních materiálů" },
-  { value: "14 dní", label: "zkušební přístup zdarma" },
+  { value: "PubMed", label: "SÚKL · EMA · WHO — citované zdroje" },
+  { value: "ViaLongeVita", label: "magazín dlouhověkosti" },
+  { value: "14 dní", label: "OrdiZapis a lékař zdarma" },
+  { value: "VIP", label: "protokoly napojené na MediFlow" },
 ] as const;
 
 export const V271_TESTIMONIALS = [
   {
     quote:
       "Konečně český zdroj, kde u každé studie vidím klinický dopad a ne jen abstrakt z PubMedu. Používám to denně před ordinací.",
-    author: "MUDr. Petra Horáková",
-    role: "internistka, FN Motol",
+    author: "MUDr. A. V., Ph.D.",
+    role: "interní medicína · fakultní nemocnice (ČR)",
+  },
+  {
+    quote:
+      "Zkušební osu zpráv vidím hned — diagnózy, léky i otázky k lékaři. Pak dává smysl nahrát vlastní PDF.",
+    author: "Uživatelka MeDipacient",
+    role: "veřejnost · Praha",
   },
   {
     quote:
       "Přijímačky jsem zvládla díky strukturovaným kvízům a shrnutím anatomie. Je to jako mít spolužáka, který už prošel šestým ročníkem.",
-    author: "Tereza K.",
-    role: "6. ročník LF UK Praha",
+    author: "Studentka medicíny",
+    role: "6. ročník lékařské fakulty (ČR)",
   },
   {
     quote:
       "Guidelines a lékové novinky v jednom feedu — ušetří mi hodinu týdně oproti procházení deseti různých portálů.",
-    author: "MUDr. Jan Procházka",
-    role: "revmatolog, Olomouc",
+    author: "MUDr. M. L., Ph.D.",
+    role: "revmatologie · ambulantní praxe (ČR)",
   },
 ] as const;
 
 export const V271_WHY_TRUST = [
+  {
+    title: "Magazín + aplikace na jedné platformě",
+    description:
+      "ViaLongeVita pro dlouhověkost a prevenci, MediFlow pro vlastní deník, MeDipacient a OrdiZapis jako instalovatelné PWA.",
+  },
   {
     title: "Evidence-based, ne clickbait",
     description:
@@ -55,9 +72,9 @@ export const V271_WHY_TRUST = [
       "Nejen „co studie říká“, ale co to znamená pro praxi, pacienta nebo zkoušku. Shrnutí psaná pro lékaře, ne pro algoritmy.",
   },
   {
-    title: "Jedna platforma, tři světy",
+    title: "Jedna platforma, více cílových skupin",
     description:
-      "Veřejnost, studenti a lékaři mají vlastní sekce, AI asistenty a obsah — bez zbytečného šumu z jiných cílových skupin.",
+      "Veřejnost, lékaři a studenti mají vlastní sekce — magazín a wellness jsou v popředí, příprava na LF zůstává dostupná v sekci Studenti.",
   },
   {
     title: "Academy s certifikáty",
@@ -76,33 +93,44 @@ export const V271_AUDIENCES = [
     id: "public",
     label: "Veřejnost",
     description:
-      "Prevence a životní styl bez sensace — srozumitelné články od odborníků, ne od influencerů.",
-    topics: ["prevence", "výživa", "spánek", "fitness", "ženské zdraví", "mužské zdraví"],
+      "ViaLongeVita a MediFlow pro dlouhověkost a prevenci. MeDipacient složí lékařské zprávy do přehledu.",
+    topics: ["ViaLongeVita", "MediFlow", "MeDipacient", "prevence", "výživa", "spánek", "longevity"],
     href: "/verejnost",
-    ctaPrimary: { label: "Najít téma", href: "/verejnost/temata" },
-    ctaSecondary: { label: "Zeptat se AI", href: "/ai-asistent/verejnost" },
-  },
-  {
-    id: "student",
-    label: "Studenti",
-    description:
-      "Anatomie, farmakologie, přijímačky a AI tutor — od prvního dne na LF po státnice.",
-    topics: ["anatomie", "farmakologie", "testy", "přijímačky", "zkoušky", "AI tutor"],
-    href: "/studenti",
-    ctaPrimary: { label: "Chci studovat medicínu", href: "/studenti/chci-studovat" },
-    ctaSecondary: { label: "AI tutor", href: "/studenti/ai-tutor" },
+    ctaPrimary: { label: "Číst magazín", href: "/articles" },
+    ctaSecondary: { label: "Otevřít MediFlow", href: "/app/mediflow" },
   },
   {
     id: "physician",
     label: "Lékaři",
     description:
-      "Guidelines, přehledy studií, Research Hub a klinický AI — pro rozhodování v ordinaci, ne v teoretické laboratoři.",
-    topics: ["guidelines", "CME", "studie", "diagnostika", "Research Hub"],
+      "OrdiZapis napíše zápis z diktátu v telefonu. K tomu guidelines, studie a Research Hub.",
+    topics: ["guidelines", "OrdiZapis", "CME", "studie", "Research Hub"],
     href: "/lekari",
-    ctaPrimary: { label: "Odborná sekce", href: "/odborna" },
-    ctaSecondary: { label: "Klinický AI", href: "/lekari/ai-asistent" },
+    ctaPrimary: { label: "Stáhnout OrdiZapis", href: "/app/dokumentace" },
+    ctaSecondary: { label: "Více o OrdiZapisu", href: "/lekari/dokumentace" },
+  },
+  {
+    id: "student",
+    label: "Studenti (legacy)",
+    description:
+      "MeDiprep a Academy pro přípravu na LF — sekundární nabídka, primárně pro uchazeče o medicínu v ČR.",
+    topics: ["MeDiprep", "Academy", "přijímačky", "AI tutor"],
+    href: "/studenti",
+    ctaPrimary: { label: "MeDiprep", href: "/app/priprava" },
+    ctaSecondary: { label: "Chci studovat medicínu", href: "/studenti/chci-studovat" },
   },
 ] as const;
+
+/** Homepage spotlight — installable physician OrdiZapis app */
+export const V271_DOKUMENTACE_APP = {
+  eyebrow: "Aplikace pro lékaře · medscopeglobal.com",
+  title: "OrdiZapis — nahrávejte v mobilu, zápis je hotový",
+  description:
+    "Diktát do telefonu, nebo nahrávka konzultace s pacientem či pacientkou → odborná anamnéza a klinický zápis. Stažení pro ověřené lékaře, účet MedScopeGlobal.",
+  href: "/lekari/dokumentace",
+  appHref: "/app/dokumentace",
+  price: "390 Kč / měsíc",
+} as const;
 
 export const V271_B2B = {
   title: "Pro firmy a instituce",
@@ -115,7 +143,7 @@ export const V271_B2B = {
 export const V271_AKTUALNI = {
   title: "Aktuální zprávy",
   description:
-    "Domácí i zahraniční zdravotnické události — redakčně zpracované, s kontextem pro českou praxi.",
+    "Dlouhověkost a zdravotnické události — redakčně zpracované, s kontextem pro českou praxi.",
   href: "/aktualni-zpravy",
   cta: "Číst zprávy",
   links: [
@@ -129,11 +157,25 @@ export const V271_AKTUALNI = {
 export const V271_SUBSCRIPTION_PLANS = V27_SUBSCRIPTION_PLANS;
 
 export const V271_FOOTER_TAGLINE =
-  "Prémiový zdravotnický magazín pro veřejnost, studenty medicíny a lékaře — evidence-based obsah v češtině od roku 2024.";
+  "ViaLongeVita — magazín zdraví a dlouhověkosti. MediFlow, VIP protokoly, MeDipacient a OrdiZapis na MedScopeGlobal.com. MeDiprep zůstává pro přípravu na LF.";
 
+/** Audience + proof points for footer „Důvěra a čísla“ */
+export const V271_FOOTER_TRUST = {
+  audiences: [
+    { label: "Veřejnost — ViaLongeVita a MediFlow", href: "/verejnost" },
+    { label: "VIP longevity protokoly", href: "/vip/protokoly" },
+    { label: "Lékaři — OrdiZapis a guidelines", href: "/lekari/dokumentace" },
+    { label: "Studenti — MeDiprep a Academy", href: "/studenti" },
+  ],
+  proof: [
+    { label: "Články ViaLongeVita", href: "/articles" },
+    { label: "O redakci a zdrojích", href: "/o-nas" },
+    { label: "OrdiZapis 14 dní", href: "/predplatne?trial=1#dokumentace" },
+  ],
+} as const;
+
+/** @deprecated Prefer V271_FOOTER_TRUST — kept for any legacy imports */
 export const V271_FOOTER_SOCIAL_PROOF = [
-  { label: "2 800+ studentů", href: "/studenti" },
-  { label: "500+ článků", href: "/articles" },
-  { label: "Recenze čtenářů", href: "/predplatne#recenze" },
-  { label: "14 dní zdarma", href: "/predplatne?trial=1" },
+  ...V271_FOOTER_TRUST.audiences,
+  ...V271_FOOTER_TRUST.proof,
 ] as const;
