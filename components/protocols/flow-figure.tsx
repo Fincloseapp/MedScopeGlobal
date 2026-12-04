@@ -113,13 +113,13 @@ function inset(pts: Rib[], fx: number, fy: number, shrinkExtra = 0.3): Rib[] {
 
 /**
  * Modeled volume: soft underside shadow + restrained highlight.
- * Keep highlight opacity low so hip/joint bulbs never flash a white crescent.
+ * Keep highlight opacity very low so hip/joint bulbs never flash a white crescent.
  */
 function part(pts: Rib[], fill: string, opacity = 1): Seg[] {
   return [
-    { d: ribbon(pts), fill, opacity, stroke: INK, sw: 1.1 },
-    { d: ribbon(inset(pts, 0.22, 0.38, 0.22)), fill: "#1a120e", opacity: opacity * 0.2, stroke: "none", sw: 0 },
-    { d: ribbon(inset(pts, -0.18, -0.22, 0.42)), fill: "#fff8f2", opacity: opacity * 0.14, stroke: "none", sw: 0 },
+    { d: ribbon(pts), fill, opacity, stroke: INK, sw: 1.05 },
+    { d: ribbon(inset(pts, 0.24, 0.4, 0.2)), fill: "#1a120e", opacity: opacity * 0.22, stroke: "none", sw: 0 },
+    { d: ribbon(inset(pts, -0.16, -0.2, 0.48)), fill: "#fff8f2", opacity: opacity * 0.08, stroke: "none", sw: 0 },
   ];
 }
 
@@ -179,8 +179,9 @@ function metricsFor(gender: ProtocolGender): Metrics {
   const male = gender === "male";
   return {
     male,
-    headRx: male ? 11.6 : 10.7,
-    headRy: male ? 13.1 : 12.2,
+    // Slightly larger heads so eye/nose/mouth stay readable in the compact picker.
+    headRx: male ? 12.1 : 11.1,
+    headRy: male ? 13.6 : 12.6,
     thigh: male ? 7.6 : 6.6,
     calf: male ? 5.2 : 4.6,
     upper: male ? 5.1 : 4.4,
@@ -226,85 +227,88 @@ function hairCap(h: Pt, rx: number, ry: number, male: boolean, face: number): st
   const y = h.y;
   if (face === 0) {
     return [
-      `M${x - rx * 0.98} ${y + ry * 0.02}`,
-      `C${x - rx * 1.08} ${y - ry * 0.72} ${x - rx * 0.42} ${y - ry * 1.28} ${x} ${y - ry * 1.3}`,
-      `C${x + rx * 0.42} ${y - ry * 1.28} ${x + rx * 1.08} ${y - ry * 0.72} ${x + rx * 0.98} ${y + ry * 0.02}`,
-      `C${x + rx * 0.7} ${y - ry * 0.28} ${x + rx * 0.22} ${y - ry * 0.12} ${x} ${y - ry * 0.08}`,
-      `C${x - rx * 0.22} ${y - ry * 0.12} ${x - rx * 0.7} ${y - ry * 0.28} ${x - rx * 0.98} ${y + ry * 0.02}Z`,
+      `M${x - rx * 0.98} ${y + ry * 0.06}`,
+      `C${x - rx * 1.1} ${y - ry * 0.7} ${x - rx * 0.4} ${y - ry * 1.3} ${x} ${y - ry * 1.32}`,
+      `C${x + rx * 0.4} ${y - ry * 1.3} ${x + rx * 1.1} ${y - ry * 0.7} ${x + rx * 0.98} ${y + ry * 0.06}`,
+      `C${x + rx * 0.68} ${y - ry * 0.22} ${x + rx * 0.2} ${y - ry * 0.08} ${x} ${y - ry * 0.04}`,
+      `C${x - rx * 0.2} ${y - ry * 0.08} ${x - rx * 0.68} ${y - ry * 0.22} ${x - rx * 0.98} ${y + ry * 0.06}Z`,
     ].join(" ");
   }
   const f = face;
   if (male) {
-    // Short school-illustration crop hugging the crown — closer to male-ref portrait.
+    // Short full crown crop (not balding) — male-ref-v2.
     return [
-      `M${x + f * rx * 0.52} ${y - ry * 0.18}`,
-      `C${x + f * rx * 0.18} ${y - ry * 0.72} ${x - f * rx * 0.05} ${y - ry * 1.22} ${x - f * rx * 0.48} ${y - ry * 1.18}`,
-      `C${x - f * rx * 0.92} ${y - ry * 1.08} ${x - f * rx * 1.12} ${y - ry * 0.48} ${x - f * rx * 1.02} ${y + ry * 0.12}`,
-      `C${x - f * rx * 0.94} ${y + ry * 0.36} ${x - f * rx * 0.62} ${y + ry * 0.38} ${x - f * rx * 0.48} ${y + ry * 0.16}`,
-      `C${x - f * rx * 0.62} ${y - ry * 0.08} ${x - f * rx * 0.78} ${y - ry * 0.48} ${x - f * rx * 0.22} ${y - ry * 0.58}`,
-      `C${x + f * rx * 0.08} ${y - ry * 0.68} ${x + f * rx * 0.28} ${y - ry * 0.42} ${x + f * rx * 0.52} ${y - ry * 0.18}Z`,
+      `M${x + f * rx * 0.62} ${y - ry * 0.02}`,
+      `C${x + f * rx * 0.28} ${y - ry * 0.55} ${x + f * rx * 0.08} ${y - ry * 1.18} ${x - f * rx * 0.35} ${y - ry * 1.22}`,
+      `C${x - f * rx * 0.82} ${y - ry * 1.18} ${x - f * rx * 1.12} ${y - ry * 0.55} ${x - f * rx * 1.06} ${y + ry * 0.22}`,
+      `C${x - f * rx * 0.98} ${y + ry * 0.48} ${x - f * rx * 0.7} ${y + ry * 0.5} ${x - f * rx * 0.52} ${y + ry * 0.28}`,
+      `C${x - f * rx * 0.72} ${y - ry * 0.02} ${x - f * rx * 0.7} ${y - ry * 0.42} ${x - f * rx * 0.08} ${y - ry * 0.48}`,
+      `C${x + f * rx * 0.22} ${y - ry * 0.52} ${x + f * rx * 0.42} ${y - ry * 0.28} ${x + f * rx * 0.62} ${y - ry * 0.02}Z`,
     ].join(" ");
   }
   return [
-    `M${x + f * rx * 0.4} ${y - ry * 0.18}`,
-    `C${x + f * rx * 0.06} ${y - ry * 0.68} ${x - f * rx * 0.18} ${y - ry * 1.24} ${x - f * rx * 0.58} ${y - ry * 1.16}`,
-    `C${x - f * rx * 0.98} ${y - ry * 1.0} ${x - f * rx * 1.12} ${y - ry * 0.28} ${x - f * rx * 0.96} ${y + ry * 0.28}`,
-    `C${x - f * rx * 0.82} ${y + ry * 0.52} ${x - f * rx * 0.42} ${y + ry * 0.22} ${x - f * rx * 0.24} ${y - ry * 0.04}`,
-    `C${x - f * rx * 0.04} ${y - ry * 0.42} ${x + f * rx * 0.14} ${y - ry * 0.52} ${x + f * rx * 0.4} ${y - ry * 0.18}Z`,
+    `M${x + f * rx * 0.42} ${y - ry * 0.14}`,
+    `C${x + f * rx * 0.04} ${y - ry * 0.66} ${x - f * rx * 0.2} ${y - ry * 1.26} ${x - f * rx * 0.6} ${y - ry * 1.18}`,
+    `C${x - f * rx * 1.0} ${y - ry * 1.02} ${x - f * rx * 1.14} ${y - ry * 0.26} ${x - f * rx * 0.98} ${y + ry * 0.32}`,
+    `C${x - f * rx * 0.84} ${y + ry * 0.54} ${x - f * rx * 0.4} ${y + ry * 0.24} ${x - f * rx * 0.22} ${y - ry * 0.02}`,
+    `C${x - f * rx * 0.02} ${y - ry * 0.4} ${x + f * rx * 0.16} ${y - ry * 0.5} ${x + f * rx * 0.42} ${y - ry * 0.14}Z`,
   ].join(" ");
 }
 
 function ponytail(h: Pt, rx: number, ry: number, face: number): string {
   const back = face === 0 ? -1 : -face;
-  const x = h.x + back * rx * 0.42;
-  const y = h.y - ry * 0.35;
+  // Mid-height ponytail like female-ref-v2.
+  const x = h.x + back * rx * 0.46;
+  const y = h.y - ry * 0.28;
   return [
-    `M${x - back * rx * 0.08} ${y}`,
-    `C${x + back * rx * 0.05} ${y + ry * 0.35} ${x + back * rx * 0.55} ${y + ry * 0.85} ${x + back * rx * 0.85} ${y + ry * 1.7}`,
-    `C${x + back * rx * 1.15} ${y + ry * 2.35} ${x + back * rx * 0.35} ${y + ry * 2.15} ${x + back * rx * 0.12} ${y + ry * 1.45}`,
-    `C${x - back * rx * 0.05} ${y + ry * 0.7} ${x - back * rx * 0.12} ${y + ry * 0.15} ${x - back * rx * 0.08} ${y}Z`,
+    `M${x - back * rx * 0.1} ${y}`,
+    `C${x + back * rx * 0.04} ${y + ry * 0.32} ${x + back * rx * 0.52} ${y + ry * 0.9} ${x + back * rx * 0.82} ${y + ry * 1.78}`,
+    `C${x + back * rx * 1.1} ${y + ry * 2.4} ${x + back * rx * 0.32} ${y + ry * 2.2} ${x + back * rx * 0.1} ${y + ry * 1.5}`,
+    `C${x - back * rx * 0.06} ${y + ry * 0.72} ${x - back * rx * 0.14} ${y + ry * 0.16} ${x - back * rx * 0.1} ${y}Z`,
   ].join(" ");
 }
 
 function beardPath(h: Pt, rx: number, ry: number, face: number): string {
   if (face === 0) {
     return [
-      `M${h.x - rx * 0.48} ${h.y + ry * 0.22}`,
-      `Q${h.x - rx * 0.28} ${h.y + ry * 0.82} ${h.x} ${h.y + ry * 0.98}`,
-      `Q${h.x + rx * 0.28} ${h.y + ry * 0.82} ${h.x + rx * 0.48} ${h.y + ry * 0.22}`,
-      `Q${h.x + rx * 0.18} ${h.y + ry * 0.66} ${h.x} ${h.y + ry * 0.74}`,
-      `Q${h.x - rx * 0.18} ${h.y + ry * 0.66} ${h.x - rx * 0.48} ${h.y + ry * 0.22}Z`,
+      `M${h.x - rx * 0.52} ${h.y + ry * 0.18}`,
+      `Q${h.x - rx * 0.3} ${h.y + ry * 0.88} ${h.x} ${h.y + ry * 1.04}`,
+      `Q${h.x + rx * 0.3} ${h.y + ry * 0.88} ${h.x + rx * 0.52} ${h.y + ry * 0.18}`,
+      `Q${h.x + rx * 0.2} ${h.y + ry * 0.7} ${h.x} ${h.y + ry * 0.78}`,
+      `Q${h.x - rx * 0.2} ${h.y + ry * 0.7} ${h.x - rx * 0.52} ${h.y + ry * 0.18}Z`,
     ].join(" ");
   }
   const f = face;
-  const chin = `${h.x + f * rx * 0.32} ${h.y + ry * 0.96}`;
+  // Fuller short beard + cheek sideburn like male-ref-v2.
+  const chin = `${h.x + f * rx * 0.28} ${h.y + ry * 1.02}`;
   return [
-    `M${h.x - f * rx * 0.32} ${h.y + ry * 0.36}`,
-    `Q${h.x - f * rx * 0.02} ${h.y + ry * 1.02} ${chin}`,
-    `Q${h.x + f * rx * 0.58} ${h.y + ry * 0.78} ${h.x + f * rx * 0.68} ${h.y + ry * 0.5}`,
-    `Q${h.x + f * rx * 0.46} ${h.y + ry * 0.68} ${h.x + f * rx * 0.2} ${h.y + ry * 0.78}`,
-    `Q${h.x} ${h.y + ry * 0.74} ${h.x - f * rx * 0.32} ${h.y + ry * 0.36}Z`,
-    `M${h.x + f * rx * 0.58} ${h.y + ry * 0.16}`,
-    `Q${h.x + f * (rx + 1.35)} ${h.y + ry * 0.28} ${h.x + f * rx * 0.74} ${h.y + ry * 0.42}`,
-    `Q${h.x + f * rx * 0.9} ${h.y + ry * 0.28} ${h.x + f * rx * 0.58} ${h.y + ry * 0.16}Z`,
+    `M${h.x - f * rx * 0.38} ${h.y + ry * 0.28}`,
+    `Q${h.x - f * rx * 0.04} ${h.y + ry * 1.08} ${chin}`,
+    `Q${h.x + f * rx * 0.62} ${h.y + ry * 0.82} ${h.x + f * rx * 0.72} ${h.y + ry * 0.48}`,
+    `Q${h.x + f * rx * 0.5} ${h.y + ry * 0.72} ${h.x + f * rx * 0.22} ${h.y + ry * 0.82}`,
+    `Q${h.x} ${h.y + ry * 0.78} ${h.x - f * rx * 0.38} ${h.y + ry * 0.28}Z`,
+    `M${h.x + f * rx * 0.55} ${h.y + ry * 0.1}`,
+    `Q${h.x + f * (rx + 1.5)} ${h.y + ry * 0.26} ${h.x + f * rx * 0.78} ${h.y + ry * 0.44}`,
+    `Q${h.x + f * rx * 0.92} ${h.y + ry * 0.26} ${h.x + f * rx * 0.55} ${h.y + ry * 0.1}Z`,
   ].join(" ");
 }
 
 function nosePath(h: Pt, rx: number, ry: number, face: number): string {
   if (face === 0) {
     return [
-      `M${h.x - 1.55} ${h.y - ry * 0.02}`,
-      `Q${h.x} ${h.y + ry * 0.28} ${h.x + 1.55} ${h.y} `,
-      `Q${h.x} ${h.y + ry * 0.18} ${h.x - 1.55} ${h.y - ry * 0.02}Z`,
+      `M${h.x - 1.45} ${h.y}`,
+      `Q${h.x} ${h.y + ry * 0.24} ${h.x + 1.45} ${h.y + 0.05}`,
+      `Q${h.x} ${h.y + ry * 0.16} ${h.x - 1.45} ${h.y}Z`,
     ].join(" ");
   }
   const f = face;
-  const y = h.y + ry * 0.04;
+  const y = h.y + ry * 0.02;
+  // Soft school-illustration profile nose — short tip, not a comic beak.
   return [
-    `M${h.x + f * rx * 0.38} ${y - ry * 0.28}`,
-    `C${h.x + f * rx * 0.68} ${y - ry * 0.12} ${h.x + f * (rx + 1.35)} ${y + 0.15} ${h.x + f * (rx + 2.35)} ${y + ry * 0.14}`,
-    `C${h.x + f * (rx + 2.95)} ${y + ry * 0.22} ${h.x + f * (rx + 1.05)} ${y + ry * 0.32} ${h.x + f * rx * 0.72} ${y + ry * 0.22}`,
-    `C${h.x + f * rx * 0.46} ${y + ry * 0.1} ${h.x + f * rx * 0.34} ${y - ry * 0.04} ${h.x + f * rx * 0.38} ${y - ry * 0.28}Z`,
+    `M${h.x + f * rx * 0.42} ${y - ry * 0.18}`,
+    `C${h.x + f * rx * 0.58} ${y - ry * 0.04} ${h.x + f * (rx + 0.55)} ${y + 0.25} ${h.x + f * (rx + 1.15)} ${y + ry * 0.1}`,
+    `C${h.x + f * (rx + 1.4)} ${y + ry * 0.16} ${h.x + f * (rx + 0.45)} ${y + ry * 0.22} ${h.x + f * rx * 0.55} ${y + ry * 0.14}`,
+    `C${h.x + f * rx * 0.44} ${y + ry * 0.06} ${h.x + f * rx * 0.38} ${y - ry * 0.02} ${h.x + f * rx * 0.42} ${y - ry * 0.18}Z`,
   ].join(" ");
 }
 
@@ -312,28 +316,29 @@ function jawPath(h: Pt, rx: number, ry: number, face: number): string {
   if (face === 0) return "";
   const f = face;
   return [
-    `M${h.x - f * rx * 0.58} ${h.y + ry * 0.18}`,
-    `Q${h.x - f * rx * 0.12} ${h.y + ry * 1.04} ${h.x + f * rx * 0.36} ${h.y + ry * 0.92}`,
-    `Q${h.x + f * rx * 0.74} ${h.y + ry * 0.74} ${h.x + f * rx * 0.82} ${h.y + ry * 0.42}`,
+    `M${h.x - f * rx * 0.62} ${h.y + ry * 0.16}`,
+    `Q${h.x - f * rx * 0.1} ${h.y + ry * 1.08} ${h.x + f * rx * 0.34} ${h.y + ry * 0.96}`,
+    `Q${h.x + f * rx * 0.78} ${h.y + ry * 0.76} ${h.x + f * rx * 0.86} ${h.y + ry * 0.4}`,
   ].join(" ");
 }
 
 function browPath(h: Pt, rx: number, ry: number, face: number): string {
-  const y = h.y - ry * 0.34;
+  const y = h.y - ry * 0.36;
   if (face === 0) {
-    return `M${h.x - 7.4} ${y + 0.55} Q${h.x - 4.4} ${y - 2.35} ${h.x - 1.2} ${y + 0.05} M${h.x + 1.2} ${y + 0.05} Q${h.x + 4.4} ${y - 2.35} ${h.x + 7.4} ${y + 0.55}`;
+    return `M${h.x - 7.6} ${y + 0.5} Q${h.x - 4.5} ${y - 2.5} ${h.x - 1.1} ${y} M${h.x + 1.1} ${y} Q${h.x + 4.5} ${y - 2.5} ${h.x + 7.6} ${y + 0.5}`;
   }
-  const x = h.x + face * rx * 0.28;
-  return `M${x - face * 1.35} ${y + 0.85} Q${x + face * 1.55} ${y - 2.35} ${x + face * 4.85} ${y - 0.05}`;
+  const x = h.x + face * rx * 0.3;
+  return `M${x - face * 1.45} ${y + 0.9} Q${x + face * 1.7} ${y - 2.5} ${x + face * 5.1} ${y - 0.1}`;
 }
 
 function mouthPath(h: Pt, rx: number, ry: number, face: number): string {
-  const y = h.y + ry * 0.5;
+  const y = h.y + ry * 0.46;
   if (face === 0) {
-    return `M${h.x - 3.4} ${y} Q${h.x} ${y + 2.35} ${h.x + 3.4} ${y} Q${h.x} ${y + 1.05} ${h.x - 3.4} ${y}Z`;
+    return `M${h.x - 3.6} ${y} Q${h.x} ${y + 2.55} ${h.x + 3.6} ${y} Q${h.x} ${y + 1.15} ${h.x - 3.6} ${y}Z`;
   }
-  const x = h.x + face * rx * 0.58;
-  return `M${x - face * 1.05} ${y - 0.15} Q${x + face * 2.2} ${y + 1.35} ${x + face * 3.15} ${y + 0.1} Q${x + face * 1.45} ${y + 1.7} ${x - face * 1.05} ${y - 0.15}Z`;
+  const x = h.x + face * rx * 0.48;
+  // Small calm mouth sitting above the beard line.
+  return `M${x - face * 1.25} ${y} Q${x + face * 1.9} ${y + 1.55} ${x + face * 3.05} ${y + 0.2} Q${x + face * 1.35} ${y + 1.85} ${x - face * 1.25} ${y}Z`;
 }
 
 function arcBetween(p0: Pt, p1: Pt, bulge: number): string | null {
@@ -419,15 +424,15 @@ function describe(
   const leg = m.male ? skin : BOTTOM;
   const legFar = m.male ? skinFar : shade(BOTTOM, 12);
   // Organic joint radii — elbow/ankle stay rounded; hip tapers into shorts (no white crescent bulb).
-  const hipR = m.male ? 7.15 : 6.25;
-  const waistR = m.male ? 6.35 : 5.55;
-  const kneeR = m.male ? 5.65 : 5.0;
-  const ankleR = m.male ? 3.85 : 3.4;
-  const chestR = m.male ? 8.55 : 7.4;
-  const elbowR = m.male ? 4.55 : 4.05;
+  const hipR = m.male ? 7.05 : 6.15;
+  const waistR = m.male ? 6.25 : 5.45;
+  const kneeR = m.male ? 5.55 : 4.9;
+  const ankleR = m.male ? 3.75 : 3.3;
+  const chestR = m.male ? 8.45 : 7.3;
+  const elbowR = m.male ? 4.65 : 4.15;
   const wristR = m.male ? 2.55 : 2.25;
   const deltoid = m.male ? 4.85 : 4.25;
-  const neckTop = m.male ? 3.25 : 2.85;
+  const neckTop = m.male ? 3.35 : 2.95;
   const f = face === 0 ? 1 : face;
   const shoulder = j.shoulder;
   const hip = j.hip;
@@ -439,8 +444,8 @@ function describe(
   const foldA = lerp(shoulder, hip, 0.3);
   const foldB = lerp(shoulder, hip, 0.74);
   const eye = face === 0
-    ? { x: j.head.x - 3.95, y: j.head.y - 0.55 }
-    : { x: j.head.x + face * m.headRx * 0.38, y: j.head.y - m.headRy * 0.08 };
+    ? { x: j.head.x - 4.15, y: j.head.y - 0.7 }
+    : { x: j.head.x + face * m.headRx * 0.42, y: j.head.y - m.headRy * 0.12 };
   const armOp = stance === "supine-side" ? 0 : 1;
   const legOf = (person: FigureJoints, fill: string, opacity = 1, shoeFill = SHOE): Seg[] => {
     const foot = footChain(person.ankle, person.toe, ankleR, barefoot);
@@ -485,20 +490,24 @@ function describe(
     ];
   };
   const armOf = (person: FigureJoints, skinFill: string, sleeve: string, opacity: number): Seg[] => {
-    const midUpper = lerp(person.shoulder, person.elbow, 0.52);
+    // Short sleeve ends mid-bicep (school refs), then skin through elbow to wrist.
+    const cuff = lerp(person.shoulder, person.elbow, 0.55);
+    const midSleeve = lerp(person.shoulder, cuff, 0.5);
     const midLower = lerp(person.elbow, person.wrist, 0.48);
-    // Extra mid-points + fat elbow radius → organic bend, not a pointed hinge.
-    const upper: Rib[] = [
+    const midFore = lerp(cuff, person.elbow, 0.55);
+    const sleeveSeg: Rib[] = [
       { x: person.shoulder.x, y: person.shoulder.y, r: deltoid },
-      { x: midUpper.x, y: midUpper.y, r: (deltoid + elbowR) * 0.52 },
-      { x: person.elbow.x, y: person.elbow.y, r: elbowR },
+      { x: midSleeve.x, y: midSleeve.y, r: (deltoid + elbowR) * 0.55 },
+      { x: cuff.x, y: cuff.y, r: elbowR * 0.92 },
     ];
-    const lower: Rib[] = [
+    const skinArm: Rib[] = [
+      { x: cuff.x, y: cuff.y, r: elbowR * 0.88 },
+      { x: midFore.x, y: midFore.y, r: elbowR * 0.95 },
       { x: person.elbow.x, y: person.elbow.y, r: elbowR },
       { x: midLower.x, y: midLower.y, r: (elbowR + wristR) * 0.55 },
       { x: person.wrist.x, y: person.wrist.y, r: wristR + 0.4 },
     ];
-    return [...part(lower, skinFill, opacity), ...part(upper, sleeve, opacity)];
+    return [...part(skinArm, skinFill, opacity), ...part(sleeveSeg, sleeve, opacity)];
   };
   // Torso ends at waist radius — shorts cover the hip bulb so no paper crescent shows.
   const torsoPts: Rib[] = [
@@ -520,6 +529,7 @@ function describe(
     { x: shoulder.x, y: shoulder.y + 1.1, r: neckTop + 1.2 },
   ];
   const hemAt = lerp(shoulder, hip, 0.82);
+  const sleeveCuff = lerp(j.shoulder, j.elbow, 0.55);
   return {
     segs: [
       ...legOf(far, legFar, 1, shade(SHOE, -8)),
@@ -543,23 +553,24 @@ function describe(
     tail: ponytail(j.head, m.headRx, m.headRy, face),
     tailOpacity: m.male ? 0 : 1,
     beard: beardPath(j.head, m.headRx, m.headRy, face),
-    beardOpacity: m.male ? 0.92 : 0,
+    beardOpacity: m.male ? 0.96 : 0,
     eye,
-    eyeHi: { x: eye.x - 0.2, y: eye.y - 0.78 },
-    eye2: { x: j.head.x + 3.75, y: j.head.y - 0.5 },
+    eyeHi: { x: eye.x - 0.25, y: eye.y - 0.85 },
+    eye2: { x: j.head.x + 3.95, y: j.head.y - 0.65 },
     eye2Opacity: face === 0 ? 1 : 0,
     brow: browPath(j.head, m.headRx, m.headRy, face),
     nose: nosePath(j.head, m.headRx, m.headRy, face),
     mouth: mouthPath(j.head, m.headRx, m.headRy, face),
     jaw: jawPath(j.head, m.headRx, m.headRy, face),
-    jawOpacity: face === 0 ? 0 : 1,
+    // Male beard already draws the chin — keep jaw stroke light so it doesn’t read as glasses.
+    jawOpacity: face === 0 ? 0 : m.male ? 0.35 : 0.85,
     hand: j.wrist,
     handFar: far.wrist,
     shadow: { x: (j.ankle.x + far.ankle.x) / 2, y: Math.max(j.ankle.y, far.ankle.y) + 5 },
     cloth: lineD(j.wrist, far.wrist),
     clothOpacity: clothOn ? 0.95 : 0,
     hem: hemLine(lerp(shoulder, hip, 0.72), hemAt, waistR * 1.05),
-    cuff: hemLine(j.elbow, lerp(j.elbow, j.wrist, 0.02), elbowR),
+    cuff: hemLine(j.shoulder, sleeveCuff, elbowR * 0.92),
   };
 }
 
@@ -600,6 +611,7 @@ export function FlowFigure({
   hint,
   compact = false,
   variant = "main",
+  freezePhase,
 }: {
   diagram: DiagramId;
   avatar: FlowAvatar;
@@ -608,6 +620,8 @@ export function FlowFigure({
   hint?: string;
   compact?: boolean;
   variant?: "main" | "alt";
+  /** When set (0–1), hold this A→B phase — used by figure lab screenshots. */
+  freezePhase?: number;
 }) {
   const reactId = useId().replace(/:/g, "");
   const skinId = `vlv-skin-${reactId}`;
@@ -625,7 +639,11 @@ export function FlowFigure({
   const start = clip.a;
   const end = clip.b;
   const arcs = useMemo(() => motionArcs(start, end), [start, end]);
-  const initial = useMemo(() => mixJointsPlanted(start, end, 0, plantFeet), [start, end, plantFeet]);
+  const initialPhase = freezePhase == null ? 0 : Math.max(0, Math.min(1, freezePhase));
+  const initial = useMemo(
+    () => mixJointsPlanted(start, end, initialPhase, plantFeet),
+    [start, end, plantFeet, initialPhase]
+  );
   const face0 = faceOf(initial, stance);
   const far0 = farJoints(clip.stillFar ? start : initial, stance, face0);
   const frame0 = describe(initial, far0, metrics, `url(#${skinId})`, skinFar, `url(#${shirtId})`, shirtFar, barefoot, stance, clip.prop.kind === "towel");
@@ -759,6 +777,10 @@ export function FlowFigure({
 
     frame = requestAnimationFrame(() => {
       if (cancelled) return;
+      if (freezePhase != null) {
+        apply(Math.max(0, Math.min(1, freezePhase)));
+        return;
+      }
       apply(reduced ? 0.45 : 0);
       if (reduced) return;
       let visible = true;
@@ -785,7 +807,7 @@ export function FlowFigure({
       cancelAnimationFrame(frame);
       observer?.disconnect();
     };
-  }, [start, end, metrics, skinFar, shirtFar, barefoot, stance, plantFeet, clip.stillFar, clip.prop, skinId, shirtId]);
+  }, [start, end, metrics, skinFar, shirtFar, barefoot, stance, plantFeet, clip.stillFar, clip.prop, skinId, shirtId, freezePhase]);
 
   function strokes(indexes: number[]) {
     return indexes.map((i) => {
@@ -890,18 +912,18 @@ export function FlowFigure({
         <path ref={beardRef} d={frame0.beard} fill={colors.hair} opacity={frame0.beardOpacity} />
         </g>
         <path ref={jawRef} d={frame0.jaw} fill="none" stroke={INK} strokeWidth="1.15" strokeLinecap="round" opacity={frame0.jawOpacity} />
-        <ellipse ref={eyeWhiteRef} cx={frame0.eye.x} cy={frame0.eye.y} rx="2.95" ry="1.95" fill="#fffdfb" stroke={INK} strokeWidth="0.6" />
-        <circle ref={eyeRef} cx={frame0.eye.x + 0.4} cy={frame0.eye.y + 0.05} r="1.32" fill="#2a3640" />
-        <circle ref={eyeHiRef} cx={frame0.eyeHi.x} cy={frame0.eyeHi.y} r="0.5" fill="#fff" />
-        <ellipse ref={eye2WhiteRef} cx={frame0.eye2.x} cy={frame0.eye2.y} rx="2.75" ry="1.85" fill="#fffdfb" stroke={INK} strokeWidth="0.6" opacity={frame0.eye2Opacity} />
-        <circle ref={eye2Ref} cx={frame0.eye2.x + 0.35} cy={frame0.eye2.y + 0.05} r="1.22" fill="#2a3640" opacity={frame0.eye2Opacity} />
-        <path ref={browRef} d={frame0.brow} fill="none" stroke={colors.hair} strokeWidth="1.55" strokeLinecap="round" />
+        <ellipse ref={eyeWhiteRef} cx={frame0.eye.x} cy={frame0.eye.y} rx="3.15" ry="2.1" fill="#fffdfb" stroke={INK} strokeWidth="0.7" />
+        <circle ref={eyeRef} cx={frame0.eye.x + 0.45} cy={frame0.eye.y + 0.05} r="1.42" fill="#2a3640" />
+        <circle ref={eyeHiRef} cx={frame0.eyeHi.x} cy={frame0.eyeHi.y} r="0.55" fill="#fff" />
+        <ellipse ref={eye2WhiteRef} cx={frame0.eye2.x} cy={frame0.eye2.y} rx="2.95" ry="1.95" fill="#fffdfb" stroke={INK} strokeWidth="0.7" opacity={frame0.eye2Opacity} />
+        <circle ref={eye2Ref} cx={frame0.eye2.x + 0.35} cy={frame0.eye2.y + 0.05} r="1.3" fill="#2a3640" opacity={frame0.eye2Opacity} />
+        <path ref={browRef} d={frame0.brow} fill="none" stroke={colors.hair} strokeWidth="1.7" strokeLinecap="round" />
         <path ref={foldRef} d={frame0.fold} fill="none" stroke={shade(colors.outfit, -36)} strokeWidth="0.9" opacity="0.55" strokeLinecap="round" />
         <path ref={hemRef} d={frame0.hem} fill="none" stroke={INK} strokeWidth="1.05" strokeLinecap="round" opacity={frame0.hem ? 0.8 : 0} />
         <path ref={cuffRef} d={frame0.cuff} fill="none" stroke={INK} strokeWidth="1" strokeLinecap="round" opacity="0.75" />
         <path ref={clothRef} d={frame0.cloth} fill="none" stroke="#c5cfc4" strokeWidth="3.2" strokeLinecap="round" opacity={frame0.clothOpacity} />
-        <path ref={noseRef} d={frame0.nose} fill={`url(#${skinId})`} stroke={INK} strokeWidth="1.05" strokeLinejoin="round" />
-        <path ref={mouthRef} d={frame0.mouth} fill="#c48b86" stroke={INK} strokeWidth="0.9" strokeLinejoin="round" />
+        <path ref={noseRef} d={frame0.nose} fill={`url(#${skinId})`} stroke={INK} strokeWidth="1.15" strokeLinejoin="round" />
+        <path ref={mouthRef} d={frame0.mouth} fill="#c48b86" stroke={INK} strokeWidth="0.95" strokeLinejoin="round" />
         {!compact ? (
           <g fontFamily="Georgia, 'Times New Roman', serif">
             <text ref={labelA} x="14" y="24" fontSize="15" fontWeight="700" fill="#24303a">
