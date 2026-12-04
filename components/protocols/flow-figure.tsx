@@ -604,11 +604,13 @@ function propNodes(prop: FigureProp) {
         <circle cx="122" cy="158" r="14" />
         <circle cx="58" cy="158" r="2.2" fill="#8aa0ae" stroke="none" />
         <circle cx="122" cy="158" r="2.2" fill="#8aa0ae" stroke="none" />
-        {/* Frame + seat + bars; crank centered under the hips for pedal contact. */}
+        {/* Frame + saddle; stem + handlebars at the front (bike faces right). */}
         <path d="M58 158 L84 122 L112 122 L122 158" />
-        <path d="M84 122 L78 108" />
-        <path d="M68 108 H96" />
+        <path d="M84 122 L80 108" />
+        <path d="M72 108 H88" />
         <path d="M84 122 L96 148" />
+        <path d="M112 122 L112 100" />
+        <path d="M102 100 H122" strokeWidth="2.1" />
         <circle cx="96" cy="148" r="3.2" />
         {/* Rotating crank + pedals — updated each frame from the locomotion tick. */}
         <path
@@ -1023,6 +1025,25 @@ export function FlowFigure({
         <path ref={clothRef} d={frame0.cloth} fill="none" stroke="#c5cfc4" strokeWidth="3.2" strokeLinecap="round" opacity={frame0.clothOpacity} />
         <path ref={noseRef} d={frame0.nose} fill={`url(#${skinId})`} stroke={INK} strokeWidth="1.15" strokeLinejoin="round" />
         <path ref={mouthRef} d={frame0.mouth} fill="#c48b86" stroke={INK} strokeWidth="0.95" strokeLinejoin="round" />
+        <circle
+          ref={handFarRef}
+          cx={frame0.handFar.x}
+          cy={frame0.handFar.y}
+          r={metrics.male ? 3.1 : 2.75}
+          fill={skinFar}
+          stroke={INK}
+          strokeWidth="0.85"
+          opacity={stance === "supine-side" ? 0 : 1}
+        />
+        <circle
+          ref={handRef}
+          cx={frame0.hand.x}
+          cy={frame0.hand.y}
+          r={metrics.male ? 3.35 : 2.95}
+          fill={`url(#${skinId})`}
+          stroke={INK}
+          strokeWidth="0.9"
+        />
         {!compact && !locomotion ? (
           <g fontFamily="Georgia, 'Times New Roman', serif">
             <text ref={labelA} x="14" y="24" fontSize="15" fontWeight="700" fill="#24303a">

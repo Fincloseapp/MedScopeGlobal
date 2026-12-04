@@ -289,8 +289,9 @@ export const FIGURE_ALT: Partial<Record<DiagramId, FigureClip>> = {
     plantFeet: false,
     locomotion: "bike",
     prop: { kind: "bike" },
-    a: J(92, 58, 88, 70, 84, 80, 80, 108, 62, 92, 48, 100, 86, 132, 78, 154, 90, 158),
-    b: J(92, 58, 88, 70, 84, 80, 80, 108, 62, 92, 48, 100, 108, 128, 118, 152, 130, 154),
+    // Lab freezes only — live loop uses locomotionPair(); wrists stay on front bars.
+    a: J(100, 58, 96, 70, 92, 80, 82, 110, 106, 88, 112, 101, 96, 128, 114, 148, 120, 152),
+    b: J(100, 58, 96, 70, 92, 80, 82, 110, 106, 88, 112, 101, 100, 132, 78, 148, 72, 152),
   },
 };
 
@@ -435,10 +436,15 @@ function bikeLimb(
   return { knee, ankle: pedal, toe };
 }
 
-/** Shared handlebar grip — both arms stay on the bars while only the legs pedal. */
+/** Front handlebar grip point (bike faces right — wrists must be ahead of the shoulders). */
+export const BIKE_BAR = { x: 112, y: 100 };
+
+/** Shared handlebar grip — both arms reach forward to the bars; only the legs pedal. */
 function bikeHands(shoulder: { x: number; y: number }): Pick<FigureJoints, "elbow" | "wrist"> {
-  const wrist = pt(52, 102);
-  const elbow = pt(shoulder.x - 10, shoulder.y + 16);
+  // Bike faces right: wrist on the front bar, elbow clearly ahead of the shoulder
+  // (never behind / toward the hips — that read as “arms bent backward”).
+  const wrist = pt(BIKE_BAR.x, BIKE_BAR.y + 1);
+  const elbow = pt(shoulder.x + 14, shoulder.y + 8);
   return { elbow, wrist };
 }
 
@@ -453,11 +459,11 @@ export function locomotionPair(
   const phase = ((t % 1) + 1) % 1;
   const a = phase * Math.PI * 2;
   if (kind === "bike") {
-    // Seated bob — double-frequency, keeps the rider planted on the saddle.
+    // Seated bob — torso leans toward the front bars (hands stay on the grip).
     const bob = Math.sin(a * 2) * 0.55;
-    const head = pt(94, 54 + bob);
-    const neck = pt(90, 66 + bob);
-    const shoulder = pt(86, 76 + bob);
+    const head = pt(100, 58 + bob);
+    const neck = pt(96, 70 + bob);
+    const shoulder = pt(92, 80 + bob);
     const hip = pt(82, 110 + bob * 0.3);
     const hands = bikeHands(shoulder);
     const nearLeg = bikeLimb(hip, phase);
@@ -468,8 +474,9 @@ export function locomotionPair(
       neck: pt(neck.x - 2.2, neck.y + 0.9),
       shoulder: pt(shoulder.x - 2.2, shoulder.y + 0.9),
       hip: pt(hip.x - 2.2, hip.y + 0.9),
-      elbow: pt(hands.elbow.x - 1.8, hands.elbow.y + 0.8),
-      wrist: pt(hands.wrist.x - 1.8, hands.wrist.y + 0.8),
+      // Far hand also on the bar — slight depth only, still ahead of the shoulder.
+      elbow: pt(hands.elbow.x - 2.2, hands.elbow.y + 1),
+      wrist: pt(hands.wrist.x - 2.4, hands.wrist.y + 1.1),
       knee: pt(farLeg.knee.x - 3.2, farLeg.knee.y + 1.2),
       ankle: pt(farLeg.ankle.x - 3.2, farLeg.ankle.y + 1.2),
       toe: pt(farLeg.toe.x - 3.2, farLeg.toe.y + 1.2),
