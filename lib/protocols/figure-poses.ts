@@ -290,8 +290,8 @@ export const FIGURE_ALT: Partial<Record<DiagramId, FigureClip>> = {
     locomotion: "bike",
     prop: { kind: "bike" },
     // Lab freezes only — live loop uses locomotionPair(); wrists stay on front bars.
-    a: J(100, 58, 96, 70, 92, 80, 82, 110, 106, 88, 112, 101, 96, 128, 114, 148, 120, 152),
-    b: J(100, 58, 96, 70, 92, 80, 82, 110, 106, 88, 112, 101, 100, 132, 78, 148, 72, 152),
+    a: J(100, 58, 96, 70, 92, 80, 82, 110, 108, 86, 117, 97, 96, 128, 114, 148, 120, 152),
+    b: J(100, 58, 96, 70, 92, 80, 82, 110, 108, 86, 117, 97, 100, 132, 78, 148, 72, 152),
   },
 };
 
@@ -436,15 +436,14 @@ function bikeLimb(
   return { knee, ankle: pedal, toe };
 }
 
-/** Front handlebar grip point (bike faces right — wrists must be ahead of the shoulders). */
-export const BIKE_BAR = { x: 112, y: 100 };
+/** Front handlebar grip point (bike faces right — wrists must sit on these bars). */
+export const BIKE_BAR = { x: 118, y: 96 };
 
 /** Shared handlebar grip — both arms reach forward to the bars; only the legs pedal. */
 function bikeHands(shoulder: { x: number; y: number }): Pick<FigureJoints, "elbow" | "wrist"> {
-  // Bike faces right: wrist on the front bar, elbow clearly ahead of the shoulder
-  // (never behind / toward the hips — that read as “arms bent backward”).
-  const wrist = pt(BIKE_BAR.x, BIKE_BAR.y + 1);
-  const elbow = pt(shoulder.x + 14, shoulder.y + 8);
+  // Bike faces right: long forward reach onto the stem bars (elbow stays ahead of shoulder).
+  const wrist = pt(BIKE_BAR.x - 1, BIKE_BAR.y + 1);
+  const elbow = pt(shoulder.x + 16, shoulder.y + 6);
   return { elbow, wrist };
 }
 

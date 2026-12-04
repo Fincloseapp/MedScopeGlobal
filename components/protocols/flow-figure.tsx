@@ -604,13 +604,13 @@ function propNodes(prop: FigureProp) {
         <circle cx="122" cy="158" r="14" />
         <circle cx="58" cy="158" r="2.2" fill="#8aa0ae" stroke="none" />
         <circle cx="122" cy="158" r="2.2" fill="#8aa0ae" stroke="none" />
-        {/* Frame + saddle; stem + handlebars at the front (bike faces right). */}
+        {/* Frame + saddle; stem + handlebars clearly ahead of the rider (faces right). */}
         <path d="M58 158 L84 122 L112 122 L122 158" />
         <path d="M84 122 L80 108" />
         <path d="M72 108 H88" />
         <path d="M84 122 L96 148" />
-        <path d="M112 122 L112 100" />
-        <path d="M102 100 H122" strokeWidth="2.1" />
+        <path d="M112 122 L118 96" />
+        <path d="M108 96 H128" strokeWidth="2.35" />
         <circle cx="96" cy="148" r="3.2" />
         {/* Rotating crank + pedals — updated each frame from the locomotion tick. */}
         <path
@@ -1029,7 +1029,7 @@ export function FlowFigure({
           ref={handFarRef}
           cx={frame0.handFar.x}
           cy={frame0.handFar.y}
-          r={metrics.male ? 3.1 : 2.75}
+          r={locomotion === "bike" ? (metrics.male ? 3.6 : 3.25) : metrics.male ? 3.1 : 2.75}
           fill={skinFar}
           stroke={INK}
           strokeWidth="0.85"
@@ -1039,10 +1039,10 @@ export function FlowFigure({
           ref={handRef}
           cx={frame0.hand.x}
           cy={frame0.hand.y}
-          r={metrics.male ? 3.35 : 2.95}
+          r={locomotion === "bike" ? (metrics.male ? 3.9 : 3.5) : metrics.male ? 3.35 : 2.95}
           fill={`url(#${skinId})`}
           stroke={INK}
-          strokeWidth="0.9"
+          strokeWidth="0.95"
         />
         {!compact && !locomotion ? (
           <g fontFamily="Georgia, 'Times New Roman', serif">
