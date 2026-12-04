@@ -41,7 +41,7 @@ const TRUSTED_CLIENT_TOKEN = "6A5AA1D4EAFF4E9FB37E23D68491D6F4";
 const WIN_EPOCH = 11644473600;
 const S_TO_NS = 1e9;
 const CHROMIUM_FULL_VERSION = "143.0.3650.75";
-const DEFAULT_TIMEOUT_MS = 25_000;
+const DEFAULT_TIMEOUT_MS = 35_000;
 
 function generateSecMsGec(): string {
   let ticks = Date.now() / 1000;
@@ -110,14 +110,10 @@ export type EdgeTtsOptions = {
   timeoutMs?: number;
 };
 
-/** Synthesize locale-matched neural speech via Microsoft Edge TTS. */
-export async function synthesizeCzechEdgeTts(
-  text: string,
-  opts: EdgeTtsOptions = {}
+async function synthesizeOnce(
+  trimmed: string,
+  opts: EdgeTtsOptions
 ): Promise<Buffer> {
-  const trimmed = text.trim();
-  if (!trimmed) throw new Error("Empty text for Edge TTS");
-
   const gender = opts.gender ?? "female";
   const { shortName, ssmlLang } = resolveEdgeVoice(gender, opts.lang, opts.voice);
   const rate = opts.rate ?? "-8%";
@@ -201,6 +197,29 @@ export async function synthesizeCzechEdgeTts(
 
   if (!chunks.length) throw new Error("Edge TTS returned no audio");
   return Buffer.concat(chunks);
+}
+
+/** Synthesize locale-matched neural speech via Microsoft Edge TTS. */
+export async function synthesizeCzechEdgeTts(
+  text: string,
+  opts: EdgeTtsOptions = {}
+): Promise<Buffer> {
+  const trimmed = text.trim();
+  if (!trimmed) throw new Error("Empty text for Edge TTS");
+
+  let lastError: Error | null = null;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      return await synthesizeOnce(trimmed, opts);
+    } catch (err) {
+      lastError = err instanceof Error ? err : new Error(String(err));
+      const msg = lastError.message;
+      // Retry once on rate-limit / transient handshake failure.
+      if (!/429|timeout|handshake 5\d\d/i.test(msg) || attempt === 1) break;
+      await new Promise((r) => setTimeout(r, 1200));
+    }
+  }
+  throw lastError ?? new Error("Edge TTS failed");
 }
 
 export function isEdgeTtsAvailable(): boolean {
