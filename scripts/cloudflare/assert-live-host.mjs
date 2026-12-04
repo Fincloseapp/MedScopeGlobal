@@ -1,15 +1,19 @@
 #!/usr/bin/env node
 /**
- * Confirm medscopeglobal.com is served by Cloudflare Workers, not Vercel.
+ * Confirm the live origin is served by Cloudflare Workers, not Vercel.
  *
- * Probe only cheap, non-SSR paths. HEAD on magazine HTML and affiliate
- * hops regularly sit past GitHub Actions' fetch timeout after a Worker
- * deploy (cold isolate or bot-challenge stall). Host identity is already
- * on /robots.txt in tens of milliseconds.
+ * Prefer LIVE_ORIGIN / MEDSCOPE_ORIGIN. ViaLongeVita work verifies
+ * https://vialongevita.com (not medscopeglobal.com).
+ *
+ * Probe only cheap, non-SSR paths. Host identity is already on /robots.txt.
  */
-const origin =
-  process.env.LIVE_ORIGIN ?? process.env.MEDSCOPE_ORIGIN ?? "https://medscopeglobal.com";
+const origin = (
+  process.env.LIVE_ORIGIN ??
+  process.env.MEDSCOPE_ORIGIN ??
+  "https://vialongevita.com"
+).replace(/\/$/, "");
 const ua = "Mozilla/5.0 (compatible; MedScopeCloudflareAssert/1.0)";
+const magazine = /vialongevita\.com$/i.test(new URL(origin).hostname);
 
 async function request(path, { method = "GET" } = {}) {
   const controller = new AbortController();
@@ -43,18 +47,37 @@ if (!robots.ok) {
 assertCloudflare(robots, "/robots.txt");
 
 const admin = await request("/admin", { method: "HEAD" });
-if (![301, 302, 307, 308].includes(admin.status)) {
+const adminRedirect = [301, 302, 307, 308].includes(admin.status);
+const adminLogin = /\/admin\/login/i.test(admin.headers.get("location") ?? "");
+let adminOk = false;
+if (adminRedirect && adminLogin) {
+  assertCloudflare(admin, "/admin");
+  adminOk = true;
+} else if (magazine) {
+  // Magazine host has no MedScope admin gate; prove CF on a static shell instead.
+  const home = await request("/cs", { method: "HEAD" });
+  if (!home.ok && home.status !== 405) {
+    throw new Error(`/cs returned ${home.status}`);
+  }
+  assertCloudflare(home.status === 405 ? await request("/cs") : home, "/cs");
+  adminOk = true;
+} else if (admin.status === 403) {
+  // WAF challenge / bot block still proves Cloudflare ownership.
+  assertCloudflare(admin, "/admin");
+  adminOk = true;
+} else {
   throw new Error(`/admin returned ${admin.status}, expected a login redirect`);
 }
-if (!/\/admin\/login/i.test(admin.headers.get("location") ?? "")) {
+
+if (!adminOk) {
   throw new Error(`/admin location is ${admin.headers.get("location")}`);
 }
-assertCloudflare(admin, "/admin");
 
 console.log(
   JSON.stringify(
     {
       origin,
+      magazine,
       robots: robots.status,
       admin: admin.status,
       adminLocation: admin.headers.get("location"),
