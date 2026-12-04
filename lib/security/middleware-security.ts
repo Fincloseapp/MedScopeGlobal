@@ -2,8 +2,8 @@ import { NextResponse, type NextRequest } from "next/server";
 import { getClientIp } from "@/lib/security/client-ip";
 import {
   checkPublicPageRateLimit,
-  isCrawlRateLimitExempt,
   isNextJsSubRequest,
+  isRateLimitExemptPath,
 } from "@/lib/security/rate-limit";
 import { shouldBlockScraper } from "@/lib/security/scraper-filter";
 import { logSecurityEvent } from "@/lib/security/security-log";
@@ -35,7 +35,7 @@ export async function applySecurityMiddleware(
     !localDev &&
     !pathname.startsWith("/api/") &&
     !pathname.startsWith("/admin") &&
-    !isCrawlRateLimitExempt(pathname, ua) &&
+    !isRateLimitExemptPath(pathname) &&
     !isNextJsSubRequest(request)
   ) {
     const limit = await checkPublicPageRateLimit(ip, pathname);
