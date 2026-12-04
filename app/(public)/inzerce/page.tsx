@@ -9,42 +9,59 @@ import { formatCzkListPrice, localizeListedCzk } from "@/lib/i18n/payment-curren
 import { getServerLocale } from "@/lib/i18n/server-locale";
 import { localizePublicHref } from "@/lib/i18n/nav-copy";
 import { getInzerceCenikCopy } from "@/lib/i18n/inzerce-cenik-copy";
+import { MAGAZINE } from "@/lib/brand/magazine";
 
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getServerLocale();
   const copy = getRevenueCopy(locale);
   return {
-    title: copy.mediaKitTitle,
+    title: `${copy.mediaKitTitle} — ${MAGAZINE.name}`,
     description: localizeListedCzk(
-      "Native banner od 5 000 Kč, sponzorovaný článek od 15 000 Kč — ViaLongeVita longevity audience.",
+      "Native banner, sponzorovaný článek, newsletter a partner rubriky — ViaLongeVita.",
       locale
     ),
   };
 }
 
-function adOffers(copy: ReturnType<typeof getRevenueCopy>) {
+const DESK_LABELS: Record<string, string> = {
+  spanek: "Spánek",
+  pohyb: "Pohyb",
+  jidlo: "Jídlo",
+  starnuti: "Zdravé stárnutí",
+  prevence: "Prevence",
+  aktuality: "Aktuality",
+};
+
+function adOffers(
+  copy: ReturnType<typeof getRevenueCopy>,
+  formHref: string,
+  cenikHref: string,
+  desk?: string
+) {
+  const deskQuery = desk ? `?rubrika=${encodeURIComponent(desk)}` : "";
+  const deskForm = `${formHref}${deskQuery || "?rubrika=spanek"}`;
   return [
     {
       title: copy.bannerName,
       description: copy.bannerOfferDesc,
-      href: "/inzerce/formular",
+      href: `${formHref}${deskQuery}`,
     },
     {
       title: copy.sponsoredName,
       description: copy.sponsoredOfferDesc,
-      href: "/inzerce/formular",
+      href: `${formHref}${deskQuery}`,
     },
     {
       title: copy.newsletterName,
       description: copy.newsletterOfferDesc,
-      href: "/inzerce/formular",
+      href: `${formHref}${deskQuery}`,
     },
     {
       title: copy.cosmeticsName,
       description: copy.cosmeticsOfferDesc,
-      href: "/firmy/kosmetika",
+      href: deskForm,
     },
-    { title: copy.priceListName, description: copy.priceListDesc, href: "/inzerce/cenik" },
+    { title: copy.priceListName, description: copy.priceListDesc, href: cenikHref },
   ];
 }
 
@@ -52,17 +69,27 @@ const FORMAT_IDS = [
   "native-banner",
   "sponsored-article",
   "newsletter-mention",
-  "cosmetics-hub",
+  "desk-partner",
 ] as const;
 
-export default async function InzercePage() {
+export default async function InzercePage({
+  searchParams,
+}: {
+  searchParams?: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const locale = await getServerLocale();
+  const params = (await searchParams) ?? {};
+  const rubrikaRaw = params.rubrika;
+  const deskKey = Array.isArray(rubrikaRaw) ? rubrikaRaw[0] : rubrikaRaw;
+  const desk = deskKey && DESK_LABELS[deskKey] ? deskKey : undefined;
+  const deskLabel = desk ? DESK_LABELS[desk] : null;
   const copy = getRevenueCopy(locale);
   const kit = getMediaKitCopy(locale);
   const cenik = getInzerceCenikCopy(locale);
   const priceById = Object.fromEntries(LONGEVITY_MEDIA_KIT.map((item) => [item.id, item.priceCzk]));
   const formHref = localizePublicHref("/inzerce/formular", locale);
   const cenikHref = localizePublicHref("/inzerce/cenik", locale);
+  const homeHref = localizePublicHref("/vialongevita", locale);
 
   const intervalLabel = (interval: (typeof LONGEVITY_MEDIA_KIT)[number]["interval"]) => {
     if (interval === "month") return cenik.perMonth;
@@ -72,12 +99,30 @@ export default async function InzercePage() {
 
   return (
     <ModulePageShell
+      brand="vlv"
+      locale={locale}
+      homeHref={homeHref}
       eyebrow={copy.mediaKitEyebrow}
       title={copy.mediaKitTitle}
       description={copy.mediaKitLead}
-      ctaHref={formHref}
+      ctaHref={`${formHref}${desk ? `?rubrika=${encodeURIComponent(desk)}` : ""}`}
       ctaLabel={copy.mediaKitCta}
     >
+      {deskLabel ? (
+        <div className="mb-8 rounded-2xl border border-[#005B96]/25 bg-[#f0f7ff] px-5 py-4">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-[#005B96]">
+            Partner rubriky
+          </p>
+          <p className="mt-2 font-display text-xl font-semibold text-[#021d33]">
+            {MAGAZINE.name} · {deskLabel}
+          </p>
+          <p className="mt-1 text-sm text-slate-600">
+            Tato poptávka míří na označené partnerství rubriky {deskLabel}. Ostatní formáty zůstávají
+            v nabídce níže.
+          </p>
+        </div>
+      ) : null}
+
       <div className="mb-8 grid gap-3 sm:grid-cols-3">
         <div className="rounded-2xl border border-[#cfe1f3] bg-white px-4 py-4">
           <p className="text-xs uppercase tracking-wider text-slate-500">{copy.mediaKitReach}</p>
@@ -90,9 +135,9 @@ export default async function InzercePage() {
           </p>
         </div>
         <div className="rounded-2xl border border-[#cfe1f3] bg-white px-4 py-4">
-          <p className="text-xs uppercase tracking-wider text-slate-500">{copy.sponsoredName}</p>
+          <p className="text-xs uppercase tracking-wider text-slate-500">{copy.cosmeticsName}</p>
           <p className="mt-1 font-display text-2xl font-semibold text-[#021d33]">
-            {formatCzkListPrice(priceById["sponsored-article"] ?? 15000, locale)}
+            {formatCzkListPrice(priceById["desk-partner"] ?? 22000, locale)}
           </p>
         </div>
       </div>
@@ -122,6 +167,28 @@ export default async function InzercePage() {
         </div>
       </section>
 
+      <section className="mb-10">
+        <h2 className="font-display text-2xl font-semibold text-[#021d33]">Rubriky ViaLongeVita</h2>
+        <p className="mt-2 max-w-3xl text-sm leading-7 text-slate-600">
+          Každá rubrika má místo pro jednoho ověřeného partnera — bez rušivých bannerů a zázračných
+          doplňků.
+        </p>
+        <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {Object.entries(DESK_LABELS).map(([key, label]) => (
+            <Link
+              key={key}
+              href={localizePublicHref(`/inzerce?rubrika=${key}`, locale)}
+              className="rounded-2xl border border-[#cfe1f3] bg-white px-4 py-4 transition hover:border-[#005B96]/40"
+            >
+              <p className="text-sm font-semibold text-[#021d33]">{label}</p>
+              <p className="mt-1 text-xs font-semibold uppercase tracking-wider text-[#005B96]">
+                Partnerství →
+              </p>
+            </Link>
+          ))}
+        </div>
+      </section>
+
       <section className="mb-10 rounded-2xl border border-amber-200/80 bg-amber-50/70 px-5 py-5">
         <h2 className="font-display text-xl font-semibold text-[#021d33]">{kit.digitalTitle}</h2>
         <p className="mt-2 text-sm leading-7 text-slate-700">{kit.digitalBody}</p>
@@ -130,7 +197,7 @@ export default async function InzercePage() {
       <section className="mb-10">
         <h2 className="font-display text-2xl font-semibold text-[#021d33]">{kit.formatsTitle}</h2>
         <p className="mt-2 max-w-3xl text-sm leading-7 text-slate-600">{kit.formatsLead}</p>
-        <div className="mt-5 overflow-hidden rounded-2xl border border-[#cfe1f3] bg-white">
+        <div className="mt-5 overflow-x-auto overflow-hidden rounded-2xl border border-[#cfe1f3] bg-white">
           <table className="w-full min-w-[36rem] text-left text-sm">
             <thead className="bg-[#f0f7ff] text-[11px] uppercase tracking-wider text-slate-500">
               <tr>
@@ -163,13 +230,8 @@ export default async function InzercePage() {
       </section>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {adOffers(copy).map((o) => (
-          <FeatureCard
-            key={o.title}
-            title={o.title}
-            description={o.description}
-            href={localizePublicHref(o.href, locale)}
-          />
+        {adOffers(copy, formHref, cenikHref, desk).map((o) => (
+          <FeatureCard key={o.title} title={o.title} description={o.description} href={o.href} />
         ))}
       </div>
 
@@ -202,12 +264,19 @@ export default async function InzercePage() {
           <a href={`mailto:${kit.contactEmail}`}>{kit.contactEmail}</a>
         </p>
         <p className="mt-4 text-sm">
-          <Link href={formHref} className="font-semibold text-[#005B96] hover:underline">
+          <Link
+            href={`${formHref}${desk ? `?rubrika=${encodeURIComponent(desk)}` : ""}`}
+            className="font-semibold text-[#005B96] hover:underline"
+          >
             {kit.contactForm} →
           </Link>
           {" · "}
           <Link href={cenikHref} className="font-semibold text-[#005B96] hover:underline">
             {kit.rateCard} →
+          </Link>
+          {" · "}
+          <Link href={homeHref} className="font-semibold text-[#005B96] hover:underline">
+            {MAGAZINE.name} →
           </Link>
         </p>
       </section>
@@ -217,7 +286,10 @@ export default async function InzercePage() {
           {copy.priceListCta} →
         </Link>
         {" · "}
-        <Link href={formHref} className="font-semibold text-[#005B96] hover:underline">
+        <Link
+          href={`${formHref}${desk ? `?rubrika=${encodeURIComponent(desk)}` : ""}`}
+          className="font-semibold text-[#005B96] hover:underline"
+        >
           {copy.mediaKitCta} →
         </Link>
       </p>
