@@ -1,7 +1,12 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { MAGAZINE } from "@/lib/brand/magazine";
-import { MAGAZINE_ORIGIN, magazineIssueCopy } from "@/lib/brand/magazine-site";
+import {
+  MAGAZINE_ORIGIN,
+  MAGAZINE_TIKTOK_ACCOUNT_URL,
+  MAGAZINE_TIKTOK_TAG_URL,
+  magazineIssueCopy,
+} from "@/lib/brand/magazine-site";
 import { formatLegalEntityLine, getLegalEntity } from "@/lib/config/legal-entity";
 import { localizePublicHref } from "@/lib/i18n/nav-copy";
 import { protocolCopy } from "@/lib/protocols/copy";
@@ -111,12 +116,21 @@ export function MagazineSiteFooter({ locale }: { locale: string }) {
         <Link href={href("/kontakt")}>{copy.contact}</Link>
         <Link href={href("/o-nas")}>{copy.imprint}</Link>
       </nav>
+      <nav className="vlv-social-nav" aria-label="TikTok">
+        <a href={MAGAZINE_TIKTOK_TAG_URL} target="_blank" rel="noopener noreferrer">
+          {copy.tiktokNav}
+        </a>
+        <a href={MAGAZINE_TIKTOK_ACCOUNT_URL} target="_blank" rel="noopener noreferrer">
+          @vialongevita
+        </a>
+      </nav>
       <nav className="vlv-partner-nav" aria-label={copy.partnerTitle}>
         <p>{copy.partnerTitle}</p>
         <Link href={href("/partneri")}>{copy.partnerMarket}</Link>
         <Link href={href("/inzerce")}>{copy.partnerAds}</Link>
       </nav>
       <p className="vlv-fine">{copy.operatorNote}</p>
+      <p className="vlv-fine vlv-platform-whisper">{copy.platformCta}</p>
       <p className="vlv-fine">{formatLegalEntityLine(entity)}</p>
     </footer>
   );

@@ -219,7 +219,8 @@ export function magazineIssueCopy(locale?: string | null) {
       legalMedical:
         "Texty jsou vzdělávací. Nenahrazují vyšetření ani radu lékaře. U článku je, kdo ho připravil, a odkaz na zdroj.",
       operatorNote:
-        "Provozuje Al Synaptica Research Institute s.r.o. Stejný vydavatel vydává i MedScopeGlobal.com.",
+        "Provozuje Al Synaptica Research Institute s.r.o. na vialongevita.com. Portál MedScopeGlobal.com je stejného vydavatele.",
+      tiktokNav: "TikTok #vialongevita",
       privacy: "Ochrana soukromí",
       cookies: "Soubory cookies",
       contact: "Kontakt",
@@ -296,7 +297,8 @@ export function magazineIssueCopy(locale?: string | null) {
     legalMedical:
       "These texts are educational. They do not replace an examination or a physician’s advice. Each story names who prepared it and links a source.",
     operatorNote:
-      "Published by Al Synaptica Research Institute s.r.o. The same publisher also publishes MedScopeGlobal.com.",
+      "Published by Al Synaptica Research Institute s.r.o. on vialongevita.com. MedScopeGlobal.com is the same publisher’s portal.",
+    tiktokNav: "TikTok #vialongevita",
     privacy: "Privacy",
     cookies: "Cookies",
     contact: "Contact",
@@ -304,6 +306,10 @@ export function magazineIssueCopy(locale?: string | null) {
     imprint: "Publisher details",
   };
 }
+
+/** Public TikTok hashtag for the magazine brand. */
+export const MAGAZINE_TIKTOK_TAG_URL = "https://www.tiktok.com/tag/vialongevita";
+export const MAGAZINE_TIKTOK_ACCOUNT_URL = "https://www.tiktok.com/@vialongevita";
 
 export const MAGAZINE_DESKS = [
   { q: "spánek", cs: "Spánek", en: "Sleep" },
