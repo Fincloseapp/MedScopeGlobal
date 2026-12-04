@@ -658,8 +658,8 @@ export function FlowFigure({
   const colors = avatarColors(avatar);
   const skinFar = darkenPct(colors.skin, stance === "standing-front" ? 0.08 : 0.13);
   const shirtFar = shade(colors.outfit, -22);
-  // Male squat stays barefoot (school refs). Bridge and every other clip keep white sneakers.
-  const barefoot = gender === "male" && variant === "main" && diagram === "squat";
+  // Male instructional sheets are barefoot; female keeps sneakers.
+  const barefoot = gender === "male";
   const plantFeet = Boolean(clip.plantFeet);
   const locomotion = clip.locomotion;
   const start = clip.a;

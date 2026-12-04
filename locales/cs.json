@@ -242,7 +242,7 @@
     },
     "bw-press": {
       "name": "Klik nebo tlak od stěny",
-      "cue": "Lopatky na žebrech, zápěstí nad loktem, krk dlouhý. Tlak jde dopředu, bedra se neprohýbají do mostu."
+      "cue": "Trup zpevněný v jedné linii, lopatky na žebrech, zápěstí nad loktem. Tlak jde dopředu, bedra se neprohýbají do mostu."
     },
     "db-press": {
       "name": "Tlak jednoruček vleže nebo vsedě",
@@ -294,7 +294,7 @@
     },
     "zone2": {
       "name": "Chůze nebo kolo v zóně 2",
-      "cue": "Tempo, při kterém řeknete celou větu a ještě se nadechujete nosem. Trup vzpřímený, krok od paty, ramena od uší."
+      "cue": "Tempo věty a dech nosem. Chůze: vzpřímený trup, od paty ke špičce. Kolo: ruce na řídítkách, plynulé šlapání v sedě."
     },
     "intervals": {
       "name": "Norský interval 4×4",

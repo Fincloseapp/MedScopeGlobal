@@ -191,7 +191,12 @@ function dose(
 
 function dayKeys(day: number, selection: ProtocolSelection): string[] {
   const prefix = ENV_PREFIX[selection.env];
+  // 60+ longevity follows the instructional sheets (days 1–4 figure refs).
+  const longevity60 = selection.age === "60+" && selection.goal === "longevity";
   if (day === 1) {
+    if (longevity60) {
+      return [`${prefix}-squat`, `${prefix}-hinge`, "bridge", "calf", "abduct"];
+    }
     const keys = [`${prefix}-squat`, `${prefix}-hinge`, "bridge", "calf"];
     if (selection.age === "60+") keys.unshift("sitstand");
     if (selection.gender === "female" && selection.age !== "18-39") keys.push("abduct");
@@ -199,6 +204,7 @@ function dayKeys(day: number, selection: ProtocolSelection): string[] {
   }
   if (day === 2) {
     if (selection.goal === "spine") return ["walk", "thoracic", "catcamel", "birddog"];
+    if (longevity60) return ["zone2", "walk", "thoracic", "calf"];
     if (selection.age === "60+") return ["zone2", "intervals-gentle", "ankle", "balance"];
     if (selection.goal === "vo2" || selection.age === "18-39") return ["zone2", "intervals", "calf", "walk"];
     return ["zone2", "walk", "thoracic", "calf"];
@@ -208,6 +214,9 @@ function dayKeys(day: number, selection: ProtocolSelection): string[] {
     if (selection.gender === "male" || selection.age !== "18-39") keys.push("grip");
     keys.push(`${prefix}-carry`);
     return keys;
+  }
+  if (longevity60) {
+    return ["catcamel", "birddog", "deadbug", "balance", "thoracic", "walk"];
   }
   const keys = ["catcamel", "thoracic", "birddog", "deadbug", "balance"];
   if (selection.age === "60+") keys.push("ankle", "sitstand");

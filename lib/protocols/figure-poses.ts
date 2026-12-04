@@ -100,30 +100,33 @@ function J(
  * - bike-side: zone2 bike (alt)
  */
 export const FIGURE_CLIPS: Record<DiagramId, FigureClip> = {
+  // Day-1 / strength — A = start (sheet phase 1), B = peak (sheet phase 3). Soft knees only.
   squat: {
     stance: "standing-side",
     viewAngle: "side",
     plantFeet: true,
     prop: { kind: "mat", y: 166 },
-    // A stand tall; B deep squat — torso ~45°, arms forward at shoulder height (male-ref-v2).
-    a: J(82, 26, 82, 38, 82, 48, 82, 94, 72, 74, 74, 104, 84, 128, 80, 164, 98, 168),
-    b: J(90, 56, 84, 66, 78, 74, 60, 114, 108, 72, 132, 70, 106, 130, 80, 164, 98, 168),
+    // Stand → squat with arms forward for balance; heels planted, knees over mid-foot.
+    a: J(88, 28, 88, 40, 86, 50, 88, 96, 78, 74, 74, 102, 94, 132, 86, 164, 102, 168),
+    b: J(102, 52, 96, 62, 90, 72, 78, 118, 118, 72, 140, 70, 108, 140, 86, 164, 102, 168),
   },
   hinge: {
     stance: "standing-side",
     viewAngle: "side",
     plantFeet: true,
     prop: { kind: "mat", y: 166 },
-    a: J(82, 26, 82, 38, 82, 48, 82, 94, 74, 72, 78, 100, 84, 128, 80, 164, 98, 168),
-    b: J(126, 74, 116, 78, 106, 82, 78, 100, 112, 104, 118, 126, 92, 134, 80, 164, 98, 168),
+    // Soft knees, hips back, flat back; hands slide toward knees.
+    a: J(88, 28, 88, 40, 86, 50, 88, 96, 78, 74, 74, 102, 94, 132, 86, 164, 102, 168),
+    b: J(118, 68, 110, 72, 100, 76, 86, 100, 104, 98, 108, 116, 100, 136, 86, 164, 102, 168),
   },
   calf: {
     stance: "standing-side",
     viewAngle: "side",
     plantFeet: false,
     prop: { kind: "mat", y: 166 },
-    a: J(82, 26, 82, 38, 82, 48, 82, 94, 74, 72, 78, 100, 84, 128, 80, 164, 98, 168),
-    b: J(82, 12, 82, 24, 82, 34, 82, 80, 70, 56, 74, 82, 86, 114, 90, 148, 106, 166),
+    // Flat feet → vertical rise on forefoot (no ankle collapse).
+    a: J(88, 28, 88, 40, 86, 50, 88, 96, 78, 74, 74, 102, 94, 132, 86, 164, 102, 168),
+    b: J(88, 14, 88, 26, 86, 36, 88, 82, 76, 60, 72, 88, 96, 118, 96, 148, 110, 154),
   },
   walk: {
     stance: "standing-side",
@@ -131,7 +134,6 @@ export const FIGURE_CLIPS: Record<DiagramId, FigureClip> = {
     plantFeet: false,
     locomotion: "walk",
     prop: { kind: "none" },
-    // Keyframes kept for lab freezes / motion arcs; live loop uses locomotionPair().
     a: J(88, 28, 88, 40, 86, 50, 88, 94, 102, 72, 112, 98, 68, 128, 56, 164, 70, 168),
     b: J(88, 26, 88, 38, 86, 48, 88, 94, 74, 74, 64, 100, 110, 122, 124, 160, 140, 164),
   },
@@ -139,25 +141,28 @@ export const FIGURE_CLIPS: Record<DiagramId, FigureClip> = {
     stance: "standing-side",
     viewAngle: "side",
     plantFeet: false,
+    locomotion: "walk",
     prop: { kind: "none" },
-    a: J(68, 30, 68, 42, 70, 52, 74, 96, 88, 74, 92, 102, 58, 120, 50, 158, 66, 164),
-    b: J(112, 22, 112, 34, 110, 44, 104, 90, 92, 58, 88, 82, 122, 112, 132, 148, 148, 152),
+    a: J(88, 28, 88, 40, 86, 50, 88, 94, 102, 72, 112, 98, 68, 128, 56, 164, 70, 168),
+    b: J(88, 26, 88, 38, 86, 48, 88, 94, 74, 74, 64, 100, 110, 122, 124, 160, 140, 164),
   },
   carry: {
     stance: "standing-side",
     viewAngle: "side",
     plantFeet: false,
     prop: { kind: "none" },
-    a: J(74, 26, 74, 38, 74, 48, 74, 94, 66, 70, 62, 96, 70, 128, 66, 164, 82, 168),
-    b: J(106, 26, 106, 38, 106, 48, 104, 94, 96, 68, 92, 94, 112, 126, 116, 164, 132, 168),
+    // Quiet scapular walk: arms soft at sides, opposite feet (no arm flail).
+    a: J(88, 28, 88, 40, 86, 50, 88, 96, 78, 74, 74, 102, 70, 130, 58, 164, 72, 168),
+    b: J(88, 28, 88, 40, 86, 50, 88, 96, 78, 74, 74, 102, 108, 128, 118, 164, 132, 168),
   },
   grip: {
     stance: "standing-side",
     viewAngle: "side",
     plantFeet: true,
     prop: { kind: "towel" },
-    a: J(86, 26, 86, 38, 86, 48, 86, 94, 70, 70, 58, 92, 84, 128, 80, 164, 98, 168),
-    b: J(86, 26, 86, 38, 86, 48, 86, 94, 78, 66, 74, 86, 84, 128, 80, 164, 98, 168),
+    // Neutral stand → light squeeze (wrists straight, shoulders down).
+    a: J(88, 28, 88, 40, 86, 50, 88, 96, 74, 72, 62, 94, 94, 132, 86, 164, 102, 168),
+    b: J(88, 28, 88, 40, 86, 50, 88, 96, 78, 68, 70, 88, 94, 132, 86, 164, 102, 168),
   },
   zone2: {
     stance: "standing-side",
@@ -169,13 +174,14 @@ export const FIGURE_CLIPS: Record<DiagramId, FigureClip> = {
     b: J(88, 26, 88, 38, 86, 48, 88, 94, 74, 74, 64, 100, 110, 122, 124, 160, 140, 164),
   },
   balance: {
-    stance: "standing-front",
-    viewAngle: "front",
+    // Side view matches the sheet: soft stance knee, free thigh to ~parallel.
+    stance: "standing-side",
+    viewAngle: "side",
     plantFeet: false,
     stillFar: true,
     prop: { kind: "mat", y: 166 },
-    a: J(80, 26, 80, 38, 80, 48, 80, 94, 58, 70, 50, 100, 68, 128, 66, 164, 78, 168),
-    b: J(80, 26, 80, 38, 80, 48, 80, 94, 58, 70, 50, 100, 104, 96, 108, 72, 112, 68),
+    a: J(88, 28, 88, 40, 86, 50, 88, 96, 78, 74, 74, 102, 94, 132, 86, 164, 102, 168),
+    b: J(88, 28, 88, 40, 86, 50, 88, 96, 78, 74, 74, 102, 112, 102, 120, 78, 132, 74),
   },
   sitstand: {
     stance: "standing-front",
@@ -190,9 +196,9 @@ export const FIGURE_CLIPS: Record<DiagramId, FigureClip> = {
     viewAngle: "side",
     plantFeet: true,
     prop: { kind: "wall", x: 12 },
-    // A long lean, arms straight; B elbows bend, chest toward wall (female-ref-v2 wall push-up).
-    a: J(72, 54, 64, 64, 54, 72, 100, 108, 38, 76, 24, 74, 110, 132, 122, 164, 106, 168),
-    b: J(48, 78, 44, 88, 38, 96, 92, 118, 30, 100, 22, 96, 108, 138, 122, 164, 106, 168),
+    // Arms straight to wall → elbows bend, braced plank line, no lumbar arch.
+    a: J(78, 48, 70, 58, 60, 68, 98, 108, 36, 72, 20, 70, 112, 134, 122, 164, 108, 168),
+    b: J(52, 72, 48, 82, 42, 92, 94, 116, 28, 96, 18, 92, 112, 138, 122, 164, 108, 168),
   },
   ankle: {
     stance: "standing-front",
@@ -207,33 +213,36 @@ export const FIGURE_CLIPS: Record<DiagramId, FigureClip> = {
     viewAngle: "side",
     plantFeet: true,
     prop: { kind: "wall", x: 58 },
-    a: J(92, 28, 88, 40, 84, 50, 86, 96, 70, 38, 62, 22, 84, 130, 80, 164, 96, 168),
-    b: J(92, 28, 88, 40, 84, 50, 86, 96, 68, 80, 58, 106, 84, 130, 80, 164, 96, 168),
+    // W-arms high on wall → slide down to sides; back+pelvis stay on the wall.
+    a: J(92, 28, 88, 40, 84, 50, 86, 96, 72, 36, 64, 20, 90, 132, 84, 164, 100, 168),
+    b: J(92, 28, 88, 40, 84, 50, 86, 96, 72, 78, 68, 112, 90, 132, 84, 164, 100, 168),
   },
   row: {
     stance: "wall-or-door",
     viewAngle: "side",
     plantFeet: true,
     prop: { kind: "door", x: 22 },
-    a: J(114, 52, 106, 62, 98, 72, 88, 104, 74, 78, 48, 80, 82, 136, 74, 164, 58, 168),
-    b: J(116, 50, 108, 60, 100, 70, 90, 104, 104, 64, 116, 58, 84, 136, 74, 164, 58, 168),
+    // Lean with arms long → pull chest in, elbows past torso, body in one line.
+    a: J(118, 54, 110, 64, 100, 74, 90, 108, 70, 80, 42, 82, 88, 138, 78, 164, 62, 168),
+    b: J(112, 48, 104, 58, 96, 68, 90, 108, 108, 62, 122, 56, 88, 138, 78, 164, 62, 168),
   },
   bridge: {
     stance: "supine-side",
     viewAngle: "side",
     plantFeet: true,
     prop: { kind: "mat", y: 124 },
-    // A supine knees bent; B hips lift to knee–shoulder line (male-ref-v2 glute bridge).
-    a: J(38, 114, 52, 114, 68, 116, 106, 122, 84, 114, 100, 118, 130, 100, 150, 120, 162, 118),
-    b: J(40, 108, 54, 102, 70, 98, 118, 72, 90, 94, 110, 96, 136, 92, 150, 120, 162, 118),
+    // Heels under knees → hips to one line with thighs/trunk.
+    a: J(36, 114, 50, 114, 66, 116, 108, 122, 86, 116, 102, 120, 132, 100, 150, 120, 162, 118),
+    b: J(40, 106, 54, 100, 70, 96, 118, 74, 92, 96, 110, 98, 136, 94, 150, 120, 162, 118),
   },
   deadbug: {
     stance: "supine-side",
     viewAngle: "side",
     plantFeet: false,
     prop: { kind: "mat", y: 120 },
-    a: J(38, 108, 52, 108, 68, 108, 104, 114, 84, 86, 98, 66, 126, 96, 142, 108, 152, 104),
-    b: J(38, 108, 52, 108, 68, 108, 104, 114, 46, 104, 22, 102, 128, 108, 158, 96, 172, 94),
+    // Knees bent, arms up → opposite limbs reach; low back stays pressed down.
+    a: J(38, 108, 52, 108, 68, 108, 104, 114, 90, 70, 96, 48, 126, 96, 142, 118, 154, 116),
+    b: J(38, 108, 52, 108, 68, 108, 104, 114, 48, 96, 24, 88, 132, 112, 158, 118, 172, 116),
   },
   thoracic: {
     stance: "side-lying",
@@ -241,8 +250,9 @@ export const FIGURE_CLIPS: Record<DiagramId, FigureClip> = {
     plantFeet: true,
     stillFar: true,
     prop: { kind: "mat", y: 148 },
-    a: J(46, 104, 60, 102, 74, 100, 104, 112, 94, 96, 116, 100, 122, 128, 140, 148, 154, 146),
-    b: J(46, 100, 60, 100, 76, 98, 104, 112, 112, 72, 134, 48, 122, 128, 140, 148, 154, 146),
+    // Bottom knee bent; open the chest without dragging the pelvis.
+    a: J(46, 104, 60, 102, 74, 100, 104, 112, 92, 100, 108, 104, 122, 128, 140, 148, 154, 146),
+    b: J(46, 98, 60, 96, 76, 94, 104, 112, 118, 70, 138, 46, 122, 128, 140, 148, 154, 146),
   },
   abduct: {
     stance: "standing-front",
@@ -250,16 +260,18 @@ export const FIGURE_CLIPS: Record<DiagramId, FigureClip> = {
     plantFeet: false,
     stillFar: true,
     prop: { kind: "mat", y: 166 },
-    a: J(80, 26, 80, 38, 80, 48, 80, 94, 58, 70, 50, 100, 68, 128, 66, 164, 78, 168),
-    b: J(80, 26, 80, 38, 80, 48, 80, 94, 58, 70, 50, 100, 118, 118, 136, 146, 150, 144),
+    // Feet together → pure hip abduction ~45°, toe forward.
+    a: J(80, 26, 80, 38, 80, 48, 80, 94, 58, 70, 50, 100, 70, 130, 68, 164, 80, 168),
+    b: J(80, 26, 80, 38, 80, 48, 80, 94, 58, 70, 50, 100, 116, 120, 134, 148, 148, 146),
   },
   catcamel: {
     stance: "quadruped-side",
     viewAngle: "side",
     plantFeet: true,
     prop: { kind: "mat", y: 152 },
-    a: J(124, 112, 114, 108, 104, 108, 78, 112, 112, 128, 122, 150, 78, 132, 64, 152, 50, 154),
-    b: J(134, 82, 120, 92, 106, 100, 78, 116, 114, 112, 124, 148, 78, 134, 64, 154, 50, 156),
+    // Cow (open) ↔ cat (round) — slow spine wave, hands under shoulders.
+    a: J(132, 88, 120, 96, 108, 104, 80, 112, 116, 120, 126, 148, 78, 130, 64, 152, 50, 154),
+    b: J(120, 118, 112, 112, 104, 108, 78, 114, 114, 124, 124, 148, 78, 132, 64, 152, 50, 154),
   },
   bird: {
     stance: "quadruped-side",
@@ -267,8 +279,9 @@ export const FIGURE_CLIPS: Record<DiagramId, FigureClip> = {
     plantFeet: true,
     stillFar: true,
     prop: { kind: "mat", y: 150 },
-    a: J(128, 100, 118, 102, 108, 104, 80, 106, 116, 124, 126, 150, 80, 130, 66, 150, 52, 152),
-    b: J(140, 92, 128, 94, 116, 96, 86, 104, 138, 92, 158, 90, 52, 98, 32, 96, 20, 96),
+    // Tabletop → opposite arm+leg long, no lumbar sag.
+    a: J(126, 100, 116, 102, 106, 104, 80, 108, 114, 124, 124, 150, 80, 130, 66, 150, 52, 152),
+    b: J(138, 90, 126, 92, 114, 94, 86, 106, 136, 90, 156, 88, 54, 100, 34, 98, 22, 98),
   },
 };
 
