@@ -1070,6 +1070,9 @@ file("public/assets/magazine/vialongevita-email-lockup.jpg");
     "public/assets/vialongevita/apple-touch-icon.png",
     "public/assets/vialongevita/install-og.png",
     "public/assets/vialongevita/icon.svg",
+    "public/assets/vialongevita/lockup.png",
+    "public/_vlv/cs/inzerce.html",
+    "public/_vlv/en/inzerce.html",
   ];
   for (const rel of pwaFiles) file(rel);
   const manifest = JSON.parse(

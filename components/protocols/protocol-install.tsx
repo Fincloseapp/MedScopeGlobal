@@ -11,7 +11,7 @@ type BeforeInstallPromptEvent = Event & {
 const APP_HREF = `${MAGAZINE_ORIGIN}/vialongevita/protokoly?source=pwa`;
 const SW_URL = "/sw-vlv-flow.js";
 const SW_SCOPE = "/";
-const APP_ICON = "/assets/vialongevita/icon-192.png";
+const APP_ICON = "/assets/vialongevita/icon-512.png";
 
 function isStandalone(): boolean {
   const nav = window.navigator as Navigator & { standalone?: boolean };

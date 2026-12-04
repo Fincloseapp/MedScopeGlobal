@@ -1,0 +1,22 @@
+{
+  "name": "vialongevita-static",
+  "main": "worker.js",
+  "compatibility_date": "2026-08-10",
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "not_found_handling": "404-page",
+    "html_handling": "none"
+  },
+  "routes": [
+    { "pattern": "vialongevita.com/assets/vialongevita/*", "zone_name": "vialongevita.com" },
+    { "pattern": "vialongevita.com/_vlv/*", "zone_name": "vialongevita.com" },
+    { "pattern": "vialongevita.com/cs/inzerce", "zone_name": "vialongevita.com" },
+    { "pattern": "vialongevita.com/cs/inzerce/", "zone_name": "vialongevita.com" },
+    { "pattern": "vialongevita.com/en/inzerce", "zone_name": "vialongevita.com" },
+    { "pattern": "vialongevita.com/en/inzerce/", "zone_name": "vialongevita.com" },
+    { "pattern": "vialongevita.com/sw-vlv-flow.js", "zone_name": "vialongevita.com" },
+    { "pattern": "vialongevita.com/vialongevita/manifest.webmanifest", "zone_name": "vialongevita.com" },
+    { "pattern": "vialongevita.com/protokoly-manifest.json", "zone_name": "vialongevita.com" }
+  ]
+}

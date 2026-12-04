@@ -36,8 +36,12 @@ export function ModulePageShell({
           <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6">
             {showBrandLogo ? (
               brand === "vlv" ? (
-                <Link href={homeHref} className="mb-4 inline-flex" aria-label="ViaLongeVita">
-                  <ViaLongeVitaMark variant="compact" locale={locale} />
+                <Link
+                  href={homeHref}
+                  className="mb-5 inline-flex rounded-md bg-[#050b1d] p-2.5 shadow-sm"
+                  aria-label="ViaLongeVita"
+                >
+                  <ViaLongeVitaMark variant="compact" locale={locale} priority />
                 </Link>
               ) : (
                 <MedScopeLogo href={homeHref} preset="header" className="mb-4" />

@@ -53,14 +53,15 @@ export function MagazineWordmark({ locale }: { locale: string }) {
   const home = localizePublicHref("/vialongevita", locale);
   return (
     <MagLink href={home} className="vlv-wordmark" aria-label={MAGAZINE.name}>
-      <svg viewBox="0 0 32 32" aria-hidden="true">
-        <circle cx="16" cy="16" r="14" />
-        <path d="M8 17h4l2-5 3 10 2-5h5" />
-      </svg>
-      <span>
-        <strong>ViaLongeVita</strong>
-        <small>vialongevita.com</small>
-      </span>
+      {/* eslint-disable-next-line @next/next/no-img-element -- magazine chrome mark must match live PWA lockup */}
+      <img
+        src={MAGAZINE.brandLockup}
+        alt=""
+        width={372}
+        height={70}
+        style={{ height: "2.6rem", width: "auto", display: "block" }}
+      />
+      <span className="sr-only">{MAGAZINE.name}</span>
     </MagLink>
   );
 }

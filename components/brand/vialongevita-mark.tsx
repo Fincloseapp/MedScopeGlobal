@@ -40,29 +40,25 @@ export function ViaLongeVitaMark({
   if (variant === "footer") {
     return (
       <Image
-        src={MAGAZINE.emailLockup}
+        src={MAGAZINE.brandLockup}
         alt={MAGAZINE.name}
-        width={1200}
-        height={340}
+        width={960}
+        height={240}
         className={cn("h-auto w-full max-w-[280px] rounded-md object-contain", className)}
       />
     );
   }
 
   return (
-    <span className={cn("inline-flex items-center gap-2", className)}>
-      <span className="relative h-7 w-[6.25rem] shrink-0 overflow-hidden rounded-sm bg-[#050b1d]">
-        <Image
-          src={MAGAZINE.emailLockup}
-          alt=""
-          fill
-          className="object-cover object-center"
-          sizes="100px"
-        />
-      </span>
-      <span className="font-display text-sm font-semibold tracking-[0.02em] text-[#021d33]">
-        {MAGAZINE.name}
-      </span>
+    <span className={cn("inline-flex items-center", className)}>
+      <Image
+        src={MAGAZINE.brandLockup}
+        alt={MAGAZINE.name}
+        width={480}
+        height={120}
+        priority={priority}
+        className="h-12 w-auto max-w-[260px] object-contain sm:h-14 sm:max-w-[300px]"
+      />
     </span>
   );
 }

@@ -16,6 +16,9 @@ const required = [
   "public/assets/vialongevita/apple-touch-icon.png",
   "public/assets/vialongevita/install-og.png",
   "public/assets/vialongevita/icon.svg",
+  "public/assets/vialongevita/lockup.png",
+  "public/_vlv/cs/inzerce.html",
+  "public/_vlv/en/inzerce.html",
   "components/protocols/protocol-install.tsx",
   "app/(public)/vialongevita/protokoly/page.tsx",
 ];
@@ -41,7 +44,7 @@ if (manifest.theme_color !== "#1c140c" || manifest.background_color !== "#f6f1e7
 if (blob.includes("medscope")) throw new Error("manifest still mentions MedScope");
 
 const install = readFileSync(join(root, "components/protocols/protocol-install.tsx"), "utf8");
-if (!install.includes("/assets/vialongevita/icon-192.png")) {
+if (!install.includes("/assets/vialongevita/icon-512.png") && !install.includes("/assets/vialongevita/icon-192.png")) {
   throw new Error("install UI must show the VLV icon");
 }
 if (!install.includes("MAGAZINE_ORIGIN") || !install.includes("vialongevita.com")) {
@@ -56,6 +59,18 @@ if (!meta.includes('applicationName: "ViaLongeVita Flow"')) {
 }
 if (!meta.includes("/assets/vialongevita/install-og.png")) {
   throw new Error("protokoly OG image must be VLV install art");
+}
+
+const inzerce = readFileSync(join(root, "public/_vlv/cs/inzerce.html"), "utf8");
+if (!inzerce.includes("/assets/vialongevita/lockup.png")) {
+  throw new Error("inzerce shell must use VLV lockup");
+}
+if (/Logo_Transparent|MedScopeGlobal —/i.test(inzerce)) {
+  throw new Error("inzerce shell still has MedScope logo art");
+}
+const mark = readFileSync(join(root, "components/brand/vialongevita-mark.tsx"), "utf8");
+if (!mark.includes("brandLockup")) {
+  throw new Error("ViaLongeVitaMark must use MAGAZINE.brandLockup");
 }
 
 for (const rel of [
