@@ -160,10 +160,10 @@ async function synthesizeOnce(
       },
     });
 
-    ws.on("unexpected-response", (_req, res) => {
+    ws.on("unexpected-response", (_req: unknown, res: { statusCode?: number }) => {
       finish(new Error(`Edge TTS handshake ${res.statusCode}`));
     });
-    ws.on("error", (err) => finish(err instanceof Error ? err : new Error(String(err))));
+    ws.on("error", (err: Error) => finish(err instanceof Error ? err : new Error(String(err))));
     ws.on("open", () => {
       ws.send(
         `X-Timestamp:${dateToString()}\r\nContent-Type:application/json; charset=utf-8\r\nPath:speech.config\r\n\r\n{"context":{"synthesis":{"audio":{"metadataoptions":{"sentenceBoundaryEnabled":"false","wordBoundaryEnabled":"true"},"outputFormat":"audio-24khz-48kbitrate-mono-mp3"}}}}\r\n`
@@ -179,7 +179,7 @@ async function synthesizeOnce(
         `X-RequestId:${connectId()}\r\nContent-Type:application/ssml+xml\r\nX-Timestamp:${dateToString()}Z\r\nPath:ssml\r\n\r\n${ssml}`
       );
     });
-    ws.on("message", (message, isBinary) => {
+    ws.on("message", (message: Buffer | ArrayBuffer | string, isBinary: boolean) => {
       if (!isBinary) {
         const str = message.toString();
         if (str.includes("Path:turn.end")) finish();
