@@ -1,6 +1,7 @@
 /**
  * Inject interactive personal-settings + dose logic into static VLV protokoly shells.
  * Live Free Workers serve frozen HTML (no React) — without this boot the dossier form is dead.
+ * Supports CS + EN shells (label maps + COPY switch on document.lang / path).
  *
  * Usage: node scripts/patch-vlv-protokoly-settings.mjs
  */
@@ -30,19 +31,26 @@ const targets = [
 const STYLE_ID = "vlv-protocol-readable-gender";
 const GENDER_ID = "vlv-protocol-gender-boot";
 const SETTINGS_ID = "vlv-protocol-settings-boot";
+const QA_MARKER = "settings-boot-2026-12-05b";
 
 const STYLE = `<style id="${STYLE_ID}">
-.vlv-exercise-copy h4{font-size:clamp(1.35rem,2.4vw,1.7rem)!important;line-height:1.2!important;color:#0f1419!important;font-weight:700!important}
-.vlv-exercise-copy p,.vlv-sheet-caption{font-size:clamp(1.08rem,2vw,1.22rem)!important;line-height:1.55!important;color:#121820!important;font-weight:600!important}
-.vlv-exercise-copy dt{color:#1a222b!important;font-size:.78rem!important;font-weight:700!important}
-.vlv-exercise-copy dd{font-size:1.05rem!important;color:#0f1419!important;font-weight:650!important}
-.vlv-sheet-frame{aspect-ratio:520/560!important}
-.vlv-sheet-img{object-fit:contain!important;object-position:center bottom!important}
+.vlv-exercise-copy h4{font-size:clamp(1.4rem,2.5vw,1.8rem)!important;line-height:1.2!important;color:#0f1419!important;font-weight:700!important}
+.vlv-exercise-copy p,.vlv-sheet-caption{font-size:clamp(1.1rem,2.1vw,1.28rem)!important;line-height:1.55!important;color:#121820!important;font-weight:600!important}
+.vlv-exercise-copy dt{color:#1a222b!important;font-size:.8rem!important;font-weight:700!important}
+.vlv-exercise-copy dd{font-size:1.08rem!important;color:#0f1419!important;font-weight:650!important}
+.vlv-sheet-frame{aspect-ratio:480/560!important;min-height:min(68vw,460px)!important}
+.vlv-sheet-img{object-fit:contain!important;object-position:center bottom!important;transform:scale(1.06);transform-origin:center bottom}
 .vlv-sheet-steps{align-items:end}
+.vlv-dossier-photo-img{width:min(100%,280px)!important;height:auto!important;min-height:240px!important;object-fit:contain!important}
 html[data-vlv-gender="female"] .vlv-look-preview img{content:url("/assets/vialongevita/protocols/exercises/female/squat-panel.jpg")}
 .vlv-adjust{margin:.35rem 0 0;font:.9rem/1.4 system-ui,sans-serif;color:#5c4a32}
 .vlv-settings-live{margin:.75rem 0 0;padding:.65rem .75rem;border-left:3px solid #c9a227;background:#fbf7ef;font:.92rem/1.45 system-ui,sans-serif;color:#5c4a32}
 .vlv-dossier-sheet{margin-top:1.25rem}
+@media (max-width:640px){
+  .vlv-sheet-frame{min-height:min(88vw,420px)!important}
+  .vlv-exercise-copy h4{font-size:1.35rem!important}
+  .vlv-exercise-copy p,.vlv-sheet-caption{font-size:1.08rem!important}
+}
 </style>`;
 
 const SCRIPT = `<script id="${SETTINGS_ID}">
@@ -52,7 +60,72 @@ const SCRIPT = `<script id="${SETTINGS_ID}">
   var GENDER_KEY="vlv-protocol-gender";
   var MALE="/assets/vialongevita/protocols/exercises/";
   var FEMALE="/assets/vialongevita/protocols/exercises/female/";
-  var COPY={
+  function isEn(){
+    try{
+      var lang=(document.documentElement.getAttribute("lang")||"").toLowerCase();
+      if(lang.indexOf("en")===0) return true;
+      if((location.pathname||"").indexOf("/en")===0) return true;
+    }catch(e){}
+    return false;
+  }
+  var EN=isEn();
+  var COPY=EN?{
+    ageTitle:{"18-39":"Strength and fitness in reserve","40-59":"Muscle, steady bones and a calm back","60+":"Sure steps and balance"},
+    ageLabel:{"18-39":"18–39","40-59":"40–59","60+":"60+"},
+    notes:{
+      female:"For women we keep the knee in line. After forty we add moves that suit the bones of the hip and back.",
+      male:"For men we add grip and short efforts for breath and heart, when age allows. Pressure in the chest means stop, not another round.",
+      "18-39":"You build strength, longer easy movement and short faster pieces. Desk posture comes back with a move at the wall.",
+      "40-59":"We look after muscle, hips and the back. The pace is one you can repeat next week.",
+      "60+":"Standing up from a chair, balance on one leg and a brisk walk. A hand on the wall is welcome.",
+      bodyweight:"A floor, a chair and a wall are enough. A towel in a doorway stands in for a machine.",
+      dumbbells:"The dumbbell should be light enough for eight clean reps. If your back rounds, it is heavy.",
+      gym:"Machines guide the movement. A big barbell is not required. Your back has support.",
+      longevity:"The week puts strength, heart, grip and the back together. No day should feel like a punishment.",
+      spine:"The focus is hips, chest and a calm breath. Hard fast intervals are not in this plan.",
+      vo2:"Day 2 is for the heart: longer easy movement and short faster pieces, matched to age. Sharp chest pain ends the session."
+    },
+    note:{
+      desk:"Desk work: the wall and chest day stays in the protocol even when the main aim is fitness.",
+      mixed:"Mixed work: the table of sets stays. Do not let an interval day repeat the hardest hour of the job.",
+      physical:"Physical work already carries part of the load. The protocol does not add another hard day on top.",
+      sleepLow:"Sleep under 7 hours: the RPE in the table is one step lower. Do not add extra intervals.",
+      sleepOk:"Sleep of 7 hours or more: the RPE in the table stands as written.",
+      bmiUnder:"BMI under 18.5: no calorie cut. If the target weight is lower, the plan does not follow it.",
+      bmiRange:"BMI 18.5–24.9: energy follows the target weight, training follows the age group.",
+      bmiOver:"BMI 25–29.9: walking and a range that does not hurt come before jumps. This protocol has no jumps.",
+      bmiHigh:"BMI 30 and above: the rest in the table is 30 seconds longer. A hand on the wall for balance is fine.",
+      shapeNarrow:"A narrower build: the emphasis on strength and grip is a reserve, not a remark about appearance.",
+      shapeBalanced:"A balanced build: shape alone does not change the dose.",
+      shapeWider:"A wider waist: walking and hip stability have a place in the week. It is not a fault.",
+      lowBmiNoCut:"A lower target weight is not written into the energy figure when BMI is under 18.5."
+    },
+    bands:{under:"under 18.5",range:"18.5–24.9",over:"25–29.9",high:"30 and above"},
+    directionLose:"The target weight is lower. The plan takes at most 400 kcal off the estimate and does not go under the floor we show here only as a caution.",
+    directionGain:"The target weight is higher. The plan adds about 250 kcal. Strength in the protocol comes before the size of the plate.",
+    directionHold:"The target is close to the current weight, or a cut would not be appropriate. Intake stays near the estimate.",
+    adjustSleep:"RPE is one step lower because sleep is under 7 hours.",
+    adjustBmi:"Rest is 30 seconds longer because BMI is 30 or above.",
+    invalid:"Height 140–220 cm, weight and target 40–220 kg, age 18–90, sleep 4–12 hours.",
+    awaiting:"The plan is calculated only from your figures. Until then the sessions are a general frame for the group you selected.",
+    liveHint:"Dose and energy updates apply right after you save. The exercise list in the preview stays a general frame — the full matrix by setting and goal opens with a subscription.",
+    filterAge:"Age group",
+    planKicker:"A plan for these figures",
+    planBody:"Code {code} belongs to the height, weight, age, sleep, work and aim you entered.",
+    spend:"Estimated use",
+    intake:"Orienting intake",
+    energyTitle:"Daily energy",
+    energyBody:"Use is an estimate from height, weight, age and how you move.",
+    notesTitle:"What changes for you",
+    plateTitle:"A sample plate",
+    plateBody:"Half vegetables, a quarter protein, a quarter starch.",
+    protein:"Protein, as an orientation, {n} g a day.",
+    aimLine:"The other aim you wrote sits on the plan: {aim}",
+    bmiNote:"BMI is weight relative to height. It does not say how much of that weight is muscle, and it is not a diagnosis.",
+    daysBase:"Your training days",
+    femaleLabel:"Female",
+    maleLabel:"Male"
+  }:{
     ageTitle:{"18-39":"Síla a kondice do zásoby","40-59":"Svaly, pevné kosti a klidná záda","60+":"Jistá chůze a rovnováha"},
     ageLabel:{"18-39":"18–39","40-59":"40–59","60+":"60+"},
     notes:{
@@ -64,7 +137,7 @@ const SCRIPT = `<script id="${SETTINGS_ID}">
       bodyweight:"Stačí podlaha, židle a zeď. Ručník ve dveřích zastoupí stroj.",
       dumbbells:"Činka má být tak lehká, že osm opakování uděláte čistě. Když se při tom kulatí záda, je těžká.",
       gym:"Stroje drží dráhu pohybu. Velká činka není potřeba. Záda mají oporu.",
-      longevity:"Týden skládá sílu, srdce, úchop a záda. Žádný den nemá bolet jako trest.",
+      longevity:"Týden skládá síla, srdce, úchop a záda. Žádný den nemá bolet jako trest.",
       spine:"Důraz je na kyčle, hrudník a klidný dech. Tvrdé rychlé úseky tu nejsou.",
       vo2:"Druhý den je pro srdce: delší klidný pohyb a krátké rychlejší úseky podle věku. Ostrá bolest na hrudi trénink končí."
     },
@@ -92,15 +165,59 @@ const SCRIPT = `<script id="${SETTINGS_ID}">
     invalid:"Výška 140–220 cm, váha i cíl 40–220 kg, věk 18–90 let, spánek 4–12 hodin.",
     awaiting:"Až doplníte svá čísla, plán se k nim přizpůsobí. Do té doby vidíte obecný rámec pro vybranou skupinu.",
     liveHint:"Úpravy dávek a energie platí hned po uložení. Sestava cviků v náhledu zůstává obecná — plný plán podle prostředí a cíle se otevře v předplatném.",
-    filterAge:"Věková kategorie"
+    filterAge:"Věková kategorie",
+    planKicker:"Tento plán patří k vašim číslům",
+    planBody:"Kód {code} vznikl z výšky, váhy, věku, spánku a práce, které jste zadali.",
+    spend:"Kolik zhruba spálíte",
+    intake:"Kolik zhruba jíst",
+    energyTitle:"Energie na den",
+    energyBody:"Je to odhad z výšky, váhy, věku a toho, jak se hýbete.",
+    notesTitle:"Co je v plánu právě kvůli vám",
+    plateTitle:"Jak může vypadat talíř",
+    plateBody:"Půl talíře zelenina, čtvrtina bílkovina, čtvrtina příloha.",
+    protein:"Bílkovina zhruba {n} g za den.",
+    aimLine:"Váš další cíl bereme vážně: {aim}",
+    bmiNote:"BMI jen srovná váhu a výšku. Neříká, kolik z toho je sval, a není to diagnóza.",
+    daysBase:"Vaše tréninkové dny",
+    femaleLabel:"Žena",
+    maleLabel:"Muž"
   };
-  var ENV_LABEL={ "Doma bez pomůcek":"bodyweight", "Doma s činkami":"dumbbells", "V posilovně":"gym",
-    "Bodyweight":"bodyweight", "Dumbbells":"dumbbells", "Gym":"gym" };
-  var GOAL_LABEL={ "Celkově víc zdraví":"longevity", "Záda a volný pohyb":"spine", "Dech a srdce":"vo2",
-    "Longevity":"longevity", "Spine":"spine", "VO2":"vo2" };
-  var ACT_LABEL={ "Málo pohybu":"low", "Pravidelný pohyb":"moderate", "Hodně pohybu":"high" };
-  var SHAPE_LABEL={ "Užší":"narrow", "Vyvážená":"balanced", "Širší v pase":"wider" };
-  var WORK_LABEL={ "Sezení u stolu":"desk", "Střídání":"mixed", "Fyzická práce":"physical" };
+
+  var ENV_LABEL={
+    "Doma bez pomůcek":"bodyweight","Doma s činkami":"dumbbells","V posilovně":"gym",
+    "At home, no equipment":"bodyweight","At home, with dumbbells":"dumbbells","At the gym":"gym",
+    "Bodyweight":"bodyweight","Dumbbells":"dumbbells","Gym":"gym"
+  };
+  var GOAL_LABEL={
+    "Celkově víc zdraví":"longevity","Záda a volný pohyb":"spine","Dech a srdce":"vo2",
+    "More health, overall":"longevity","Back and easy movement":"spine","Breath and heart":"vo2",
+    "Longevity":"longevity","Spine":"spine","VO2":"vo2"
+  };
+  var ACT_LABEL={
+    "Málo pohybu":"low","Pravidelný pohyb":"moderate","Hodně pohybu":"high",
+    "Little movement":"low","Regular movement":"moderate","A lot of movement":"high"
+  };
+  var SHAPE_LABEL={
+    "Užší":"narrow","Vyvážená":"balanced","Širší v pase":"wider",
+    "Narrower":"narrow","Balanced":"balanced","Wider at the waist":"wider"
+  };
+  var WORK_LABEL={
+    "Sezení u stolu":"desk","Střídání":"mixed","Fyzická práce":"physical",
+    "Desk":"desk","Mixed":"mixed","Physical work":"physical"
+  };
+  var LABEL={
+    height: EN?["Height"]:["Výška"],
+    weight: EN?["Weight","Hmotnost"]:["Hmotnost","Weight"],
+    target: EN?["Target"]:["Cílová","Target"],
+    age: EN?["Age","Věk"]:["Věk","Age"],
+    sleep: EN?["Sleep","Spánek"]:["Spánek","Sleep"],
+    sex: EN?["Sex","Pohlaví","Gender"]:["Pohlaví","Sex","Gender"],
+    env: EN?["Setting","Environment","Prostředí"]:["Prostředí","Setting","Environment"],
+    goal: EN?["Goal","Cíl"]:["Cíl","Goal"],
+    activity: EN?["Activity","Aktivita"]:["Aktivita","Activity"],
+    shape: EN?["Body shape","Tvar"]:["Tvar","Body shape"],
+    work: EN?["Type of work","Typ práce","Práce"]:["Typ práce","Práce","Type of work"]
+  };
 
   function num(v){ var n=Number(String(v==null?"":v).replace(",",".").trim()); return Number.isFinite(n)?n:NaN; }
   function ageBand(y){ if(!Number.isFinite(y)||y<18) return null; if(y<=39) return "18-39"; if(y<=59) return "40-59"; return "60+"; }
@@ -143,8 +260,6 @@ const SCRIPT = `<script id="${SETTINGS_ID}">
       var pr=readJson(PROFILE_KEY); if(pr&&(pr.sex==="female"||pr.sex==="male")) return pr.sex;
       var g=localStorage.getItem(GENDER_KEY); if(g==="female"||g==="male") return g;
     }catch(e){}
-    var pressed=document.querySelector('fieldset legend');
-    // fall through
     return "male";
   }
   function writeUrl(patch){
@@ -156,7 +271,7 @@ const SCRIPT = `<script id="${SETTINGS_ID}">
   }
   function isGenderLabel(t){ return t==="Žena"||t==="Muž"||t==="Woman"||t==="Man"||t==="Female"||t==="Male"; }
   function genderFromLabel(t){ return (t==="Žena"||t==="Woman"||t==="Female")?"female":"male"; }
-  function labelOfGender(g){ return g==="female"?"Žena":"Muž"; }
+  function labelOfGender(g){ return g==="female"?COPY.femaleLabel:COPY.maleLabel; }
 
   function swapImages(g){
     var imgs=document.querySelectorAll('img[src*="/assets/vialongevita/protocols/exercises/"]');
@@ -178,40 +293,44 @@ const SCRIPT = `<script id="${SETTINGS_ID}">
     }
   }
 
-  function findFieldset(legendText){
+  function findFieldset(keys){
+    var list=Array.isArray(keys)?keys:[keys];
     var sets=document.querySelectorAll("fieldset");
     for(var i=0;i<sets.length;i++){
       var leg=sets[i].querySelector("legend");
       var t=leg? (leg.textContent||"").replace(/\\s+/g," ").trim() : "";
-      if(t===legendText || t.indexOf(legendText)===0) return sets[i];
+      for(var k=0;k<list.length;k++){
+        if(t===list[k] || t.indexOf(list[k])===0) return sets[i];
+      }
     }
     return null;
   }
 
-  function inputByLabel(prefix){
+  function inputByLabel(prefixes){
+    var list=Array.isArray(prefixes)?prefixes:[prefixes];
     var labels=document.querySelectorAll(".vlv-dossier-form label");
     for(var i=0;i<labels.length;i++){
       var txt=(labels[i].childNodes[0]&&labels[i].childNodes[0].textContent)||(labels[i].textContent||"");
       txt=txt.replace(/\\s+/g," ").trim();
-      if(txt.indexOf(prefix)===0){
-        return labels[i].querySelector("input");
+      for(var k=0;k<list.length;k++){
+        if(txt.indexOf(list[k])===0) return labels[i].querySelector("input");
       }
     }
     return null;
   }
 
   function readForm(){
-    var h=inputByLabel("Výška"), w=inputByLabel("Hmotnost"), t=inputByLabel("Cílová"), a=inputByLabel("Věk"), s=inputByLabel("Spánek");
-    var sexFs=findFieldset("Pohlaví")||findFieldset("Gender")||findFieldset("Sex");
+    var h=inputByLabel(LABEL.height), w=inputByLabel(LABEL.weight), t=inputByLabel(LABEL.target), a=inputByLabel(LABEL.age), s=inputByLabel(LABEL.sleep);
+    var sexFs=findFieldset(LABEL.sex);
     var sex="male";
     if(sexFs){
       var on=sexFs.querySelector('button[aria-pressed="true"]');
-      sex=genderFromLabel(on?(on.textContent||"").replace(/\\s+/g," ").trim():"Muž");
+      sex=genderFromLabel(on?(on.textContent||"").replace(/\\s+/g," ").trim():COPY.maleLabel);
     }
     var activity="moderate", shape="balanced", work="desk";
-    var actFs=findFieldset("Aktivita"); if(actFs){ var ab=actFs.querySelector('button[aria-pressed="true"]'); var at=ab?(ab.textContent||"").trim():""; if(ACT_LABEL[at]) activity=ACT_LABEL[at]; }
-    var shFs=findFieldset("Tvar"); if(shFs){ var sb=shFs.querySelector('button[aria-pressed="true"]'); var st=(sb?(sb.textContent||"").trim():""); if(SHAPE_LABEL[st]) shape=SHAPE_LABEL[st]; }
-    var wkFs=findFieldset("Typ práce")||findFieldset("Práce"); if(wkFs){ var wb=wkFs.querySelector('button[aria-pressed="true"]'); var wt=(wb?(wb.textContent||"").trim():""); if(WORK_LABEL[wt]) work=WORK_LABEL[wt]; }
+    var actFs=findFieldset(LABEL.activity); if(actFs){ var ab=actFs.querySelector('button[aria-pressed="true"]'); var at=ab?(ab.textContent||"").trim():""; if(ACT_LABEL[at]) activity=ACT_LABEL[at]; }
+    var shFs=findFieldset(LABEL.shape); if(shFs){ var sb=shFs.querySelector('button[aria-pressed="true"]'); var st=(sb?(sb.textContent||"").trim():""); if(SHAPE_LABEL[st]) shape=SHAPE_LABEL[st]; }
+    var wkFs=findFieldset(LABEL.work); if(wkFs){ var wb=wkFs.querySelector('button[aria-pressed="true"]'); var wt=(wb?(wb.textContent||"").trim():""); if(WORK_LABEL[wt]) work=WORK_LABEL[wt]; }
     var aimInput=document.querySelector(".vlv-dossier-aim input");
     return {
       heightCm:num(h&&h.value), weightKg:num(w&&w.value), targetKg:num(t&&t.value), ageYears:num(a&&a.value),
@@ -222,12 +341,12 @@ const SCRIPT = `<script id="${SETTINGS_ID}">
 
   function fillForm(p){
     if(!p) return;
-    var map=[["Výška",p.heightCm],["Hmotnost",p.weightKg],["Cílová",p.targetKg],["Věk",p.ageYears],["Spánek",p.sleepHours]];
+    var map=[[LABEL.height,p.heightCm],[LABEL.weight,p.weightKg],[LABEL.target,p.targetKg],[LABEL.age,p.ageYears],[LABEL.sleep,p.sleepHours]];
     for(var i=0;i<map.length;i++){ var el=inputByLabel(map[i][0]); if(el&&Number.isFinite(map[i][1])) el.value=String(map[i][1]); }
-    var sexFs=findFieldset("Pohlaví"); if(sexFs) setChoicePressed(sexFs, function(t){ return genderFromLabel(t)===p.sex; });
-    var actFs=findFieldset("Aktivita"); if(actFs) setChoicePressed(actFs, function(t){ return ACT_LABEL[t]===p.activity; });
-    var shFs=findFieldset("Tvar"); if(shFs) setChoicePressed(shFs, function(t){ return SHAPE_LABEL[t]===p.shape; });
-    var wkFs=findFieldset("Typ práce"); if(wkFs) setChoicePressed(wkFs, function(t){ return WORK_LABEL[t]===p.work; });
+    var sexFs=findFieldset(LABEL.sex); if(sexFs) setChoicePressed(sexFs, function(t){ return genderFromLabel(t)===p.sex; });
+    var actFs=findFieldset(LABEL.activity); if(actFs) setChoicePressed(actFs, function(t){ return ACT_LABEL[t]===p.activity; });
+    var shFs=findFieldset(LABEL.shape); if(shFs) setChoicePressed(shFs, function(t){ return SHAPE_LABEL[t]===p.shape; });
+    var wkFs=findFieldset(LABEL.work); if(wkFs) setChoicePressed(wkFs, function(t){ return WORK_LABEL[t]===p.work; });
     var aimInput=document.querySelector(".vlv-dossier-aim input"); if(aimInput) aimInput.value=p.aim||"";
     updateAgeLock(p.ageYears);
   }
@@ -308,27 +427,27 @@ const SCRIPT = `<script id="${SETTINGS_ID}">
     var marker=Math.min(100,Math.max(0,((dossier.bmi-15)/25)*100));
     var maxK=Math.max(dossier.tdee,dossier.suggested,1);
     var notes=dossier.notes.map(function(id){ return COPY.note[id]; }).filter(Boolean);
-    if(dossier.profile.aim) notes.push("Váš další cíl bereme vážně: "+dossier.profile.aim);
+    if(dossier.profile.aim) notes.push(COPY.aimLine.replace("{aim}", dossier.profile.aim));
     var img=dossier.profile.sex==="female"?FEMALE+"squat-panel.jpg":MALE+"squat-panel.jpg";
     host.innerHTML=
-      '<header><p class="vlv-kicker">Tento plán patří k vašim číslům</p><h3>'+dossier.code+'</h3>'+
-      '<p>Kód '+dossier.code+' vznikl z výšky, váhy, věku, spánku a práce, které jste zadali.</p></header>'+
-      '<div class="vlv-dossier-visual"><figure class="vlv-dossier-photo"><img class="vlv-dossier-photo-img" alt="" width="208" height="224" src="'+img+'"/>'+
+      '<header><p class="vlv-kicker">'+COPY.planKicker+'</p><h3>'+dossier.code+'</h3>'+
+      '<p>'+COPY.planBody.replace(/\\{code\\}/g, dossier.code)+'</p></header>'+
+      '<div class="vlv-dossier-visual"><figure class="vlv-dossier-photo"><img class="vlv-dossier-photo-img" alt="" width="280" height="300" src="'+img+'"/>'+
       '<figcaption>'+dossier.bmi.toFixed(1)+'</figcaption></figure><div>'+
       '<dl><div><dt>BMI</dt><dd>'+dossier.bmi.toFixed(1)+' · '+band+'</dd></div>'+
-      '<div><dt>Kolik zhruba spálíte</dt><dd>'+dossier.tdee+' kcal</dd></div>'+
-      '<div><dt>Kolik zhruba jíst</dt><dd>'+dossier.suggested+' kcal</dd></div></dl>'+
+      '<div><dt>'+COPY.spend+'</dt><dd>'+dossier.tdee+' kcal</dd></div>'+
+      '<div><dt>'+COPY.intake+'</dt><dd>'+dossier.suggested+' kcal</dd></div></dl>'+
       '<div class="vlv-bmi-track" aria-hidden="true"><span style="left:'+marker+'%"></span></div>'+
       '<div class="vlv-kcal-bars" aria-hidden="true"><span style="width:'+(dossier.tdee/maxK*100)+'%"></span><span style="width:'+(dossier.suggested/maxK*100)+'%"></span></div>'+
-      '</div></div><p>BMI jen srovná váhu a výšku. Neříká, kolik z toho je sval, a není to diagnóza.</p>'+
-      '<h4>Energie na den</h4><p>Je to odhad z výšky, váhy, věku a toho, jak se hýbete.</p><p>'+direction+'</p>'+
-      '<h4>Co je v plánu právě kvůli vám</h4><ul>'+notes.map(function(n){return '<li>'+n+'</li>';}).join('')+'</ul>'+
-      '<h4>Jak může vypadat talíř</h4><p>Půl talíře zelenina, čtvrtina bílkovina, čtvrtina příloha.</p>'+
-      '<p>Bílkovina zhruba '+dossier.proteinG+' g za den.</p>';
+      '</div></div><p>'+COPY.bmiNote+'</p>'+
+      '<h4>'+COPY.energyTitle+'</h4><p>'+COPY.energyBody+'</p><p>'+direction+'</p>'+
+      '<h4>'+COPY.notesTitle+'</h4><ul>'+notes.map(function(n){return '<li>'+n+'</li>';}).join('')+'</ul>'+
+      '<h4>'+COPY.plateTitle+'</h4><p>'+COPY.plateBody+'</p>'+
+      '<p>'+COPY.protein.replace("{n}", String(dossier.proteinG))+'</p>';
     applyDoses(dossier);
     var days=document.querySelector(".vlv-plan-days");
     if(days){
-      var base=(days.getAttribute("data-vlv-days-base")||days.textContent||"Vaše tréninkové dny").split(" · ")[0];
+      var base=(days.getAttribute("data-vlv-days-base")||days.textContent||COPY.daysBase).split(" · ")[0];
       days.setAttribute("data-vlv-days-base", base);
       days.textContent=base+" · "+dossier.code;
     }
@@ -336,14 +455,13 @@ const SCRIPT = `<script id="${SETTINGS_ID}">
 
   function currentSelection(){
     var q=new URLSearchParams(location.search);
-    var envFs=findFieldset("Prostředí")||findFieldset("Environment");
-    var goalFs=findFieldset("Cíl")||findFieldset("Goal");
+    var envFs=findFieldset(LABEL.env);
+    var goalFs=findFieldset(LABEL.goal);
     var env="bodyweight", goal="longevity";
     if(envFs){ var eb=envFs.querySelector('button[aria-pressed="true"]'); var et=eb?(eb.textContent||"").trim():""; if(ENV_LABEL[et]) env=ENV_LABEL[et]; }
     if(goalFs){ var gb=goalFs.querySelector('button[aria-pressed="true"]'); var gt=gb?(gb.textContent||"").trim():""; if(GOAL_LABEL[gt]) goal=GOAL_LABEL[gt]; }
     var age=q.get("age"); if(age!=="18-39"&&age!=="40-59"&&age!=="60+") age="40-59";
     var gender=q.get("gender"); if(gender!=="female"&&gender!=="male") gender=readGender();
-    if(q.get("env")&&ENV_LABEL){ /* prefer URL */ }
     if(q.get("env")==="bodyweight"||q.get("env")==="dumbbells"||q.get("env")==="gym") env=q.get("env");
     if(q.get("goal")==="longevity"||q.get("goal")==="spine"||q.get("goal")==="vo2") goal=q.get("goal");
     return { gender:gender, age:age, env:env, goal:goal };
@@ -352,8 +470,7 @@ const SCRIPT = `<script id="${SETTINGS_ID}">
   function applyGender(g, persist){
     if(g!=="female"&&g!=="male") g="male";
     swapImages(g);
-    var sexFs=findFieldset("Pohlaví"); if(sexFs) setChoicePressed(sexFs, function(t){ return genderFromLabel(t)===g; });
-    // appearance picker gender buttons too
+    var sexFs=findFieldset(LABEL.sex); if(sexFs) setChoicePressed(sexFs, function(t){ return genderFromLabel(t)===g; });
     var buttons=document.querySelectorAll("button");
     for(var i=0;i<buttons.length;i++){
       var t=(buttons[i].textContent||"").replace(/\\s+/g," ").trim();
@@ -395,13 +512,13 @@ const SCRIPT = `<script id="${SETTINGS_ID}">
         });
       }
     }
-    wire(findFieldset("Prostředí"), ENV_LABEL, "env");
-    wire(findFieldset("Cíl"), GOAL_LABEL, "goal");
-    wire(findFieldset("Aktivita"), ACT_LABEL, "activity");
-    wire(findFieldset("Tvar"), SHAPE_LABEL, "shape");
-    wire(findFieldset("Typ práce"), WORK_LABEL, "work");
+    wire(findFieldset(LABEL.env), ENV_LABEL, "env");
+    wire(findFieldset(LABEL.goal), GOAL_LABEL, "goal");
+    wire(findFieldset(LABEL.activity), ACT_LABEL, "activity");
+    wire(findFieldset(LABEL.shape), SHAPE_LABEL, "shape");
+    wire(findFieldset(LABEL.work), WORK_LABEL, "work");
 
-    var sexFs=findFieldset("Pohlaví");
+    var sexFs=findFieldset(LABEL.sex);
     if(sexFs){
       var buttons=sexFs.querySelectorAll("button");
       for(var i=0;i<buttons.length;i++){
@@ -415,7 +532,6 @@ const SCRIPT = `<script id="${SETTINGS_ID}">
         });
       }
     }
-    // appearance gender buttons
     var all=document.querySelectorAll("button");
     for(var j=0;j<all.length;j++){
       var t=(all[j].textContent||"").replace(/\\s+/g," ").trim();
@@ -434,7 +550,7 @@ const SCRIPT = `<script id="${SETTINGS_ID}">
     var form=document.querySelector(".vlv-dossier-form");
     if(!form || form.getAttribute("data-vlv-settings-bound")) return;
     form.setAttribute("data-vlv-settings-bound","1");
-    var ageInput=inputByLabel("Věk");
+    var ageInput=inputByLabel(LABEL.age);
     if(ageInput){
       ageInput.addEventListener("input", function(){ updateAgeLock(num(ageInput.value)); });
       ageInput.addEventListener("change", function(){
@@ -481,19 +597,17 @@ const SCRIPT = `<script id="${SETTINGS_ID}">
         renderSheet(dossier);
       }
     } else {
-      // seed age from URL
       var q=new URLSearchParams(location.search);
       var age=q.get("age");
       var years=age==="18-39"?30:age==="60+"?65:45;
-      var ageInput=inputByLabel("Věk"); if(ageInput && !stored) ageInput.value=String(years);
+      var ageInput=inputByLabel(LABEL.age); if(ageInput && !stored) ageInput.value=String(years);
       updateAgeLock(years);
     }
     updateNotes(currentSelection());
-    // sync env/goal pressed from URL
     var sel=currentSelection();
-    var envFs=findFieldset("Prostředí");
+    var envFs=findFieldset(LABEL.env);
     if(envFs) setChoicePressed(envFs, function(t){ return ENV_LABEL[t]===sel.env; });
-    var goalFs=findFieldset("Cíl");
+    var goalFs=findFieldset(LABEL.goal);
     if(goalFs) setChoicePressed(goalFs, function(t){ return GOAL_LABEL[t]===sel.goal; });
   }
 
@@ -507,14 +621,11 @@ function patch(html) {
   out = out.replace(new RegExp(`<style id="${STYLE_ID}"[\\s\\S]*?<\\/style>`, "g"), "");
   out = out.replace(new RegExp(`<script id="${GENDER_ID}"[\\s\\S]*?<\\/script>`, "g"), "");
   out = out.replace(new RegExp(`<script id="${SETTINGS_ID}"[\\s\\S]*?<\\/script>`, "g"), "");
-  if (out.includes("</head>")) out = out.replace("</head>", `${STYLE}</head>`);
+  out = out.replace(/<meta name="vlv-qa" content="settings-boot[^"]*"\s*\/?>/gi, "");
+  if (out.includes("</head>")) out = out.replace("</head>", `${STYLE}<meta name="vlv-qa" content="${QA_MARKER}"/></head>`);
   else out = STYLE + out;
   if (out.includes("</body>")) out = out.replace("</body>", `${SCRIPT}</body>`);
   else out += SCRIPT;
-  // bump qa marker
-  if (!out.includes("settings-boot-2026-12-05")) {
-    out = out.replace(/<\/head>/i, '<meta name="vlv-qa" content="settings-boot-2026-12-05"/></head>');
-  }
   return out;
 }
 
