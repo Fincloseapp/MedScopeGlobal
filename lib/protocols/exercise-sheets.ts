@@ -5,7 +5,7 @@ const BASE = "/assets/vialongevita/protocols/exercises";
 export type ExerciseSheet = {
   /** Four large phase panels (steps 1–4). */
   phases: [string, string, string, string];
-  /** Optional alternate sequence (e.g. side-lying abduct, front balance). */
+  /** Optional alternate sequence (e.g. front balance view). */
   altPhases?: [string, string, string, string];
   altLabel?: string;
   /** Single large panel when there is no 1–4 sequence (e.g. bike). */
@@ -26,11 +26,7 @@ export const EXERCISE_SHEETS: Record<DiagramId, ExerciseSheet> = {
   hinge: { phases: phases("hinge") },
   bridge: { phases: phases("bridge") },
   calf: { phases: phases("calf") },
-  abduct: {
-    phases: phases("abduct"),
-    altPhases: phases("abduct-alt"),
-    altLabel: "vleže",
-  },
+  abduct: { phases: phases("abduct") },
   zone2: {
     phases: phases("zone2-walk"),
     single: `${BASE}/zone2-bike.jpg`,

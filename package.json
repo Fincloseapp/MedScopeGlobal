@@ -37,6 +37,8 @@
     "production:finalize": "node scripts/production-finalize.mjs",
     "production:validate": "node scripts/validate-production-env.mjs && npm run db:verify",
     "route:validate": "npx tsx scripts/validate-routes.ts",
+    "protocols:crop-sheets": "powershell -ExecutionPolicy Bypass -File ./scripts/crop-protocol-sheets.ps1",
+    "protocols:check": "pnpm exec tsx scripts/protocols-check.ts",
     "env:repair-openai": "node scripts/repair-openai-env.mjs",
     "verify-v6": "node scripts/verify-v6-api-routes.mjs",
     "verify-v17": "node scripts/verify-v17-skeleton.mjs && node scripts/verify-acp.mjs && node scripts/verify-clinical-safety.mjs",

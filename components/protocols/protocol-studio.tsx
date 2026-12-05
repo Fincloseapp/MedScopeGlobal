@@ -1,6 +1,7 @@
 "use client";
 
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import "@/components/protocols/protocol-studio.css";
 import { AppearancePicker } from "@/components/protocols/appearance-picker";
 import { ExerciseMedia } from "@/components/protocols/exercise-media";
 import { ProtocolDossier } from "@/components/protocols/protocol-dossier";

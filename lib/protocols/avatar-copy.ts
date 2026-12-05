@@ -24,7 +24,7 @@ export type AvatarCopy = {
 
 const CS: AvatarCopy = {
   kicker: "Váš kouč",
-  title: "Jak vypadáte ve Flow",
+  title: "Váš protokolový kouč",
   lead: "Vyberte pohlaví plánu. U cviků uvidíte jasné fotosekvence 1–4, ne kreslené figurky.",
   gender: "Postava",
   female: "Žena",
@@ -44,7 +44,7 @@ const CS: AvatarCopy = {
 
 const EN: AvatarCopy = {
   kicker: "Your coach",
-  title: "Your Flow look",
+  title: "Your protocol coach",
   lead: "Choose the plan gender. Exercises use clear photo sequences (1–4), not stick figures.",
   gender: "Figure",
   female: "Woman",
@@ -65,7 +65,7 @@ const EN: AvatarCopy = {
 const DE: AvatarCopy = {
   ...EN,
   kicker: "Ihr Coach",
-  title: "Ihr Flow-Look",
+  title: "Ihr Protokoll-Coach",
   lead: "Wählen Sie das Plan-Geschlecht. Übungen nutzen klare Foto-Sequenzen (1–4), keine Strichfiguren.",
   gender: "Figur",
   female: "Frau",
@@ -86,7 +86,7 @@ const DE: AvatarCopy = {
 const SK: AvatarCopy = {
   ...CS,
   kicker: "Váš kouč",
-  title: "Ako vyzeráte vo Flow",
+  title: "Váš protokolový kouč",
   lead: "Vyberte pohlavie plánu. Pri cvikoch uvidíte jasné fotosekvencie 1–4, nie kreslené figurky.",
   gender: "Postava",
   female: "Žena",

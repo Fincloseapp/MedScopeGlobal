@@ -81,7 +81,7 @@ export function AppearancePicker({
   return open ? (
     <section className="vlv-look" aria-labelledby="vlv-look-title">
       <div className="vlv-look-preview">
-        <figure className="vlv-sheet-figure">
+        <figure className="vlv-sheet-figure is-mini">
           <div className="vlv-sheet-frame">
             <Image
               src={PREVIEW_SRC}

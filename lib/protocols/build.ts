@@ -204,7 +204,8 @@ function dayKeys(day: number, selection: ProtocolSelection): string[] {
   }
   if (day === 2) {
     if (selection.goal === "spine") return ["walk", "thoracic", "catcamel", "birddog"];
-    if (longevity60) return ["zone2", "walk", "thoracic", "calf"];
+    // Sheet day 2: zone 2, calm walk, thoracic rotation, calf raise, standing abduction.
+    if (longevity60) return ["zone2", "walk", "thoracic", "calf", "abduct"];
     if (selection.age === "60+") return ["zone2", "intervals-gentle", "ankle", "balance"];
     if (selection.goal === "vo2" || selection.age === "18-39") return ["zone2", "intervals", "calf", "walk"];
     return ["zone2", "walk", "thoracic", "calf"];
@@ -215,8 +216,9 @@ function dayKeys(day: number, selection: ProtocolSelection): string[] {
     keys.push(`${prefix}-carry`);
     return keys;
   }
+  // Sheet day 4: cat-camel, bird-dog, dead bug, single-leg stand (side + front views).
   if (longevity60) {
-    return ["catcamel", "birddog", "deadbug", "balance", "thoracic", "walk"];
+    return ["catcamel", "birddog", "deadbug", "balance"];
   }
   const keys = ["catcamel", "thoracic", "birddog", "deadbug", "balance"];
   if (selection.age === "60+") keys.push("ankle", "sitstand");
