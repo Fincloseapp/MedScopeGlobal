@@ -35,7 +35,7 @@ function PhaseGrid({
                 width={520}
                 height={560}
                 className="vlv-sheet-img"
-                sizes="(max-width: 640px) 46vw, 280px"
+                sizes="(max-width: 640px) 46vw, 240px"
                 unoptimized
               />
             </div>
@@ -68,7 +68,7 @@ function SinglePanel({
           width={520}
           height={560}
           className="vlv-sheet-img"
-          sizes="(max-width: 640px) 92vw, 420px"
+          sizes="(max-width: 640px) 92vw, 360px"
           unoptimized
         />
       </div>
@@ -85,33 +85,9 @@ function renderSheet(
 ) {
   const blocks: ReactNode[] = [];
 
-  if (sheet.single) {
-    blocks.push(
-      <SinglePanel
-        key="single"
-        src={sheet.single}
-        label={sheet.singleLabel ? `${label} (${sheet.singleLabel})` : label}
-        hint={mainHint}
-        badge={sheet.singleLabel === "panel" ? undefined : sheet.singleLabel}
-      />
-    );
-  }
-
-  if (sheet.altSingle) {
-    blocks.push(
-      <SinglePanel
-        key="alt-single"
-        src={sheet.altSingle}
-        label={`${label} (${sheet.altSingleLabel ?? "alt"})`}
-        hint={altHint}
-        badge={sheet.altSingleLabel}
-      />
-    );
-  }
-
   if (sheet.phases) {
     blocks.push(
-      <PhaseGrid key="phases" phases={sheet.phases} label={label} hint={sheet.single ? undefined : mainHint} />
+      <PhaseGrid key="phases" phases={sheet.phases} label={label} hint={mainHint} />
     );
   }
 
@@ -127,10 +103,43 @@ function renderSheet(
     );
   }
 
-  if (blocks.length === 0) {
-    return (
-      <SinglePanel src="/assets/vialongevita/protocols/exercises/squat-panel.jpg" label={label} hint={mainHint} />
+  if (sheet.companionPhases) {
+    blocks.push(
+      <PhaseGrid
+        key="companion"
+        phases={sheet.companionPhases}
+        label={`${label} (${sheet.companionLabel ?? "alt"})`}
+        hint={altHint}
+        badge={sheet.companionLabel}
+      />
     );
+  }
+
+  // Companion still only when there is no 1–4 crop (zone2 bike).
+  if (sheet.single && !sheet.phases) {
+    blocks.push(
+      <SinglePanel
+        key="single"
+        src={sheet.single}
+        label={sheet.singleLabel ? `${label} (${sheet.singleLabel})` : label}
+        hint={mainHint}
+        badge={sheet.singleLabel}
+      />
+    );
+  } else if (sheet.single) {
+    blocks.push(
+      <SinglePanel
+        key="single-companion"
+        src={sheet.single}
+        label={sheet.singleLabel ? `${label} (${sheet.singleLabel})` : label}
+        hint={altHint}
+        badge={sheet.singleLabel}
+      />
+    );
+  }
+
+  if (blocks.length === 0) {
+    return <PhaseGrid phases={sheetFor("squat").phases!} label={label} hint={mainHint} />;
   }
 
   if (blocks.length === 1) return blocks[0];
@@ -161,5 +170,5 @@ export function ExerciseMedia({
       ? walkHint
       : moveHint;
   const altHint = diagram === "zone2" ? bikeHint : mainHint;
-  return renderSheet(sheet, label, mainHint, altHint);
+  return <div className="vlv-exercise-media">{renderSheet(sheet, label, mainHint, altHint)}</div>;
 }

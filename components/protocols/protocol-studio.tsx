@@ -285,16 +285,7 @@ export function ProtocolStudio({
                     const dose = applyPersonalDose(exercise, dossier);
                     return (
                     <div key={exercise.id} className="vlv-exercise">
-                      <ExerciseMedia
-                        key={`${exercise.id}-${exercise.diagram}`}
-                        diagram={exercise.diagram}
-                        name={exercise.name}
-                        diagramLabel={copy.diagramLabel}
-                        moveHint={look.moveHint}
-                        walkHint={look.walkHint}
-                        bikeHint={look.bikeHint}
-                      />
-                      <div>
+                      <div className="vlv-exercise-copy">
                         <h4>{exercise.name}</h4>
                         <dl>
                           <div><dt>{copy.sets}</dt><dd>{dose.sets}</dd></div>
@@ -321,6 +312,15 @@ export function ProtocolStudio({
                         {dose.reasons.includes("sleep") ? <p className="vlv-adjust">{copy.dossier.adjustSleep}</p> : null}
                         {dose.reasons.includes("bmi") ? <p className="vlv-adjust">{copy.dossier.adjustBmi}</p> : null}
                       </div>
+                      <ExerciseMedia
+                        key={`${exercise.id}-${exercise.diagram}`}
+                        diagram={exercise.diagram}
+                        name={exercise.name}
+                        diagramLabel={copy.diagramLabel}
+                        moveHint={look.moveHint}
+                        walkHint={look.walkHint}
+                        bikeHint={look.bikeHint}
+                      />
                     </div>
                     );
                   })}

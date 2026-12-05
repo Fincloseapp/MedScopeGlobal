@@ -2,9 +2,9 @@
  * ViaLongeVita-only static overlays (protocol photo sheets, icons, inzerce).
  * Routes are limited to vialongevita.com — never medscopeglobal.com.
  *
- * Note: vialongevita-pay previously owned cs*/en* and stole query-string
- * requests from more specific static routes (CF 1101 / old Flow HTML). Pay
- * routes are now narrowed; protokoly* wildcards stay on this worker.
+ * Note: vialongevita-pay previously owned broad cs/en wildcards and stole
+ * query-string requests from more specific static routes (CF 1101 / old Flow).
+ * Pay routes are now narrowed; protokoly wildcards stay on this worker.
  */
 export default {
   async fetch(request, env) {
@@ -74,7 +74,7 @@ export default {
       return new Response(res.body, { status: 200, headers });
     } catch (err) {
       const msg = err && err.message ? String(err.message) : "worker error";
-      return new Response(`vlv-static: ${msg}`, {
+      return new Response("vlv-static: " + msg, {
         status: 500,
         headers: {
           "content-type": "text/plain; charset=utf-8",

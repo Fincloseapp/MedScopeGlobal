@@ -159,14 +159,11 @@ public static class ProtocolSheetCropper {
       var log = new System.Text.StringBuilder();
       log.AppendLine("Sheet: " + Path.GetFileName(sheetPath));
 
+      // Heroes only — never overwrite day-sheet 1–4 phase crops.
       for (int c = 0; c < 4; c++) {
         var rect = PanelAwareRect(buf, stride, colX0[c], topY0, colX1[c], topY1);
-        // Emit as hero single + duplicate into 1..4 so aliases stay valid.
         string hero = Path.Combine(destDir, topIds[c] + "-panel.jpg");
         SaveFitted(work, rect, hero);
-        for (int s = 1; s <= 4; s++) {
-          File.Copy(hero, Path.Combine(destDir, string.Format("{0}-{1}.jpg", topIds[c], s)), true);
-        }
         log.AppendFormat("  Top {0} -> {1} {2}x{3}\n", c + 1, topIds[c], rect.Width, rect.Height);
       }
 
@@ -180,18 +177,12 @@ public static class ProtocolSheetCropper {
           string bikeHero = Path.Combine(destDir, "zone2-bike.jpg");
           SaveFitted(work, walkRect, walkHero);
           SaveFitted(work, bikeRect, bikeHero);
-          for (int s = 1; s <= 4; s++) {
-            File.Copy(walkHero, Path.Combine(destDir, string.Format("zone2-walk-{0}.jpg", s)), true);
-          }
           log.AppendFormat("  Bot ZONE2 walk {0}x{1} bike {2}x{3}\n", walkRect.Width, walkRect.Height, bikeRect.Width, bikeRect.Height);
           continue;
         }
         var rect = PanelAwareRect(buf, stride, colX0[c], botY0, colX1[c], botY1);
         string hero = Path.Combine(destDir, id + "-panel.jpg");
         SaveFitted(work, rect, hero);
-        for (int s = 1; s <= 4; s++) {
-          File.Copy(hero, Path.Combine(destDir, string.Format("{0}-{1}.jpg", id, s)), true);
-        }
         log.AppendFormat("  Bot {0} -> {1} {2}x{3}\n", c + 1, id, rect.Width, rect.Height);
       }
       return log.ToString();
@@ -290,6 +281,18 @@ Add-Type -TypeDefinition $cs -ReferencedAssemblies System.Drawing
 $panels = Join-Path $SheetsDir 'male-panels-v1.jpg'
 if (-not (Test-Path $panels)) { $panels = Join-Path $SheetsDir 'part1.jpg' }
 Write-Output ([ProtocolSheetCropper]::ProcessMalePanels($panels, $DestDir))
+
+# Day 1 — legs/core 1–4 sequences (authoritative phases for squat..abduct)
+Write-Output ([ProtocolSheetCropper]::ProcessDaySheet(
+  (Join-Path $SheetsDir 'day1.jpg'), $DestDir,
+  [string[]]@('squat', 'hinge', 'bridge', 'calf', 'abduct')
+))
+
+# Day 2 — walk / thoracic 1–4 (skip bad abduct row; calf already from day1)
+Write-Output ([ProtocolSheetCropper]::ProcessDaySheet(
+  (Join-Path $SheetsDir 'day2.jpg'), $DestDir,
+  [string[]]@('zone2-walk', 'walk', 'thoracic', '', '')
+))
 
 # Day 3 — arms/grip 1–4 sequences
 Write-Output ([ProtocolSheetCropper]::ProcessDaySheet(
