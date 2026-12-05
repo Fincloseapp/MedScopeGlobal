@@ -31,25 +31,31 @@ const targets = [
 const STYLE_ID = "vlv-protocol-readable-gender";
 const GENDER_ID = "vlv-protocol-gender-boot";
 const SETTINGS_ID = "vlv-protocol-settings-boot";
-const QA_MARKER = "settings-boot-2026-12-05b";
+const QA_MARKER = "sheet-uniform-2026-12-05";
 
 const STYLE = `<style id="${STYLE_ID}">
 .vlv-exercise-copy h4{font-size:clamp(1.4rem,2.5vw,1.8rem)!important;line-height:1.2!important;color:#0f1419!important;font-weight:700!important}
 .vlv-exercise-copy p,.vlv-sheet-caption{font-size:clamp(1.1rem,2.1vw,1.28rem)!important;line-height:1.55!important;color:#121820!important;font-weight:600!important}
 .vlv-exercise-copy dt{color:#1a222b!important;font-size:.8rem!important;font-weight:700!important}
 .vlv-exercise-copy dd{font-size:1.08rem!important;color:#0f1419!important;font-weight:650!important}
-.vlv-sheet-frame{aspect-ratio:480/560!important;min-height:min(68vw,460px)!important}
-.vlv-sheet-img{object-fit:contain!important;object-position:center bottom!important;transform:scale(1.06);transform-origin:center bottom}
-.vlv-sheet-steps{align-items:end}
+.vlv-exercise-media .vlv-sheet-steps{display:grid!important;grid-template-columns:1fr 1fr!important;gap:.65rem!important;align-items:stretch!important}
+@media (min-width:720px){.vlv-exercise-media .vlv-sheet-steps{grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:.72rem!important}}
+.vlv-exercise-media .vlv-sheet-step{min-width:0!important;display:flex!important;flex-direction:column!important}
+.vlv-exercise-media .vlv-sheet-frame{aspect-ratio:520/560!important;width:100%!important;height:auto!important;min-height:0!important;max-height:none!important;border-radius:12px!important;overflow:hidden!important;background:linear-gradient(180deg,#fbf8f2 0%,#efe8dc 100%)!important;border:1px solid rgba(28,20,12,.12)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.75),0 10px 22px rgba(28,20,12,.07)!important}
+.vlv-exercise-media .vlv-sheet-frame.is-hero{max-width:min(100%,320px)!important;margin-inline:0!important}
+.vlv-exercise-media .vlv-sheet-img{display:block!important;width:100%!important;height:100%!important;object-fit:contain!important;object-position:center bottom!important;transform:none!important}
+.vlv-exercise-media .vlv-sheet-step-num{top:.45rem!important;left:.45rem!important;min-width:1.6rem!important;height:1.6rem!important;border-radius:.4rem!important;background:#1c140c!important;color:#f6f1e7!important;font-size:.88rem!important;font-weight:800!important;box-shadow:0 1px 2px rgba(0,0,0,.18)!important}
+.vlv-look-preview .vlv-sheet-frame,.vlv-look.is-collapsed .vlv-sheet-frame{max-width:11rem!important;min-height:0!important;aspect-ratio:520/560!important}
+.vlv-look-preview .vlv-sheet-img{transform:none!important}
 .vlv-dossier-photo-img{width:min(100%,280px)!important;height:auto!important;min-height:240px!important;object-fit:contain!important}
 html[data-vlv-gender="female"] .vlv-look-preview img{content:url("/assets/vialongevita/protocols/exercises/female/squat-panel.jpg")}
 .vlv-adjust{margin:.35rem 0 0;font:.9rem/1.4 system-ui,sans-serif;color:#5c4a32}
 .vlv-settings-live{margin:.75rem 0 0;padding:.65rem .75rem;border-left:3px solid #c9a227;background:#fbf7ef;font:.92rem/1.45 system-ui,sans-serif;color:#5c4a32}
 .vlv-dossier-sheet{margin-top:1.25rem}
 @media (max-width:640px){
-  .vlv-sheet-frame{min-height:min(88vw,420px)!important}
   .vlv-exercise-copy h4{font-size:1.35rem!important}
   .vlv-exercise-copy p,.vlv-sheet-caption{font-size:1.08rem!important}
+  .vlv-exercise-media .vlv-sheet-steps{gap:.55rem!important}
 }
 </style>`;
 
