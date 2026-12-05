@@ -37,9 +37,9 @@ const CS: AvatarCopy = {
   skins: { porcelain: "Světlá", warm: "Teplá", tan: "Opálená", deep: "Tmavá" },
   hairs: { blonde: "Blond", brown: "Hnědá", black: "Černá", auburn: "Zrzavá", silver: "Šedá" },
   outfits: { cream: "Krémová", sage: "Šalvěj", terracotta: "Terakota", slate: "Břidlice" },
-  moveHint: "A → B: plynulá animace techniky — sledujte postavení nohou a trupu.",
-  walkHint: "Plynulá chůze na místě — střídavé nohy a paže, ne skluz.",
-  bikeHint: "Plynulé šlapání v sedě — kruhové nohy, ruce na řídítkách.",
+  moveHint: "Kroky 1–4: sledujte postavení nohou, kolen a trupu na velkých panelech.",
+  walkHint: "Kroky 1–4 chůze: střídavé nohy a paže, od paty ke špičce.",
+  bikeHint: "Kolo: plynulé šlapání v sedě, ruce na řídítkách.",
 };
 
 const EN: AvatarCopy = {
@@ -57,9 +57,9 @@ const EN: AvatarCopy = {
   skins: { porcelain: "Fair", warm: "Warm", tan: "Tan", deep: "Deep" },
   hairs: { blonde: "Blonde", brown: "Brown", black: "Black", auburn: "Auburn", silver: "Silver" },
   outfits: { cream: "Cream", sage: "Sage", terracotta: "Terracotta", slate: "Slate" },
-  moveHint: "A → B: smooth technique loop — watch foot plant and torso line.",
-  walkHint: "Continuous in-place walk — alternating legs and arms, not a slide.",
-  bikeHint: "Continuous seated pedaling — circular feet, hands on the bars.",
+  moveHint: "Steps 1–4: watch feet, knees, and torso on the large panels.",
+  walkHint: "Steps 1–4 walking: alternating legs and arms, heel to toe.",
+  bikeHint: "Bike: smooth seated pedaling, hands on the bars.",
 };
 
 const DE: AvatarCopy = {
@@ -78,9 +78,9 @@ const DE: AvatarCopy = {
   skins: { porcelain: "Hell", warm: "Warm", tan: "Gebräunt", deep: "Dunkel" },
   hairs: { blonde: "Blond", brown: "Braun", black: "Schwarz", auburn: "Rotbraun", silver: "Grau" },
   outfits: { cream: "Creme", sage: "Salbei", terracotta: "Terrakotta", slate: "Schiefer" },
-  moveHint: "A → B: flüssige Technikschleife — Füße und Rumpf im Blick behalten.",
-  walkHint: "Durchgehendes Gehen auf der Stelle — wechselnde Beine und Arme, kein Gleiten.",
-  bikeHint: "Durchgehendes Treten im Sitzen — kreisende Füße, Hände am Lenker.",
+  moveHint: "Schritte 1–4: Füße, Knie und Rumpf auf den großen Panels beachten.",
+  walkHint: "Schritte 1–4 Gehen: wechselnde Beine und Arme, von der Ferse zur Zehe.",
+  bikeHint: "Rad: ruhiges Treten im Sitzen, Hände am Lenker.",
 };
 
 const SK: AvatarCopy = {
@@ -99,9 +99,9 @@ const SK: AvatarCopy = {
   skins: { porcelain: "Svetlá", warm: "Teplá", tan: "Opálená", deep: "Tmavá" },
   hairs: { blonde: "Blond", brown: "Hnedá", black: "Čierna", auburn: "Hrdzavá", silver: "Sivá" },
   outfits: { cream: "Krémová", sage: "Šalvia", terracotta: "Terakota", slate: "Bridlica" },
-  moveHint: "A → B: plynulá animácia techniky — sledujte postavenie nôh a trupu.",
-  walkHint: "Plynulá chôdza na mieste — striedavé nohy a ruky, nie šmyk.",
-  bikeHint: "Plynulé šliapanie v sede — kruhové nohy, ruky na riadidlách.",
+  moveHint: "Kroky 1–4: sledujte postavenie nôh, kolien a trupu na veľkých paneloch.",
+  walkHint: "Kroky 1–4 chôdze: striedavé nohy a ruky, od päty k špičke.",
+  bikeHint: "Bicykel: plynulé šliapanie v sede, ruky na riadidlách.",
 };
 
 const PACKS: Record<MagazineLang, AvatarCopy> = { cs: CS, en: EN, de: DE, sk: SK };

@@ -3,47 +3,57 @@ import type { DiagramId } from "@/lib/protocols/build";
 const BASE = "/assets/vialongevita/protocols/exercises";
 
 export type ExerciseSheet = {
-  /** Primary instructional strip (4-phase photo/render sequence). */
-  src: string;
-  /** Optional second strip (e.g. bike, side-lying, front balance). */
-  altSrc?: string;
+  /** Four large phase panels (steps 1–4). */
+  phases: [string, string, string, string];
+  /** Optional alternate sequence (e.g. side-lying abduct, front balance). */
+  altPhases?: [string, string, string, string];
   altLabel?: string;
+  /** Single large panel when there is no 1–4 sequence (e.g. bike). */
+  single?: string;
+  singleLabel?: string;
 };
 
+function phases(id: string): [string, string, string, string] {
+  return [`${BASE}/${id}-1.jpg`, `${BASE}/${id}-2.jpg`, `${BASE}/${id}-3.jpg`, `${BASE}/${id}-4.jpg`];
+}
+
 /**
- * Source-of-truth crops from day1–4 photo-seq + zone2 bike panel.
- * These replace Flow SVG stick figures on protokoly cards.
+ * Large per-step crops from day1–4 photo-seq sheets.
+ * Cards render a 2×2 grid with step labels — not tiny panoramic strips.
  */
 export const EXERCISE_SHEETS: Record<DiagramId, ExerciseSheet> = {
-  squat: { src: `${BASE}/squat.jpg` },
-  hinge: { src: `${BASE}/hinge.jpg` },
-  bridge: { src: `${BASE}/bridge.jpg` },
-  calf: { src: `${BASE}/calf.jpg` },
-  abduct: { src: `${BASE}/abduct.jpg`, altSrc: `${BASE}/abduct-alt.jpg`, altLabel: "vleže" },
-  zone2: {
-    src: `${BASE}/zone2-walk.jpg`,
-    altSrc: `${BASE}/zone2-bike.jpg`,
-    altLabel: "kolo",
+  squat: { phases: phases("squat") },
+  hinge: { phases: phases("hinge") },
+  bridge: { phases: phases("bridge") },
+  calf: { phases: phases("calf") },
+  abduct: {
+    phases: phases("abduct"),
+    altPhases: phases("abduct-alt"),
+    altLabel: "vleže",
   },
-  walk: { src: `${BASE}/walk.jpg` },
-  thoracic: { src: `${BASE}/thoracic.jpg` },
-  press: { src: `${BASE}/press.jpg` },
-  row: { src: `${BASE}/row.jpg` },
-  wallslide: { src: `${BASE}/wallslide.jpg` },
-  grip: { src: `${BASE}/grip.jpg` },
-  carry: { src: `${BASE}/carry.jpg` },
-  catcamel: { src: `${BASE}/catcamel.jpg` },
-  bird: { src: `${BASE}/bird.jpg` },
-  deadbug: { src: `${BASE}/deadbug.jpg` },
+  zone2: {
+    phases: phases("zone2-walk"),
+    single: `${BASE}/zone2-bike.jpg`,
+    singleLabel: "kolo",
+  },
+  walk: { phases: phases("walk") },
+  thoracic: { phases: phases("thoracic") },
+  press: { phases: phases("press") },
+  row: { phases: phases("row") },
+  wallslide: { phases: phases("wallslide") },
+  grip: { phases: phases("grip") },
+  carry: { phases: phases("carry") },
+  catcamel: { phases: phases("catcamel") },
+  bird: { phases: phases("bird") },
+  deadbug: { phases: phases("deadbug") },
   balance: {
-    src: `${BASE}/balance.jpg`,
-    altSrc: `${BASE}/balance-front.jpg`,
+    phases: phases("balance"),
+    altPhases: phases("balance-front"),
     altLabel: "zepředu",
   },
-  // Closest instructional strips for variants not on the day sheets.
-  interval: { src: `${BASE}/walk.jpg` },
-  sitstand: { src: `${BASE}/squat.jpg` },
-  ankle: { src: `${BASE}/calf.jpg` },
+  interval: { phases: phases("walk") },
+  sitstand: { phases: phases("squat") },
+  ankle: { phases: phases("calf") },
 };
 
 export function sheetFor(diagram: DiagramId): ExerciseSheet {

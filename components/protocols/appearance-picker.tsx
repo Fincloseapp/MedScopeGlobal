@@ -12,7 +12,7 @@ import { avatarCopy } from "@/lib/protocols/avatar-copy";
 import type { ProtocolGender } from "@/lib/protocols/build";
 import "./exercise-sheets.css";
 
-const PREVIEW_SRC = "/assets/vialongevita/protocols/exercises/squat.jpg";
+const PREVIEW_SRC = "/assets/vialongevita/protocols/exercises/squat-3.jpg";
 
 export function AppearancePicker({
   locale,
@@ -86,8 +86,8 @@ export function AppearancePicker({
             <Image
               src={PREVIEW_SRC}
               alt={copy.title}
-              width={1408}
-              height={156}
+              width={520}
+              height={560}
               className="vlv-sheet-img"
               unoptimized
             />
@@ -132,8 +132,8 @@ export function AppearancePicker({
           <Image
             src={PREVIEW_SRC}
             alt={copy.title}
-            width={1408}
-            height={156}
+            width={520}
+            height={560}
             className="vlv-sheet-img"
             unoptimized
           />
