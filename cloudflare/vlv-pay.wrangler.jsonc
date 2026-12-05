@@ -1,0 +1,289 @@
+{
+  "name": "vialongevita-pay",
+  "main": "vlv-pay.js",
+  "compatibility_date": "2026-10-31",
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
+  "workers_dev": false,
+  "observability": {
+    "enabled": true
+  },
+  "services": [
+    {
+      "binding": "MAGAZINE",
+      "service": "medscopeglobal"
+    }
+  ],
+  "kv_namespaces": [
+    {
+      "binding": "ACCESS",
+      "id": "0e5c7cf9bbfc4d1aa1b7716e580804b3"
+    }
+  ],
+  "triggers": {
+    "crons": [
+      "15 7 1 * *"
+    ]
+  },
+  "routes": [
+    {
+      "pattern": "vialongevita.com/api/vlv/*",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "www.vialongevita.com/api/vlv/*",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "vialongevita.com/api/checkout/*",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "www.vialongevita.com/api/checkout/*",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "vialongevita.com/api/newsletter/*",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "www.vialongevita.com/api/newsletter/*",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "vialongevita.com/cs*",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "vialongevita.com/en*",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "www.vialongevita.com/cs*",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "www.vialongevita.com/en*",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "vialongevita.com/cs/predplatne*",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "vialongevita.com/cs/dopis*",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "vialongevita.com/cs/ucet*",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "vialongevita.com/cs/prihlaseni*",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "vialongevita.com/cs/odhlasit*",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "vialongevita.com/cs/zapomenute-heslo*",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "vialongevita.com/cs/nove-heslo*",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "vialongevita.com/cs/pruvodce*",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "vialongevita.com/cs/terms*",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "vialongevita.com/cs/privacy*",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "vialongevita.com/cs/article*",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "vialongevita.com/cs/clanek*",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "vialongevita.com/cs/clanky*",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "www.vialongevita.com/cs/article*",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "vialongevita.com/cs/redakce*",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "vialongevita.com/cs/magazin*",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "vialongevita.com/en/predplatne*",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "vialongevita.com/en/dopis*",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "vialongevita.com/en/account*",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "vialongevita.com/en/login*",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "vialongevita.com/en/logout*",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "vialongevita.com/en/forgot-password*",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "vialongevita.com/en/new-password*",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "vialongevita.com/en/guide*",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "vialongevita.com/en/terms*",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "vialongevita.com/en/privacy*",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "vialongevita.com/en/article*",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "vialongevita.com/en/articles*",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "vialongevita.com/en/magazine*",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "www.vialongevita.com/cs/predplatne*",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "www.vialongevita.com/en/predplatne*",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "vialongevita.com/sk/predplatne*",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "vialongevita.com/pl/predplatne*",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "vialongevita.com/de/predplatne*",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "vialongevita.com/en-us/predplatne*",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "www.vialongevita.com/sk/predplatne*",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "www.vialongevita.com/pl/predplatne*",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "www.vialongevita.com/de/predplatne*",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "www.vialongevita.com/en-us/predplatne*",
+      "zone_name": "vialongevita.com"
+    },
+
+    {
+      "pattern": "vialongevita.com/podminky",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "vialongevita.com/ochrana-udaju",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "vialongevita.com/ochrana-soukromi",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "vialongevita.com/terms",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "vialongevita.com/privacy",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "vialongevita.com/vop",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "vialongevita.com/gdpr",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "www.vialongevita.com/podminky",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "www.vialongevita.com/ochrana-udaju",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "www.vialongevita.com/ochrana-soukromi",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "www.vialongevita.com/terms",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "www.vialongevita.com/privacy",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "www.vialongevita.com/vop",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "www.vialongevita.com/gdpr",
+      "zone_name": "vialongevita.com"
+    }
+  ],
+  "send_email": [
+    {
+      "name": "EMAIL"
+    }
+  ]
+}

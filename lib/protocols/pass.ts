@@ -13,11 +13,15 @@ export type ProtocolPass = {
 };
 
 function passSecret(): string {
+  // Prefer a dedicated secret; otherwise the Stripe secret key so cookies set by
+  // vialongevita-pay (VLV_STRIPE_SECRET_KEY) validate on MagAZINE SSR.
   return (
     process.env.PROTOCOL_PASS_SECRET ||
+    process.env.VLV_STRIPE_SECRET_KEY ||
+    process.env.STRIPE_SECRET_KEY ||
+    process.env.VLV_STRIPE_WEBHOOK_SECRET ||
     process.env.STRIPE_WEBHOOK_SECRET ||
     process.env.CRON_SECRET ||
-    process.env.STRIPE_SECRET_KEY ||
     ""
   ).trim();
 }
