@@ -1,33 +1,43 @@
 "use client";
 
-import { FlowFigure } from "@/components/protocols/flow-figure";
-import type { DiagramId, ProtocolGender } from "@/lib/protocols/build";
-import type { FlowAvatar } from "@/lib/protocols/avatar";
-import { FIGURE_ALT, FIGURE_CLIPS, type LocomotionKind } from "@/lib/protocols/figure-poses";
+import Image from "next/image";
+import type { DiagramId } from "@/lib/protocols/build";
+import { sheetFor } from "@/lib/protocols/exercise-sheets";
+import "./exercise-sheets.css";
 
-function locomotionOf(diagram: DiagramId, variant: "main" | "alt"): LocomotionKind | undefined {
-  const clip = (variant === "alt" ? FIGURE_ALT[diagram] : undefined) ?? FIGURE_CLIPS[diagram];
-  return clip?.locomotion;
-}
-
-function hintFor(
-  diagram: DiagramId,
-  variant: "main" | "alt",
-  moveHint: string,
-  walkHint: string,
-  bikeHint: string
-): string {
-  const kind = locomotionOf(diagram, variant);
-  if (kind === "walk") return walkHint;
-  if (kind === "bike") return bikeHint;
-  return moveHint;
+function SheetFigure({
+  src,
+  label,
+  hint,
+  badge,
+}: {
+  src: string;
+  label: string;
+  hint?: string;
+  badge?: string;
+}) {
+  return (
+    <figure className="vlv-sheet-figure" data-diagram-sheet="1">
+      {badge ? <span className="vlv-sheet-badge">{badge}</span> : null}
+      <div className="vlv-sheet-frame">
+        <Image
+          src={src}
+          alt={label}
+          width={1408}
+          height={156}
+          className="vlv-sheet-img"
+          sizes="(max-width: 720px) 100vw, 640px"
+          unoptimized
+        />
+      </div>
+      {hint ? <figcaption>{hint}</figcaption> : null}
+    </figure>
+  );
 }
 
 export function ExerciseMedia({
   diagram,
   name,
-  gender,
-  avatar,
   diagramLabel,
   moveHint,
   walkHint,
@@ -35,41 +45,34 @@ export function ExerciseMedia({
 }: {
   diagram: DiagramId;
   name: string;
-  gender: ProtocolGender;
-  avatar: FlowAvatar;
+  /** Kept for call-site compatibility; sheets are gender-agnostic instructional photos. */
+  gender?: string;
+  avatar?: unknown;
   diagramLabel: string;
   moveHint: string;
   walkHint: string;
   bikeHint: string;
 }) {
+  const sheet = sheetFor(diagram);
   const label = `${diagramLabel}: ${name}`;
-  if (!FIGURE_ALT[diagram]) {
-    return (
-      <FlowFigure
-        diagram={diagram}
-        avatar={avatar}
-        gender={gender}
-        label={label}
-        hint={hintFor(diagram, "main", moveHint, walkHint, bikeHint)}
-      />
-    );
+  const mainHint =
+    diagram === "zone2" || diagram === "walk" || diagram === "interval" || diagram === "carry"
+      ? walkHint
+      : moveHint;
+
+  if (!sheet.altSrc) {
+    return <SheetFigure src={sheet.src} label={label} hint={mainHint} />;
   }
+
+  const altHint = diagram === "zone2" ? bikeHint : mainHint;
   return (
-    <div className="vlv-flow-duo">
-      <FlowFigure
-        diagram={diagram}
-        avatar={avatar}
-        gender={gender}
-        label={label}
-        hint={hintFor(diagram, "main", moveHint, walkHint, bikeHint)}
-      />
-      <FlowFigure
-        diagram={diagram}
-        avatar={avatar}
-        gender={gender}
-        label={label}
-        hint={hintFor(diagram, "alt", moveHint, walkHint, bikeHint)}
-        variant="alt"
+    <div className="vlv-sheet-duo" data-diagram={diagram}>
+      <SheetFigure src={sheet.src} label={label} hint={mainHint} badge={diagram === "zone2" ? "chůze" : undefined} />
+      <SheetFigure
+        src={sheet.altSrc}
+        label={`${label} (${sheet.altLabel ?? "alt"})`}
+        hint={altHint}
+        badge={sheet.altLabel}
       />
     </div>
   );

@@ -285,11 +285,9 @@ export function ProtocolStudio({
                     return (
                     <div key={exercise.id} className="vlv-exercise">
                       <ExerciseMedia
-                        key={`${exercise.id}-${avatar.gender}-${selection.gender}-${avatar.skin}-${avatar.hair}-${avatar.outfit}`}
+                        key={`${exercise.id}-${exercise.diagram}`}
                         diagram={exercise.diagram}
                         name={exercise.name}
-                        gender={avatar.gender || selection.gender}
-                        avatar={{ ...avatar, gender: avatar.gender || selection.gender }}
                         diagramLabel={copy.diagramLabel}
                         moveHint={look.moveHint}
                         walkHint={look.walkHint}

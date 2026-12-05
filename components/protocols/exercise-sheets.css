@@ -1,0 +1,61 @@
+/* Photo/render instructional strips — replaces Flow SVG stick figures. */
+
+.vlv-sheet-figure {
+  margin: 0;
+  position: relative;
+}
+
+.vlv-sheet-figure.is-mini .vlv-sheet-frame {
+  max-width: 220px;
+}
+
+.vlv-sheet-frame {
+  overflow: hidden;
+  border-radius: 12px;
+  background: #fff;
+  border: 1px solid #e2e8ee;
+}
+
+.vlv-sheet-img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.vlv-sheet-figure figcaption {
+  margin: 0.4rem 0 0;
+  font-size: 0.78rem;
+  line-height: 1.35;
+  color: #4a5560;
+}
+
+.vlv-sheet-badge {
+  position: absolute;
+  z-index: 1;
+  top: 0.45rem;
+  left: 0.45rem;
+  padding: 0.15rem 0.45rem;
+  border-radius: 999px;
+  background: rgba(36, 48, 58, 0.82);
+  color: #f7fafc;
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.vlv-sheet-duo {
+  display: grid;
+  gap: 0.65rem;
+}
+
+@media (min-width: 720px) {
+  .vlv-sheet-duo {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+/* Hide legacy Flow SVG if any residual markup appears. */
+.vlv-exercise .vlv-flow-figure {
+  display: none !important;
+}
