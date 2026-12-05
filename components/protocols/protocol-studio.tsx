@@ -313,9 +313,10 @@ export function ProtocolStudio({
                         {dose.reasons.includes("bmi") ? <p className="vlv-adjust">{copy.dossier.adjustBmi}</p> : null}
                       </div>
                       <ExerciseMedia
-                        key={`${exercise.id}-${exercise.diagram}`}
+                        key={`${exercise.id}-${exercise.diagram}-${selection.gender}`}
                         diagram={exercise.diagram}
                         name={exercise.name}
+                        gender={selection.gender}
                         diagramLabel={copy.diagramLabel}
                         moveHint={look.moveHint}
                         walkHint={look.walkHint}
