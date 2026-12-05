@@ -481,7 +481,219 @@ button,.btn{display:inline-block;margin-top:1rem;background:#1c140c;color:#fbf7e
 <p class="muted"><a href="${login}">${cs ? "Už mám předplatné — přihlásit se" : "I already subscribe — sign in"}</a> · <a href="/${locale}">${cs ? "Zpět na časopis" : "Back to magazine"}</a></p>
 </main></body></html>`;
   // Cacheable edge shell — conversion path must stay off MagAZINE OpenNext.
-  return htmlResponse(body, { "x-vlv-gate": "subscribe", "x-vlv-pay": "stabilize-8370" }, { cacheable: true });
+  return htmlResponse(body, { "x-vlv-gate": "subscribe", "x-vlv-pay": "growth-health-8bf2" }, { cacheable: true });
+}
+
+/** Magazine legal shells — keep ViaLongeVita copy on-host (no MedScopeGlobal body / no MSG redirects). */
+function legalPage(locale, kind) {
+  const cs = locale !== "en";
+  const isTerms = kind === "terms";
+  const path = isTerms ? "terms" : "privacy";
+  const title = isTerms
+    ? cs
+      ? "Obchodní podmínky"
+      : "Terms of use"
+    : cs
+      ? "Ochrana soukromí"
+      : "Privacy policy";
+  const entity = "Al Synaptica Research Institute s.r.o., IČO 06024963";
+  const mail = "info@vialongevita.com";
+  const bodyCsTerms = `
+<h1>Obchodní podmínky</h1>
+<p class="muted">Platí pro magazín <strong>ViaLongeVita</strong> na <strong>vialongevita.com</strong>.</p>
+<h2>1. Provozovatel</h2>
+<p>Provozovatelem je ${entity}. Kontakt: <a href="mailto:${mail}">${mail}</a>.</p>
+<h2>2. Služba</h2>
+<p>ViaLongeVita je vzdělávací magazín o spánku, pohybu, výživě a zdravém stárnutí. Texty nenahrazují vyšetření ani léčbu lékařem.</p>
+<h2>3. Předplatné a platby</h2>
+<p>Začátek článků (asi 25&nbsp;%) je zdarma. Celé čtení otevírá předplatné Redakce na e-mailu z pokladny (max. 2 zařízení) nebo platba za jeden článek. Platby zpracovává Stripe. Předplatné můžete zrušit v účtu.</p>
+<ul>
+<li>Měsíčně: 25&nbsp;Kč</li>
+<li>Ročně: 250&nbsp;Kč</li>
+</ul>
+<h2>4. Odpovědnost</h2>
+<p>Obsah slouží ke vzdělávání. Provozovatel nenese odpovědnost za rozhodnutí učiněná jen na základě textů na webu. Při bolesti, závrati nebo tíži na hrudi přestaňte a vyhledejte lékařskou pomoc.</p>
+<h2>5. Kontakt</h2>
+<p>Dotazy a reklamace: <a href="mailto:${mail}">${mail}</a>.</p>`;
+  const bodyEnTerms = `
+<h1>Terms of use</h1>
+<p class="muted">These terms apply to the <strong>ViaLongeVita</strong> magazine on <strong>vialongevita.com</strong>.</p>
+<h2>1. Publisher</h2>
+<p>Operated by ${entity}. Contact: <a href="mailto:${mail}">${mail}</a>.</p>
+<h2>2. Service</h2>
+<p>ViaLongeVita is an educational magazine about sleep, movement, nutrition, and healthy aging. It does not replace medical examination or treatment.</p>
+<h2>3. Subscriptions and payments</h2>
+<p>About 25% of each article is free. Full reading opens with an Editorial subscription tied to the checkout e-mail (max 2 devices) or a one-article payment. Payments are processed by Stripe. You can cancel in your account.</p>
+<ul>
+<li>Monthly: 25&nbsp;CZK</li>
+<li>Yearly: 250&nbsp;CZK</li>
+</ul>
+<h2>4. Liability</h2>
+<p>Content is educational only. The publisher is not liable for decisions made solely from website text. Stop and seek care if you have sharp pain, dizziness, or chest pressure.</p>
+<h2>5. Contact</h2>
+<p>Questions: <a href="mailto:${mail}">${mail}</a>.</p>`;
+  const bodyCsPrivacy = `
+<h1>Ochrana soukromí</h1>
+<p class="muted">Informace o zpracování údajů pro <strong>ViaLongeVita</strong> (vialongevita.com).</p>
+<h2>1. Správce</h2>
+<p>Správcem je ${entity}. Kontakt: <a href="mailto:${mail}">${mail}</a>.</p>
+<h2>2. Co zpracováváme</h2>
+<ul>
+<li>E-mail při odběru newsletteru nebo předplatném</li>
+<li>Údaje o předplatném a platbě (Stripe — čísla karet neukládáme)</li>
+<li>Technické logy potřebné pro provoz a bezpečnost</li>
+</ul>
+<h2>3. Účel</h2>
+<p>Doručení magazínu a průvodců, správa předplatného, odpovědi na dotazy a provoz webu. Newsletter lze odhlásit v každém vydání.</p>
+<h2>4. Příjemci</h2>
+<p>Supabase (účet a data), Stripe (platby), Cloudflare (hosting). Neprodáváme kontakty třetím stranám pro jejich marketing.</p>
+<h2>5. Práva</h2>
+<p>Máte právo na přístup, opravu, výmaz a omezení zpracování. Pište na <a href="mailto:${mail}">${mail}</a>.</p>`;
+  const bodyEnPrivacy = `
+<h1>Privacy policy</h1>
+<p class="muted">How <strong>ViaLongeVita</strong> (vialongevita.com) processes personal data.</p>
+<h2>1. Controller</h2>
+<p>Controller: ${entity}. Contact: <a href="mailto:${mail}">${mail}</a>.</p>
+<h2>2. What we process</h2>
+<ul>
+<li>E-mail for newsletter or subscription</li>
+<li>Subscription and payment metadata (Stripe — we do not store card numbers)</li>
+<li>Technical logs needed to run and secure the site</li>
+</ul>
+<h2>3. Purpose</h2>
+<p>Delivering magazine content and guides, managing subscriptions, answering requests, and operating the site. You can unsubscribe from every issue.</p>
+<h2>4. Recipients</h2>
+<p>Supabase (accounts/data), Stripe (payments), Cloudflare (hosting). We do not sell contacts for third-party marketing.</p>
+<h2>5. Rights</h2>
+<p>You may request access, correction, deletion, or restriction. Write to <a href="mailto:${mail}">${mail}</a>.</p>`;
+  const inner = isTerms ? (cs ? bodyCsTerms : bodyEnTerms) : cs ? bodyCsPrivacy : bodyEnPrivacy;
+  const html = `<!DOCTYPE html><html lang="${locale}"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>${title} | ViaLongeVita</title>
+<meta name="robots" content="index,follow"/>
+<link rel="canonical" href="https://vialongevita.com/${locale}/${path}"/>
+<style>
+body{margin:0;background:#f7f1e6;color:#1c140c;font:1.05rem/1.55 Georgia,"Times New Roman",serif}
+main{max-width:40rem;margin:0 auto;padding:2.5rem 1.25rem 3.5rem}
+h1{font:700 clamp(1.6rem,4vw,2.1rem)/1.15 Georgia,serif;margin:0 0 1rem}
+h2{font:700 1.1rem/1.3 Georgia,serif;margin:1.6rem 0 .55rem}
+p,li{margin:0 0 .75rem}
+ul{padding-left:1.2rem;margin:0 0 1rem}
+a{color:#1c140c}
+.muted{font:.9rem/1.45 system-ui,sans-serif;color:#5c4d3a}
+.nav{font:.85rem/1.4 system-ui,sans-serif;margin:0 0 1.5rem}
+</style></head><body><main data-vlv-legal="${kind}">
+<p class="nav"><a href="/${locale}">ViaLongeVita</a> · <a href="/${locale}/terms">${cs ? "Podmínky" : "Terms"}</a> · <a href="/${locale}/privacy">${cs ? "Soukromí" : "Privacy"}</a></p>
+${inner}
+<p class="muted"><a href="/${locale}">${cs ? "Zpět na časopis" : "Back to magazine"}</a></p>
+</main></body></html>`;
+  return htmlResponse(html, { "x-vlv-gate": "legal", "x-vlv-pay": "growth-health-8bf2" }, { cacheable: true });
+}
+
+/** Lead magnet — „Pět návyků“ / Five habits. Avoid MagAZINE OpenNext 1101. */
+function guidePage(locale, newsletterStatus = "") {
+  const cs = locale !== "en";
+  const title = cs ? "Pět návyků pro spánek a zdravé roky" : "Five habits for sleep and healthy years";
+  const notice =
+    newsletterStatus === "ok"
+      ? `<p class="ok">${cs ? "Díky — průvodce máte výše; upozornění na číslo pošleme na e-mail." : "Thanks — the guide is above; we will e-mail the next issue note."}</p>`
+      : newsletterStatus === "dup"
+        ? `<p class="ok">${cs ? "Tento e-mail už v seznamu je." : "This e-mail is already on the list."}</p>`
+        : newsletterStatus === "invalid"
+          ? `<p class="err">${cs ? "Zadejte platný e-mail." : "Enter a valid e-mail."}</p>`
+          : newsletterStatus === "err"
+            ? `<p class="err">${cs ? "Odeslání teď selhalo. Zkuste to znovu, nebo napište na info@vialongevita.com." : "Submit failed. Try again, or write to info@vialongevita.com."}</p>`
+            : "";
+  const habits = cs
+    ? [
+        ["Stejné ráno", "Vstávejte v podobný čas i o víkendu — hodiny těla řídí denní rytmus spíš než večerní tipy z reklamy."],
+        ["Tma a klid před spaním", "Ložnici nechte tmavší a chladnější; obrazovku odložte asi hodinu před spaním."],
+        ["Denní pohyb", "Choďte většinu dní. Po 65 přidejte sílu a rovnováhu — stačí stání u kuchyňské linky."],
+        ["Jídlo bez zázraků", "Na talíř dejte bílkovinu, zeleninu sezóny a celozrnnou přílohu. Doplněk není oběd."],
+        ["Hranice stresu", "Nastavte jednu pevnou hranici (vypnutí práce nebo notifikací). Když úzkost trvá týdny, patří k lékaři."],
+      ]
+    : [
+        ["Steady mornings", "Wake at a similar time even on weekends — body clocks follow mornings more than late-night tips."],
+        ["Dark and quiet before bed", "Keep the bedroom darker and cooler; put screens away about an hour before sleep."],
+        ["Daily movement", "Walk most days. After 65, add strength and balance — standing at a kitchen counter counts."],
+        ["Food without miracles", "Build plates around protein, seasonal vegetables, and whole grains. A supplement is not lunch."],
+        ["One stress boundary", "Set one firm boundary (work shutdown or notifications). If anxiety lasts for weeks, see a clinician."],
+      ];
+  const list = habits
+    .map(
+      ([h, p], i) =>
+        `<li><strong>${i + 1}. ${h}</strong><p>${p}</p></li>`
+    )
+    .join("");
+  const html = `<!DOCTYPE html><html lang="${locale}"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>${title} | ViaLongeVita</title>
+<meta name="description" content="${cs ? "Stručný průvodce ViaLongeVita bez zázračných doplňků." : "A short ViaLongeVita guide without miracle supplements."}"/>
+<meta name="robots" content="index,follow"/>
+<link rel="canonical" href="https://vialongevita.com/${locale}/${cs ? "pruvodce" : "guide"}"/>
+<style>
+body{margin:0;background:#f7f1e6;color:#1c140c;font:1.05rem/1.55 Georgia,"Times New Roman",serif}
+main{max-width:40rem;margin:0 auto;padding:2.5rem 1.25rem 3.5rem}
+h1{font:700 clamp(1.55rem,4vw,2.05rem)/1.15 Georgia,serif;margin:0 0 1rem}
+p{margin:0 0 .85rem}
+ol{padding-left:1.2rem;margin:0 0 1.25rem}
+li{margin:0 0 1rem}
+li p{margin:.35rem 0 0;color:#3a2f22}
+.btn{display:inline-block;margin-top:.4rem;background:#1c140c;color:#fbf7ef;border:0;padding:.85rem 1.1rem;font:700 .95rem/1.2 system-ui,sans-serif;text-decoration:none}
+.muted{font:.85rem/1.45 system-ui,sans-serif;color:#5c4d3a}
+.box{margin:1.25rem 0;padding:1rem 1.1rem;background:#fbf7ef;border:1px solid #eadfce}
+.ok{margin:0 0 1rem;padding:.7rem .85rem;background:#f3ecdf;border-left:3px solid #8a6a2f}
+.err{margin:0 0 1rem;padding:.7rem .85rem;background:#f8e8e4;border-left:3px solid #8a3b2f}
+</style></head><body><main data-vlv-guide="1">
+<p class="muted"><a href="/${locale}">ViaLongeVita</a> · ${cs ? "Průvodce čtenáře" : "Reader guide"}</p>
+<h1>${title}</h1>
+${notice}
+<p>${cs ? "Stručný přehled bez doplňků. Uložte si stránku; e-mail nechte jen pokud chcete upozornění na další číslo." : "A short overview without supplements. Bookmark the page; leave e-mail only if you want the next issue note."}</p>
+<ol>${list}</ol>
+<div class="box">
+<p><strong>${cs ? "Další číslo e-mailem" : "Next issue by e-mail"}</strong></p>
+<form method="post" action="/api/newsletter/subscribe">
+<input type="hidden" name="locale" value="${locale}"/>
+<input type="hidden" name="source" value="pruvodce"/>
+<label class="muted" for="vlv-guide-email">${cs ? "Váš e-mail" : "Your e-mail"}</label>
+<p><input id="vlv-guide-email" name="email" type="email" required autocomplete="email" placeholder="name@email.cz" style="width:100%;max-width:22rem;box-sizing:border-box;padding:.75rem .8rem;border:1px solid #d9cbb6;background:#fffdf8;font:1rem/1.3 Georgia,serif"/></p>
+<button class="btn" type="submit">${cs ? "Chci upozornění" : "Notify me"}</button>
+</form>
+<p class="muted" style="margin-top:.85rem">${cs ? "Odhlášení je v každém vydání. Kontakt:" : "Unsubscribe is in every edition. Contact:"} <a href="mailto:info@vialongevita.com">info@vialongevita.com</a></p>
+</div>
+<p class="muted"><a href="/${locale}/predplatne">${cs ? "Předplatné Redakce" : "Editorial subscription"}</a> · <a href="/${locale}">${cs ? "Zpět na časopis" : "Back to magazine"}</a></p>
+</main></body></html>`;
+  return htmlResponse(html, { "x-vlv-gate": "guide", "x-vlv-pay": "growth-health-8bf2" }, { cacheable: true });
+}
+
+function localeFromAccept(request) {
+  const first = (request.headers.get("accept-language") || "cs").split(",")[0].trim().toLowerCase();
+  return first.startsWith("en") ? "en" : "cs";
+}
+
+/** Apex / alias paths that must stay on vialongevita.com (never medscopeglobal.com). */
+function magazineAliasTarget(path, request) {
+  const lower = path.toLowerCase();
+  const locale = localeFromAccept(request);
+  if (lower === "/podminky" || lower === "/vop" || lower === "/terms") return `/${locale}/terms`;
+  if (lower === "/ochrana-udaju" || lower === "/ochrana-soukromi" || lower === "/privacy" || lower === "/gdpr") {
+    return `/${locale}/privacy`;
+  }
+  if (lower === "/cs/podminky" || lower === "/cs/vop" || lower === "/cs/ochrana-udaju" || lower === "/cs/ochrana-soukromi") {
+    return lower.includes("ochrana") || lower.includes("soukrom") ? "/cs/privacy" : "/cs/terms";
+  }
+  if (lower === "/en/podminky" || lower === "/en/vop" || lower === "/en/ochrana-udaju" || lower === "/en/ochrana-soukromi" || lower === "/en/gdpr") {
+    return lower.includes("ochrana") || lower.includes("soukrom") || lower.includes("gdpr") || lower.includes("privacy")
+      ? "/en/privacy"
+      : "/en/terms";
+  }
+  if (lower === "/cs/lead-magnet" || lower === "/cs/platba") {
+    return lower.endsWith("platba") ? "/cs/predplatne" : "/cs/pruvodce";
+  }
+  if (lower === "/en/lead-magnet" || lower === "/en/platba") {
+    return lower.endsWith("platba") ? "/en/predplatne" : "/en/guide";
+  }
+  if (lower === "/cs/clanky") return "/cs";
+  if (lower === "/en/clanky" || lower === "/en/articles") return "/en";
+  return null;
 }
 
 async function createProtocolStripeSession(env, {
@@ -1386,16 +1598,43 @@ async function letterPage(request, env) {
 async function newsletterSubscribe(request, env) {
   let email = "";
   let locale = "cs";
+  let source = "vialongevita";
+  let formPost = false;
+  const ctype = (request.headers.get("content-type") || "").toLowerCase();
   try {
-    const body = await request.json();
-    email = normEmail(body.email);
-    locale = String(body.locale || "cs").toLowerCase().startsWith("en") ? "en" : "cs";
+    if (ctype.includes("application/json")) {
+      const body = await request.json();
+      email = normEmail(body.email);
+      locale = String(body.locale || "cs").toLowerCase().startsWith("en") ? "en" : "cs";
+      source = String(body.source || source).slice(0, 64);
+    } else {
+      formPost = true;
+      const form = await request.formData();
+      email = normEmail(form.get("email"));
+      locale = String(form.get("locale") || "cs").toLowerCase().startsWith("en") ? "en" : "cs";
+      source = String(form.get("source") || source).slice(0, 64);
+    }
   } catch {
+    if (formPost || ctype.includes("application/x-www-form-urlencoded") || ctype.includes("multipart/form-data")) {
+      return Response.redirect(`${ORIGIN}/${locale || "cs"}/pruvodce?newsletter=err`, 303);
+    }
     return Response.json({ ok: false }, { status: 400 });
   }
-  if (!validEmail(email) || email.length > 200) return Response.json({ ok: false }, { status: 400 });
-  const saved = await upsertNewsletter(env, email, locale, "vialongevita");
-  if (!saved.ok) return Response.json({ ok: false }, { status: 502 });
+  if (!validEmail(email) || email.length > 200) {
+    if (formPost) {
+      const dest = locale === "en" ? `${ORIGIN}/en/guide?newsletter=invalid` : `${ORIGIN}/cs/pruvodce?newsletter=invalid`;
+      return Response.redirect(dest, 303);
+    }
+    return Response.json({ ok: false }, { status: 400 });
+  }
+  const saved = await upsertNewsletter(env, email, locale, source || "vialongevita");
+  if (!saved.ok) {
+    if (formPost) {
+      const dest = locale === "en" ? `${ORIGIN}/en/guide?newsletter=err` : `${ORIGIN}/cs/pruvodce?newsletter=err`;
+      return Response.redirect(dest, 303);
+    }
+    return Response.json({ ok: false }, { status: 502 });
+  }
   let mail = { ok: false };
   try {
     mail = await sendMagazineEmail(env, { email, locale, kind: "newsletter" });
@@ -1404,6 +1643,11 @@ async function newsletterSubscribe(request, env) {
   }
   const mailed = !!mail.ok;
   const rateLimited = /over_email_send_rate_lim|429/i.test(String(mail.error || ""));
+  if (formPost) {
+    const flag = saved.already ? "dup" : "ok";
+    const dest = locale === "en" ? `${ORIGIN}/en/guide?newsletter=${flag}` : `${ORIGIN}/cs/pruvodce?newsletter=${flag}`;
+    return Response.redirect(dest, 303);
+  }
   return Response.json({
     ok: true,
     already: !!saved.already,
@@ -2023,6 +2267,35 @@ export default {
       url.hostname = "vialongevita.com";
       url.protocol = "https:";
       return Response.redirect(url.toString(), 308);
+    }
+
+    // Keep Czech legal aliases on vialongevita.com — never bounce to medscopeglobal.com.
+    if (request.method === "GET" || request.method === "HEAD") {
+      const alias = magazineAliasTarget(path, request);
+      if (alias) {
+        const dest = new URL(request.url);
+        dest.hostname = "vialongevita.com";
+        dest.protocol = "https:";
+        dest.pathname = alias;
+        dest.search = "";
+        return Response.redirect(dest.toString(), 302);
+      }
+      if (path === "/cs/terms" || path === "/en/terms") {
+        const response = legalPage(path.startsWith("/en") ? "en" : "cs", "terms");
+        if (request.method === "HEAD") return new Response(null, { status: response.status, headers: response.headers });
+        return response;
+      }
+      if (path === "/cs/privacy" || path === "/en/privacy") {
+        const response = legalPage(path.startsWith("/en") ? "en" : "cs", "privacy");
+        if (request.method === "HEAD") return new Response(null, { status: response.status, headers: response.headers });
+        return response;
+      }
+      if (path === "/cs/pruvodce" || path === "/en/guide") {
+        const status = String(url.searchParams.get("newsletter") || "").toLowerCase();
+        const response = guidePage(path.startsWith("/en") ? "en" : "cs", status);
+        if (request.method === "HEAD") return new Response(null, { status: response.status, headers: response.headers });
+        return response;
+      }
     }
 
     if ((request.method === "GET" || request.method === "HEAD") && path === "/api/vlv/checkout") {
