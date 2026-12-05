@@ -1,0 +1,344 @@
+{
+  "nav": "Anleitung zur Langlebigkeit",
+  "metaTitle": "Bewegungsprotokolle ViaLongeVita — für ein langes Leben in Gesundheit",
+  "metaDescription": "Bewegungsprotokolle ViaLongeVita für ein langes Leben in Gesundheit. Vier Wochen nach Alter und Umgebung. Die ersten beiden Einheiten sind offen.",
+  "kicker": "ViaLongeVita",
+  "title": "Bewegungsprotokolle",
+  "hook": "Für ein langes Leben in Gesundheit",
+  "lead": "Vier Wochen, vier Trainingstage. Jede Übung hat Sätze, ein RPE-Ziel, eine Pause und die Gelenkachse. RPE geht von 1 bis 10: eine Sechs heißt, zwei saubere Wiederholungen bleiben. Tag 1 und Tag 2 der ersten Woche sind offen.",
+  "disclaimer": "Al Synaptica Research Institute s.r.o., IČO 06024963 · vialongevita.com. Die Protokolle dienen der Bildung und ersetzen keine Untersuchung, keine Diagnose und keinen persönlichen Plan. Brechen Sie sofort ab bei stechendem Gelenkschmerz, Schwindel oder Druck bzw. Enge in der Brust.",
+  "filters": {
+    "gender": "Geschlecht",
+    "age": "Altersgruppe",
+    "env": "Umgebung",
+    "goal": "Ziel"
+  },
+  "gender": {
+    "female": "Frau",
+    "male": "Mann"
+  },
+  "age": {
+    "18-39": "18–39",
+    "40-59": "40–59",
+    "60+": "60+"
+  },
+  "ageTitle": {
+    "18-39": "Stoffwechsel- und Muskelreserve aufbauen",
+    "40-59": "Muskel, Knochendichte und ein ruhiger Rücken",
+    "60+": "Sturzprävention, Gleichgewicht und Selbstständigkeit"
+  },
+  "env": {
+    "bodyweight": "Zu Hause ohne Geräte",
+    "dumbbells": "Zu Hause mit Kurzhanteln",
+    "gym": "Fitnessstudio"
+  },
+  "goal": {
+    "longevity": "Umfassende Langlebigkeit",
+    "spine": "Rücken und Beweglichkeit",
+    "vo2": "VO2max und Herz"
+  },
+  "notes": {
+    "female": "Für Frauen achtet der Plan auf die Knieachse und ergänzt ab vierzig Last für den Knochen in Hüfte und Wirbelsäule: Kniebeuge, Wade und Hüftabduktion.",
+    "male": "Für Männer kommen Griffkraft und, wo das Alter es erlaubt, kurze VO2max-Abschnitte dazu. Druck auf der Brust beendet die Einheit.",
+    "18-39": "Kraft als Reserve, Zone 2 und das norwegische 4×4. Die Haltung vom Schreibtisch kehrt mit der Wand und der Brustkorbdrehung zurück.",
+    "40-59": "Schutz vor Sarkopenie, Hüftbeuge, Beweglichkeit des Brustkorbs und Griffkraft. Das Tempo ist langsamer als der Ehrgeiz.",
+    "60+": "Aufstehen vom Stuhl, Einbeinstand, Sprunggelenk und zügiges Gehen. Die Hand an der Wand gehört dazu.",
+    "bodyweight": "Boden, Stuhl und Wand genügen. Ein Handtuch in der Tür ersetzt den Kabelzug.",
+    "dumbbells": "Hanteln, die Sie achtmal sauber heben. Wenn die achte Wiederholung den Rücken verändert, ist die Hantel zu schwer.",
+    "gym": "Maschinen und Kabel halten die Bahn. Eine freie Langhantel ist keine Bedingung. Der Rücken hat eine Stütze.",
+    "longevity": "Die Woche legt Kraft, Herz, Griff und Wirbelsäule übereinander. Kein Tag ist eine Strafe.",
+    "spine": "Der Schwerpunkt liegt auf Hüftbeuge, Brustkorb und Atem. Harte Intervalle lässt dieses Ziel aus.",
+    "vo2": "Tag 2 trägt das Herz: Zone 2 und Intervalle nach Alter. Stechender Brustschmerz beendet die Einheit."
+  },
+  "weeks": [
+    "Woche 1 — Haltung",
+    "Woche 2 — Umfang",
+    "Woche 3 — Einsatz",
+    "Woche 4 — Festigen"
+  ],
+  "weekLead": [
+    "Sie lernen die Haltung. Die Last ist leicht, der Atem gleichmäßig.",
+    "Wiederholungen oder Gehminuten nehmen zu. Die Haltung bleibt vor der Müdigkeit.",
+    "Der Einsatz steigt um eine Stufe. Stechender Gelenkschmerz beendet den Satz.",
+    "Der Umfang sinkt leicht. Sie behalten, was sich nächsten Monat wiederholen lässt."
+  ],
+  "days": [
+    "Tag 1 — untere Hälfte und Knochen",
+    "Tag 2 — Herz und Atem",
+    "Tag 3 — obere Hälfte und Griff",
+    "Tag 4 — Wirbelsäule, Gleichgewicht, Gehen"
+  ],
+  "sets": "Wie oft",
+  "rpe": "Anstrengung 1–10",
+  "rest": "Pause",
+  "cue": "So stehen Sie",
+  "free": "Offen",
+  "locked": "Geschlossen",
+  "paywallTitle": "Machen Sie mit Ihrem Plan weiter",
+  "paywallBody": "Die ersten beiden Einheiten sind offen, damit Sie den Plan kennenlernen. Die weiteren Tage und die Wochen 2 bis 4 öffnen sich nach der Zahlung. Karte, Apple Pay oder Google Pay.",
+  "checkout": "Weiter",
+  "checkoutPending": "Zahlung wird geöffnet…",
+  "checkoutError": "Die Zahlungsseite hat sich nicht geöffnet. Bitte noch einmal versuchen.",
+  "unlocked": "Ihr Plan ist offen bis",
+  "tiers": [
+    {
+      "id": "pass24",
+      "name": "Für 24 Stunden",
+      "detail": "Der ganze gewählte Plan für einen Tag"
+    },
+    {
+      "id": "pass7",
+      "name": "Für 7 Tage",
+      "detail": "Eine Woche aller Trainingstage"
+    },
+    {
+      "id": "protocol30",
+      "name": "Der ganze Monat",
+      "detail": "Vier Wochen, vier Tage je Woche"
+    },
+    {
+      "id": "proAnnual",
+      "name": "PRO für ein Jahr",
+      "detail": "Ein Jahr aller Bewegungsprotokolle. Nach 12 Monaten verlängert es sich. Kündigen können Sie in der Stripe-Mail."
+    }
+  ],
+  "mediflow": "In Flow speichern",
+  "mediflowDone": "Heute steht in Flow",
+  "streak": "{n} Tage in Folge, von 14",
+  "openJournal": "ViaLongeVita Flow",
+  "promoKicker": "Zu diesem Beitrag",
+  "promoTitle": "Vier Wochen Bewegung, die an den Text anschließen",
+  "promoBody": "Dieselbe Idee wie im Beitrag, Tag für Tag aufgeschrieben. Die ersten beiden Einheiten sind offen.",
+  "promoCta": "Ich will diesen Plan",
+  "startPose": "Start",
+  "endPose": "Ende",
+  "diagramLabel": "Anatomische Skizze",
+  "dossier": {
+    "moduleKicker": "Planer",
+    "moduleTitle": "Zahlen und Training gehören in einen Plan",
+    "moduleBody": "Größe, Gewicht, Alter, Schlaf, Arbeit und Ziel stehen im selben Planer wie Geschlecht, Umgebung und Schwerpunkt. Daraus wird ein Bewegungsprotokoll von ViaLongeVita: Energieschätzung, Beispielteller und vier Trainingswochen. Keine zweite App neben dem Protokoll.",
+    "daysTitle": "Trainingstage dieses Plans",
+    "install": "Als App sichern",
+    "installed": "Das Modul liegt auf dem Startbildschirm",
+    "installIos": "Auf dem iPhone: Teilen, dann Zum Home-Bildschirm.",
+    "installHint": "Chrome öffnet die Installation. Sonst finden Sie das Symbol im Menü des Browsers.",
+    "formTitle": "Ihre Zahlen",
+    "formLead": "Größe, Gewicht, Bewegung, Arbeit, Schlaf und Zielgewicht. Daraus rechnen wir BMI und eine Schätzung des Tagesverbrauchs. Das ist keine Diagnose und kein verordneter Speiseplan.",
+    "height": "Größe (cm)",
+    "weight": "Gewicht (kg)",
+    "target": "Zielgewicht (kg)",
+    "age": "Alter (Jahre)",
+    "sleep": "Schlaf (Stunden)",
+    "activity": "Aktivität neben der Arbeit",
+    "activityLow": "Wenig Bewegung",
+    "activityModerate": "Regelmäßige Bewegung",
+    "activityHigh": "Viel Bewegung",
+    "shape": "Körperform",
+    "shapeNarrow": "Schmaler",
+    "shapeBalanced": "Ausgewogen",
+    "shapeWider": "Breiter in der Taille",
+    "work": "Art der Arbeit",
+    "workDesk": "Schreibtisch",
+    "workMixed": "Wechselnd",
+    "workPhysical": "Körperliche Arbeit",
+    "aim": "Weiteres Ziel",
+    "aimPlaceholder": "Zum Beispiel ein ruhigerer Rücken oder sichere Treppen",
+    "save": "Meinen Vorschlag rechnen",
+    "invalid": "Größe 140–220 cm, Gewicht und Ziel 40–220 kg, Alter 18–90, Schlaf 4–12 Stunden.",
+    "bmi": "BMI",
+    "bmiNote": "Der BMI setzt Gewicht und Größe ins Verhältnis. Er sagt nicht, wie viel davon Muskel ist, und er ist keine Diagnose.",
+    "bands": {
+      "under": "unter 18,5",
+      "range": "18,5–24,9",
+      "over": "25–29,9",
+      "high": "30 und mehr"
+    },
+    "spend": "Geschätzter Verbrauch",
+    "intake": "Orientierende Zufuhr",
+    "kcal": "kcal",
+    "energyTitle": "Tagesenergie",
+    "energyBody": "Der Verbrauch ist eine Schätzung nach Mifflin–St Jeor und einem Aktivitätsfaktor. Bei einem Menschen liegen oft hunderte Kilokalorien daneben. Es ist keine Anweisung, wie viel zu essen ist.",
+    "directionLose": "Das Zielgewicht liegt tiefer. Der Vorschlag nimmt höchstens 400 kcal vom Schätzwert und geht nicht unter die Grenze, die hier nur als Vorsicht steht.",
+    "directionGain": "Das Zielgewicht liegt höher. Der Vorschlag legt etwa 250 kcal dazu. Kraft im Protokoll steht vor der Größe des Tellers.",
+    "directionHold": "Das Ziel liegt nah am heutigen Gewicht, oder ein Defizit wäre nicht passend. Die Zufuhr bleibt beim Schätzwert.",
+    "notesTitle": "Was sich bei Ihnen ändert",
+    "note": {
+      "desk": "Schreibtischarbeit: der Tag mit Wand und Brustkorb bleibt, auch wenn das Hauptziel Kondition ist.",
+      "mixed": "Wechselnde Arbeit: die Satzzahl bleibt. Der Intervalltag soll nicht die schwerste Stunde der Arbeit wiederholen.",
+      "physical": "Körperliche Arbeit trägt schon einen Teil der Last. Das Protokoll legt keinen weiteren harten Tag darauf.",
+      "sleepLow": "Schlaf unter 7 Stunden: das RPE in der Tabelle liegt eine Stufe tiefer. Keine zusätzlichen Intervalle.",
+      "sleepOk": "Schlaf von 7 Stunden oder mehr: das RPE in der Tabelle gilt wie geschrieben.",
+      "bmiUnder": "BMI unter 18,5: kein Kaloriendefizit. Ein niedrigeres Zielgewicht übernimmt der Vorschlag nicht.",
+      "bmiRange": "BMI 18,5–24,9: die Energie folgt dem Zielgewicht, das Training der Altersgruppe.",
+      "bmiOver": "BMI 25–29,9: Gehen und ein schmerzfreier Umfang stehen vor Sprüngen. Dieses Protokoll hat keine Sprünge.",
+      "bmiHigh": "BMI 30 und mehr: die Pause in der Tabelle ist 30 Sekunden länger. Eine Hand an der Wand ist in Ordnung.",
+      "shapeNarrow": "Eine schmalere Statur: Kraft und Griff sind eine Reserve, kein Kommentar zum Aussehen.",
+      "shapeBalanced": "Eine ausgewogene Statur: die Form allein ändert die Dosis nicht.",
+      "shapeWider": "Eine breitere Taille: Gehen und Hüftstabilität haben in der Woche ihren Platz. Das ist kein Fehler.",
+      "lowBmiNoCut": "Ein niedrigeres Zielgewicht geht bei einem BMI unter 18,5 nicht in die Energiezahl ein."
+    },
+    "aimLine": "Ihr weiteres Ziel steht auf dem Vorschlag: {aim}",
+    "plateTitle": "Ein Beispielteller",
+    "plateBody": "Hälfte Gemüse, Viertel Eiweiß, Viertel Beilage, Fett etwa daumengroß. Eine Bildungszeichnung, kein Speiseplan zum Kopieren für alle.",
+    "meals": [
+      "Frühstück: Eiweiß und ein Stück Brot oder Obst. Die Menge folgt der orientierenden Zufuhr.",
+      "Mittag: Gemüse auf der halben Tellfläche, Eiweiß, Beilage.",
+      "Abend: dasselbe Muster, kleinere Beilage, wenn das Zielgewicht tiefer liegt.",
+      "Eine Zwischenmahlzeit nur, wenn sie in der orientierenden Zufuhr bleibt."
+    ],
+    "protein": "Eiweiß zur Orientierung {n} g am Tag. Bei Nierenerkrankung oder einer anderen Grenze gilt diese Zahl nicht. Fragen Sie eine Ärztin oder einen Arzt.",
+    "codeLabel": "Vorschlag zu diesen Zahlen",
+    "uniqueBody": "Der Code {code} gehört zu Größe, Gewicht, Alter, Schlaf, Arbeit und Ziel, die Sie eingetragen haben. Andere Zahlen geben einen anderen Code, eine andere Energieschätzung und andere Sätze. Die Trainingstage bleiben in der gewählten Altersgruppe. Ein Screenshot ist kein Plan für eine andere Person.",
+    "figureCaption": "Ein Schema nach dem BMI. Kein Porträt und kein Befund.",
+    "awaiting": "Der Vorschlag wird erst aus Ihren Zahlen gerechnet. Bis dahin sind die Einheiten ein allgemeiner Rahmen für die gewählte Gruppe.",
+    "rewardTitle": "Auszeichnungen für eingetragene Bewegung",
+    "rewardBody": "Die Auszeichnung ist ein Abzeichen hier und ein Strich im ViaLongeVita-Flow-Tagebuch auf vialongevita.com. Kein Rabatt, keine Verlosung, kein Geldpreis.",
+    "badge": {
+      "1": {
+        "name": "Erster Eintrag",
+        "detail": "Die Bewegung von heute steht im Tagebuch."
+      },
+      "3": {
+        "name": "Drei Tage",
+        "detail": "Drei Tage nacheinander. Die Serie zählt nur aufeinanderfolgende Tage."
+      },
+      "7": {
+        "name": "Eine Woche",
+        "detail": "Sieben Tage in Folge. Das Abzeichen ist kein Rabatt auf das Abo."
+      },
+      "14": {
+        "name": "Vierzehn",
+        "detail": "Vierzehn Tage. Danach bleibt die Serie im Tagebuch bei 14."
+      }
+    },
+    "adjustSleep": "Das RPE liegt eine Stufe tiefer, weil der Schlaf unter 7 Stunden liegt.",
+    "adjustBmi": "Die Pause ist 30 Sekunden länger, weil der BMI bei 30 oder darüber liegt.",
+    "annualNudge": "PRO für ein Jahr ist ein Abo. Stripe verlängert es nach 12 Monaten. Die Kündigung steht in der Stripe-Mail. Die kurzen Pässe verlängern sich nicht."
+  },
+  "exercises": {
+    "bw-squat": {
+      "name": "Kniebeuge mit dem eigenen Gewicht",
+      "cue": "Füße etwa hüftbreit, das Knie zeigt über den zweiten Zeh, die Wirbelsäule bleibt neutral und die Rippen über dem Becken. Die Hüfte geht nach hinten und unten, die Fersen bleiben am Boden."
+    },
+    "db-squat": {
+      "name": "Goblet-Kniebeuge",
+      "cue": "Die Kurzhantel liegt am Brustbein, die Ellbogen nah an den Rippen. Das Knie zeigt über den zweiten Zeh, die Lenden bleiben lang, die Fersen am Boden."
+    },
+    "gym-squat": {
+      "name": "Kniebeuge oder Beinpresse",
+      "cue": "Der ganze Fuß liegt auf der Fläche, das Knie steht über dem zweiten Zeh. Rücken gestützt oder Rippen über dem Becken, ohne Abfedern in die Kniestreckung."
+    },
+    "bw-hinge": {
+      "name": "Hüftbeuge im Stand",
+      "cue": "Weiche Knie, das Becken schiebt nach hinten, der Nacken bleibt lang und die Lenden runden nicht. Das Gewicht liegt in den Fersen, der Brustkorb fällt nicht zusammen."
+    },
+    "db-hinge": {
+      "name": "Kreuzheben mit Kurzhanteln",
+      "cue": "Die Hanteln bleiben an den Oberschenkeln, die Hüfte beugt bei weichen Knien. Die Hanteln gleiten an den Schenkeln, die Wirbelsäule hält eine Linie."
+    },
+    "gym-hinge": {
+      "name": "Hüftbeuge an der Kabelzug oder mit Stütze",
+      "cue": "Der Zug nimmt das Becken nach hinten mit, nicht in eine runde Lende. Knie weich, Rippen ruhig, die Wiederholung endet, bevor die Lende nachgibt."
+    },
+    "bw-press": {
+      "name": "Liegestütz oder Wanddrücken",
+      "cue": "Die Schulterblätter liegen auf den Rippen, das Handgelenk über dem Ellbogen, der Nacken lang. Der Druck geht nach vorn, ohne ein Hohlkreuz."
+    },
+    "db-press": {
+      "name": "Kurzhanteldrücken",
+      "cue": "Handgelenk über dem Ellbogen, die Hanteln über der Schulter, nicht hinter dem Kopf. Rippen unten, die Lende an der Bank oder am Stuhl."
+    },
+    "gym-press": {
+      "name": "Drücken an der Maschine oder mit Kurzhanteln",
+      "cue": "Die Schulterblätter liegen leicht an den Rippen, die Ellbogen etwa 45° vom Rumpf. Rücken gestützt, Kopf in der Linie, kein Nackenvorschub."
+    },
+    "bw-row": {
+      "name": "Rudern mit dem Handtuch in der Tür",
+      "cue": "Das Tuch auf Rippenhöhe, der Körper eine Linie von Kopf bis Ferse. Die Schulterblätter ziehen zusammen, die Schultern weg von den Ohren, die Lende bleibt still."
+    },
+    "db-row": {
+      "name": "Einarmiges Kurzhantelrudern",
+      "cue": "Die freie Hand an einem Stuhl, die Wirbelsäule lang, die Hantel zur Taille. Der Ellbogen zieht an den Rippen nach hinten, nicht in ein Schulterzucken."
+    },
+    "gym-row": {
+      "name": "Sitzendes Kabelrudern",
+      "cue": "Brustkorb aufrecht, Rippen unten, der Griff zu den unteren Rippen. Die Schulterblätter treffen sich, die Schultern bleiben von den Ohren weg."
+    },
+    "bw-carry": {
+      "name": "Langsames Gehen mit gesetzten Schultern",
+      "cue": "Arme am Körper, Fäuste locker, Rippen über dem Becken. Der Schritt ist leise, der Blick auf Augenhöhe, nicht auf den Boden."
+    },
+    "db-carry": {
+      "name": "Farmers Walk",
+      "cue": "Hanteln neben den Oberschenkeln, Schultern von den Ohren weg, Rippen ruhig. Kurze Schritte, das Knie über den Zehen, der Rumpf kippt nicht zur Seite."
+    },
+    "gym-carry": {
+      "name": "Gehen mit Kettlebell oder Kurzhanteln",
+      "cue": "Das Gewicht hängt an den Armen, nicht an den Schultern. Brustkorb über dem Becken, die Schrittlänge ist links und rechts gleich."
+    },
+    "bridge": {
+      "name": "Brücke in Rückenlage",
+      "cue": "Fersen unter den Knien, Rippen unten, das Becken hebt sich, bis Oberschenkel und Rumpf eine Linie bilden. Die Knie bleiben über den Fersen."
+    },
+    "calf": {
+      "name": "Wadenheben",
+      "cue": "Das Knie ist fast gestreckt, aber nicht durchgedrückt. Gewicht im Vorfuß, das Sprunggelenk steigt senkrecht, ohne auf die Außenkante zu kippen."
+    },
+    "abduct": {
+      "name": "Hüftabduktion",
+      "cue": "Das Becken zeigt nach vorn, die Bewegung kommt aus der Hüfte, nicht aus der Lende. Die Zehen zeigen nach vorn, das Knie dreht nicht nach innen."
+    },
+    "wallslide": {
+      "name": "Wandscheiben",
+      "cue": "Hinterkopf, Brustwirbelsäule und Becken liegen leicht an der Wand. Die Unterarme gleiten nach unten, die Rippen bleiben ruhig, die Lende löst sich nicht in ein Hohlkreuz."
+    },
+    "zone2": {
+      "name": "Gehen oder Radfahren in Zone 2",
+      "cue": "Ein Tempo, bei dem Sie einen ganzen Satz sprechen und noch durch die Nase atmen. Rumpf aufrecht, Schritt von der Ferse, Schultern von den Ohren weg."
+    },
+    "intervals": {
+      "name": "Norwegisches 4×4",
+      "cue": "Vier zügige Minuten, in denen nur wenige Worte gehen, dann drei lockere Minuten. Rumpf aufrecht, kein Zusammenfallen nach vorn, kein Schnappen in den Nacken."
+    },
+    "intervals-gentle": {
+      "name": "Zügige Gehen-Minute",
+      "cue": "Eine schnellere Minute, zwei lockere Minuten. Kurze Sätze bleiben möglich. Bei Schwindel, Druck auf der Brust oder unregelmäßigem Puls sofort anhalten."
+    },
+    "walk": {
+      "name": "Ruhiges Gehen",
+      "cue": "Blick nach vorn, die Arme schwingen aus der Schulter, der Schritt rollt von der Ferse zur Spitze. Atmung durch die Nase, der Rumpf rundet nicht."
+    },
+    "thoracic": {
+      "name": "Brustkorbdrehung in Seitenlage",
+      "cue": "Das untere Knie ist gebeugt, das Becken rollt nicht mit. Die Öffnung kommt aus dem Brustkorb, der Nacken folgt zuletzt, die Lende bleibt still."
+    },
+    "birddog": {
+      "name": "Vogel-Hund",
+      "cue": "Hand unter der Schulter, Knie unter der Hüfte. Gegenarm und Bein strecken sich, das Becken wippt nicht, die Lende hängt nicht durch."
+    },
+    "deadbug": {
+      "name": "Dead Bug",
+      "cue": "Die Lende liegt auf der Unterlage, die Rippen unten. Arm und Gegenbein entfernen sich, ohne dass die Lende abhebt."
+    },
+    "balance": {
+      "name": "Einbeinstand",
+      "cue": "Blick auf einen festen Punkt, das Standknie weich und über dem zweiten Zeh. Becken waagerecht. Eine Hand ist an der Wand bereit, nicht verkrampft."
+    },
+    "sitstand": {
+      "name": "Aufstehen vom Stuhl",
+      "cue": "Ganze Füße am Boden, Knie über dem zweiten Zeh. Beuge aus der Hüfte, kommen Sie über die Fersen hoch, die Hände helfen nur wenn nötig. Hinsetzen kontrolliert, kein Fallen in den Stuhl."
+    },
+    "ankle": {
+      "name": "Sprunggelenk wiegen",
+      "cue": "Ferse am Boden, das Knie wandert nach vorn über die Zehen, ohne nach innen zu kippen. Die Bewegung bleibt klein und gerade."
+    },
+    "grip": {
+      "name": "Handtuchdruck oder Farmer-Griff",
+      "cue": "Das Handgelenk ist neutral, nicht nach hinten geknickt. Der Druck kommt aus der Handfläche, die Schulter bleibt vom Ohr weg, der Ellbogen weich."
+    },
+    "catcamel": {
+      "name": "Katze und Kamel",
+      "cue": "Hände unter den Schultern, Knie unter den Hüften. Die Welle läuft langsam vom Becken zum Kopf. In der Streckung werfen Sie den Kopf nicht in den Nacken."
+    }
+  }
+}

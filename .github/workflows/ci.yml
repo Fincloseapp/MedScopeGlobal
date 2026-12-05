@@ -54,5 +54,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Assert medscopeglobal.com is Cloudflare Workers
+      - name: Assert vialongevita.com is Cloudflare Workers
+        env:
+          LIVE_ORIGIN: https://vialongevita.com
         run: node scripts/cloudflare/assert-live-host.mjs
