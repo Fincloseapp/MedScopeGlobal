@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { protocolCopy } from "@/lib/protocols/copy";
 import type { ProtocolGender, ProtocolSelection } from "@/lib/protocols/build";
@@ -94,8 +95,19 @@ export function ProtocolDossier({
     key: K,
     value: string
   ) {
-    const parsed = Number(value.replace(",", "."));
+    const trimmed = value.trim();
+    if (!trimmed) {
+      setDraft((current) => ({ ...current, [key]: Number.NaN }));
+      return;
+    }
+    const parsed = Number(trimmed.replace(",", "."));
     setDraft((current) => ({ ...current, [key]: parsed }));
+    if (key === "ageYears" && Number.isFinite(parsed)) {
+      const band = ageBand(parsed);
+      if (band && band !== selection.age) {
+        onSelection((prev) => ({ ...prev, age: band }));
+      }
+    }
   }
 
   function save(event: FormEvent) {
@@ -262,7 +274,6 @@ function DossierSheet({
   const bmiLabel = copy.bands[dossier.band === "under" ? "under" : dossier.band === "range" ? "range" : dossier.band === "over" ? "over" : "high"];
   const direction =
     dossier.direction === "lose" ? copy.directionLose : dossier.direction === "gain" ? copy.directionGain : copy.directionHold;
-  const scale = Math.min(1.22, Math.max(0.86, dossier.bmi / 24));
   const marker = Math.min(100, Math.max(0, ((dossier.bmi - 15) / 25) * 100));
   const maxKcal = Math.max(dossier.tdee, dossier.suggested, 1);
   const notes = useMemo(() => {
@@ -279,16 +290,21 @@ function DossierSheet({
         <p>{copy.uniqueBody.replace("{code}", dossier.code)}</p>
       </header>
       <div className="vlv-dossier-visual">
-        <svg viewBox="0 0 120 200" role="img" aria-label={copy.figureCaption}>
-          <circle cx="60" cy="28" r="14" fill="none" stroke="#1c140c" strokeWidth="2" />
-          <path d="M60 42 L60 108" stroke="#1c140c" strokeWidth="2" fill="none" />
-          <path d={`M${60 - 28 * scale} 58 L${60 + 28 * scale} 58`} stroke="#8a6a2f" strokeWidth="2" />
-          <path d={`M${60 - 16 * scale} 108 L${60 + 16 * scale} 108`} stroke="#1c140c" strokeWidth="2" />
-          <path d="M44 108 L36 168 M76 108 L84 168" stroke="#1c140c" strokeWidth="2" fill="none" />
-          <text x="60" y="192" textAnchor="middle" fontSize="8" fill="#8a6a2f">
-            {dossier.bmi.toFixed(1)}
-          </text>
-        </svg>
+        <figure className="vlv-dossier-photo" aria-label={copy.figureCaption}>
+          <Image
+            src={
+              dossier.profile.sex === "female"
+                ? "/assets/vialongevita/protocols/exercises/female/squat-panel.jpg"
+                : "/assets/vialongevita/protocols/exercises/squat-panel.jpg"
+            }
+            alt={copy.figureCaption}
+            width={208}
+            height={224}
+            className="vlv-dossier-photo-img"
+            unoptimized
+          />
+          <figcaption>{dossier.bmi.toFixed(1)}</figcaption>
+        </figure>
         <div>
           <p className="vlv-figure-caption">{copy.figureCaption}</p>
           <dl>

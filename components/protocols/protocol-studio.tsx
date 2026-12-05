@@ -1,11 +1,12 @@
 "use client";
 
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import "@/components/protocols/protocol-studio.css";
 import { AppearancePicker } from "@/components/protocols/appearance-picker";
 import { ExerciseMedia } from "@/components/protocols/exercise-media";
 import { ProtocolDossier } from "@/components/protocols/protocol-dossier";
 import { ProtocolJournal } from "@/components/protocols/protocol-journal";
-import { DEFAULT_AVATAR, readAvatarStored, type FlowAvatar } from "@/lib/protocols/avatar";
+import { defaultAvatarFor, readAvatarStored, type FlowAvatar } from "@/lib/protocols/avatar";
 import { avatarCopy } from "@/lib/protocols/avatar-copy";
 import { protocolCopy } from "@/lib/protocols/copy";
 import {
@@ -50,7 +51,7 @@ export function ProtocolStudio({
   const journal = journalCopy(locale);
   const look = avatarCopy(locale);
   const [selection, setSelection] = useState(initial);
-  const [avatar, setAvatar] = useState<FlowAvatar>({ ...DEFAULT_AVATAR, gender: initial.gender });
+  const [avatar, setAvatar] = useState<FlowAvatar>(() => defaultAvatarFor(initial.gender));
   const [pendingTier, setPendingTier] = useState<ProtocolTierId | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [checks, setChecks] = useState<Record<string, boolean>>({});
@@ -284,16 +285,7 @@ export function ProtocolStudio({
                     const dose = applyPersonalDose(exercise, dossier);
                     return (
                     <div key={exercise.id} className="vlv-exercise">
-                      <ExerciseMedia
-                        key={`${exercise.id}-${avatar.gender}-${selection.gender}-${avatar.skin}-${avatar.hair}-${avatar.outfit}`}
-                        diagram={exercise.diagram}
-                        name={exercise.name}
-                        gender={avatar.gender || selection.gender}
-                        avatar={{ ...avatar, gender: avatar.gender || selection.gender }}
-                        diagramLabel={copy.diagramLabel}
-                        moveHint={look.moveHint}
-                      />
-                      <div>
+                      <div className="vlv-exercise-copy">
                         <h4>{exercise.name}</h4>
                         <dl>
                           <div><dt>{copy.sets}</dt><dd>{dose.sets}</dd></div>
@@ -320,6 +312,16 @@ export function ProtocolStudio({
                         {dose.reasons.includes("sleep") ? <p className="vlv-adjust">{copy.dossier.adjustSleep}</p> : null}
                         {dose.reasons.includes("bmi") ? <p className="vlv-adjust">{copy.dossier.adjustBmi}</p> : null}
                       </div>
+                      <ExerciseMedia
+                        key={`${exercise.id}-${exercise.diagram}-${selection.gender}`}
+                        diagram={exercise.diagram}
+                        name={exercise.name}
+                        gender={selection.gender}
+                        diagramLabel={copy.diagramLabel}
+                        moveHint={look.moveHint}
+                        walkHint={look.walkHint}
+                        bikeHint={look.bikeHint}
+                      />
                     </div>
                     );
                   })}
