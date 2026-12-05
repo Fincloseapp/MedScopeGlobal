@@ -52,6 +52,22 @@
       "zone_name": "vialongevita.com"
     },
     {
+      "pattern": "vialongevita.com/cs*",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "vialongevita.com/en*",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "www.vialongevita.com/cs*",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "www.vialongevita.com/en*",
+      "zone_name": "vialongevita.com"
+    },
+    {
       "pattern": "vialongevita.com/cs/predplatne*",
       "zone_name": "vialongevita.com"
     },

@@ -36,10 +36,21 @@ export default {
       lower === "/en/vialongevita/protokoly" ||
       lower === "/en/vialongevita/protokoly.html";
 
+    const isHome =
+      lower === "/cs" ||
+      lower === "/cs/vialongevita" ||
+      lower === "/en" ||
+      lower === "/en/vialongevita" ||
+      lower === "/en-us" ||
+      lower === "/en-us/vialongevita";
+
     if (isProtokoly) {
       url.pathname = lower.startsWith("/en")
         ? "/_vlv/en/vialongevita/protokoly.html"
         : "/_vlv/cs/vialongevita/protokoly.html";
+    } else if (isHome) {
+      url.pathname = lower.startsWith("/en") ? "/_vlv/en.html" : "/_vlv/cs.html";
+      // Prefer locale home shell; fall back handled by ASSETS 404 → worker not_found.
     } else if (lower === "/cs/inzerce") {
       url.pathname = "/_vlv/cs/inzerce.html";
     } else if (lower === "/en/inzerce" || lower === "/en-us/inzerce") {
@@ -71,6 +82,11 @@ export default {
       }
       headers.set("x-vlv-static-overlay", "1");
       headers.set("x-vlv-photo-sheets", "1");
+      if (isHome) {
+        headers.set("x-vlv-home", "1");
+        headers.set("cache-control", "public, max-age=60, must-revalidate");
+        headers.set("cdn-cache-control", "no-cache");
+      }
       return new Response(res.body, { status: 200, headers });
     } catch (err) {
       const msg = err && err.message ? String(err.message) : "worker error";

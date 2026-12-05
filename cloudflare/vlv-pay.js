@@ -143,8 +143,15 @@ function fixVlvArticleChrome(html) {
     );
   }
   out = out.replace(/https?:\/\/(www\.)?medscopeglobal\.com/gi, "https://vialongevita.com");
+  out = out.replace(/content="ViaLongeVita · MedScopeGlobal"/gi, 'content="ViaLongeVita"');
   out = out.replace(/content="MedScopeGlobal"/gi, 'content="ViaLongeVita"');
   out = out.replace(/data-site="medscopeglobal"/gi, 'data-site="vialongevita"');
+  out = out.replace(/"name":"MedScopeGlobal"/g, '"name":"ViaLongeVita"');
+  out = out.replace(/"alternateName":"MedScopeGlobal"/g, '"alternateName":"vialongevita.com"');
+  out = out.replace(/\/assets\/logo\/Logo_Transparent[^"'\\\s>]*/g, "/assets/vialongevita/lockup.png");
+  out = out.replace(/\/assets\/logo\/Logo_Negative[^"'\\\s>]*/g, "/assets/vialongevita/lockup.png");
+  out = out.replace(/MedScopeGlobal\.com/gi, "vialongevita.com");
+  out = out.replace(/MedScopeGlobal/gi, "ViaLongeVita");
   return out;
 }
 function page(title, body, locale = "cs") {
@@ -1936,7 +1943,12 @@ async function gatePage(request, env, ctx) {
 
   const html = await upstream.text();
   if (!article) {
-    const rewritten = honestCopy(html);
+    const homePath = isVlvHomePath(path);
+    const rewritten = homePath ? fixVlvArticleChrome(honestCopy(html)) : honestCopy(html);
+    // Home must never be CDN-cached: MSG catch-all can poison query-string URLs.
+    if (homePath) {
+      return htmlResponse(rewritten, { "x-vlv-gate": "copy", "x-vlv-home": "gate" }, { cacheable: false });
+    }
     if (rewritten === html) {
       const headers = new Headers(upstream.headers);
       headers.delete("content-length");
@@ -2002,6 +2014,38 @@ function isAccountPath(path) {
   );
 }
 
+function isVlvHomePath(pathname) {
+  const path = String(pathname || "").replace(/\/$/, "") || "/";
+  return (
+    path === "/cs" ||
+    path === "/cs/vialongevita" ||
+    path === "/en" ||
+    path === "/en/vialongevita" ||
+    path === "/en-us" ||
+    path === "/en-us/vialongevita"
+  );
+}
+
+async function serveVlvHomeShell(request, locale) {
+  const lang = locale === "en" ? "en" : "cs";
+  const shellUrl = `https://vialongevita.com/_vlv/${lang}.html`;
+  const upstream = await fetch(shellUrl, {
+    method: "GET",
+    headers: { "cache-control": "no-cache", accept: "text/html" },
+    cf: { cacheTtl: 0, cacheEverything: false },
+  });
+  if (!upstream.ok) return null;
+  const html = fixVlvArticleChrome(await upstream.text());
+  const headers = new Headers({
+    "content-type": "text/html; charset=utf-8",
+    "cache-control": "private, no-store",
+    "cdn-cache-control": "no-store",
+    "x-vlv-home": "1",
+    "x-vlv-static-overlay": "1",
+  });
+  if (request.method === "HEAD") return new Response(null, { status: 200, headers });
+  return new Response(html, { status: 200, headers });
+}
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
@@ -2057,6 +2101,12 @@ export default {
       if (path.includes("nove-heslo") || path.endsWith("/new-password")) return newPasswordPage(request, env);
       if (path.includes("prihlaseni") || path.endsWith("/login")) return loginPage(request, env);
       return accountPage(request, env);
+    }
+
+    if ((request.method === "GET" || request.method === "HEAD") && isVlvHomePath(path)) {
+      const locale = path.startsWith("/en") ? "en" : "cs";
+      const home = await serveVlvHomeShell(request, locale);
+      if (home) return home;
     }
 
     if ((request.method === "GET" || request.method === "HEAD") && (path === "/cs" || path.startsWith("/cs/") || path === "/en" || path.startsWith("/en/"))) {
