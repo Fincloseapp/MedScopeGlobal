@@ -149,6 +149,7 @@ function renderSheet(
 export function ExerciseMedia({
   diagram,
   name,
+  gender,
   diagramLabel,
   moveHint,
   walkHint,
@@ -163,7 +164,7 @@ export function ExerciseMedia({
   walkHint: string;
   bikeHint: string;
 }) {
-  const sheet = sheetFor(diagram);
+  const sheet = sheetFor(diagram, gender);
   const label = `${diagramLabel}: ${name}`;
   const mainHint =
     diagram === "zone2" || diagram === "walk" || diagram === "interval" || diagram === "carry"

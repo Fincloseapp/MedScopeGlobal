@@ -1,6 +1,7 @@
 import type { DiagramId } from "@/lib/protocols/build";
 
 const BASE = "/assets/vialongevita/protocols/exercises";
+const FEMALE_BASE = `${BASE}/female`;
 
 export type ExerciseSheet = {
   /** Four large phase panels (steps 1–4) — primary “day sheet” layout. */
@@ -16,45 +17,51 @@ export type ExerciseSheet = {
   singleLabel?: string;
 };
 
-function phases(id: string): [string, string, string, string] {
-  return [`${BASE}/${id}-1.jpg`, `${BASE}/${id}-2.jpg`, `${BASE}/${id}-3.jpg`, `${BASE}/${id}-4.jpg`];
+function phases(id: string, base: string = BASE): [string, string, string, string] {
+  return [`${base}/${id}-1.jpg`, `${base}/${id}-2.jpg`, `${base}/${id}-3.jpg`, `${base}/${id}-4.jpg`];
+}
+
+function catalog(base: string): Record<DiagramId, ExerciseSheet> {
+  return {
+    squat: { phases: phases("squat", base) },
+    hinge: { phases: phases("hinge", base) },
+    bridge: { phases: phases("bridge", base) },
+    calf: { phases: phases("calf", base) },
+    abduct: { phases: phases("abduct", base) },
+    zone2: {
+      phases: phases("zone2-walk", base),
+      single: `${base}/zone2-bike.jpg`,
+      singleLabel: "kolo",
+    },
+    walk: { phases: phases("walk", base) },
+    thoracic: { phases: phases("thoracic", base) },
+    press: { phases: phases("press", base) },
+    row: { phases: phases("row", base) },
+    wallslide: { phases: phases("wallslide", base) },
+    grip: { phases: phases("grip", base) },
+    carry: { phases: phases("carry", base) },
+    catcamel: { phases: phases("catcamel", base) },
+    bird: { phases: phases("bird", base) },
+    deadbug: { phases: phases("deadbug", base) },
+    balance: {
+      phases: phases("balance", base),
+      altPhases: phases("balance-front", base),
+      altLabel: "zepředu",
+    },
+    interval: { phases: phases("walk", base) },
+    sitstand: { phases: phases("squat", base) },
+    ankle: { phases: phases("calf", base) },
+  };
 }
 
 /**
  * Day-sheet style for every diagram: title + cue live in the card;
  * media is always the clear 1–4 photo sequence (not a single A/B hero panel).
  */
-export const EXERCISE_SHEETS: Record<DiagramId, ExerciseSheet> = {
-  squat: { phases: phases("squat") },
-  hinge: { phases: phases("hinge") },
-  bridge: { phases: phases("bridge") },
-  calf: { phases: phases("calf") },
-  abduct: { phases: phases("abduct") },
-  zone2: {
-    phases: phases("zone2-walk"),
-    single: `${BASE}/zone2-bike.jpg`,
-    singleLabel: "kolo",
-  },
-  walk: { phases: phases("walk") },
-  thoracic: { phases: phases("thoracic") },
-  press: { phases: phases("press") },
-  row: { phases: phases("row") },
-  wallslide: { phases: phases("wallslide") },
-  grip: { phases: phases("grip") },
-  carry: { phases: phases("carry") },
-  catcamel: { phases: phases("catcamel") },
-  bird: { phases: phases("bird") },
-  deadbug: { phases: phases("deadbug") },
-  balance: {
-    phases: phases("balance"),
-    altPhases: phases("balance-front"),
-    altLabel: "zepředu",
-  },
-  interval: { phases: phases("walk") },
-  sitstand: { phases: phases("squat") },
-  ankle: { phases: phases("calf") },
-};
+export const EXERCISE_SHEETS: Record<DiagramId, ExerciseSheet> = catalog(BASE);
+export const EXERCISE_SHEETS_FEMALE: Record<DiagramId, ExerciseSheet> = catalog(FEMALE_BASE);
 
-export function sheetFor(diagram: DiagramId): ExerciseSheet {
-  return EXERCISE_SHEETS[diagram] ?? EXERCISE_SHEETS.squat;
+export function sheetFor(diagram: DiagramId, gender?: string): ExerciseSheet {
+  const sheets = gender === "female" ? EXERCISE_SHEETS_FEMALE : EXERCISE_SHEETS;
+  return sheets[diagram] ?? sheets.squat;
 }

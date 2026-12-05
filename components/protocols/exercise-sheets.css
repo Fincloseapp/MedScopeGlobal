@@ -65,15 +65,15 @@
   width: 100%;
   height: 100%;
   object-fit: contain;
-  object-position: center;
+  object-position: center bottom;
 }
 
 .vlv-sheet-caption {
   margin: 0.55rem 0 0;
-  font-size: 0.92rem;
-  line-height: 1.4;
-  color: #364049;
-  font-weight: 500;
+  font-size: 1.05rem;
+  line-height: 1.45;
+  color: #141a20;
+  font-weight: 600;
 }
 
 .vlv-sheet-badge {
@@ -118,4 +118,31 @@
 
 .vlv-exercise .vlv-flow-figure {
   display: none !important;
+}
+
+/* Large high-contrast cues (walk/bike captions included via .vlv-sheet-caption). */
+.vlv-exercise-copy h4 {
+  font-size: clamp(1.35rem, 2.4vw, 1.7rem);
+  line-height: 1.2;
+  color: #0f1419;
+  font-weight: 700;
+}
+
+.vlv-exercise-copy p {
+  font-size: clamp(1.08rem, 2vw, 1.22rem);
+  line-height: 1.55;
+  color: #121820;
+  font-weight: 600;
+}
+
+.vlv-exercise-copy dt {
+  color: #1a222b;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.vlv-exercise-copy dd {
+  font-size: 1.05rem;
+  color: #0f1419;
+  font-weight: 700;
 }
