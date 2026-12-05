@@ -8,13 +8,8 @@ export const VLV_TIKTOK_POST_IDS_EN = [
   "7714458462025581590",
 ] as const;
 
-/**
- * Czech ViaLongeVita posts for `/cs`.
- * TODO(VMP-10): drop in real Czech-language @vialongevita post IDs when they exist.
- * Do not invent fake IDs. Until then CS falls back to the EN playlist for playback only;
- * chrome/titles stay Czech.
- */
-export const VLV_TIKTOK_POST_IDS_CS: readonly string[] = [];
+/** Czech ViaLongeVita posts for `/cs` only. */
+export const VLV_TIKTOK_POST_IDS_CS: readonly string[] = ["7714864164161867030"];
 
 /** @deprecated Prefer `vlvTikTokPostIdsForLocale` — kept for older callers. */
 export const VLV_TIKTOK_POST_IDS = VLV_TIKTOK_POST_IDS_EN;

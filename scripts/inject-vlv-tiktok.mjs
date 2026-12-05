@@ -4,12 +4,8 @@ import path from "node:path";
 /** English posts — every non-cs locale. */
 const IDS_EN = ["7714867332664872214", "7714458462025581590"];
 
-/**
- * Czech posts for `/cs`.
- * TODO(VMP-10): replace with real Czech-language @vialongevita post IDs when available.
- * Do not invent fake IDs. Empty → CS falls back to EN playback; chrome/titles stay Czech.
- */
-const IDS_CS = [];
+/** Czech posts for `/cs` only. */
+const IDS_CS = ["7714864164161867030"];
 
 const TITLE_EN =
   "Science-backed health and longevity—without unnecessary supplements. Explore our Magazine, Longevity Guide, Health Quizzes and ViaLongeVita manuals at vialongevita.com";
@@ -75,12 +71,34 @@ function patch(file, locale) {
     html = html.slice(0, close + "</header>".length) + markup + html.slice(close + "</header>".length);
   }
 
+  // Scrub RSC/payload leftovers so MagAZINE flight JSON matches the locale embed.
+  const ids = postIdsFor(locale);
+  html = html.replace(
+    /https:\/\/www\.tiktok\.com\/player\/v1\/\d+/g,
+    `https://www.tiktok.com/player/v1/${ids[0]}`
+  );
+  if (isCs(locale)) {
+    for (const enId of IDS_EN) {
+      if (enId !== ids[0]) html = html.split(enId).join(ids[0]);
+    }
+  } else {
+    for (const csId of IDS_CS) {
+      if (csId && csId !== ids[0]) html = html.split(csId).join(ids[0]);
+    }
+  }
+
   if (!html.includes('data-vlv-tiktok-embed="1"')) throw new Error(`inject failed ${file}`);
   if (!html.includes("autoplay=1") || !html.includes("muted=1") || !html.includes('loading="lazy"')) {
     throw new Error(`missing autoplay/muted/lazy in ${file}`);
   }
-  if (!html.includes("rel=0") || !html.includes("onStateChange")) {
+  if (!html.includes("rel=0")) {
+    throw new Error(`missing rel=0 in ${file}`);
+  }
+  if (ids.length >= 2 && !html.includes("onStateChange")) {
     throw new Error(`missing playlist advance wiring in ${file}`);
+  }
+  if (!html.includes(`player/v1/${ids[0]}`)) {
+    throw new Error(`missing primary TikTok id ${ids[0]} in ${file}`);
   }
   const expectedKey = playlistKey(locale);
   if (!html.includes(`data-vlv-tiktok-playlist="${expectedKey}"`)) {
@@ -93,8 +111,19 @@ function patch(file, locale) {
     if (!html.includes('data-vlv-tiktok-locale="cs"')) {
       throw new Error(`missing cs locale attr in ${file}`);
     }
+    for (const enId of IDS_EN) {
+      if (enId !== ids[0] && html.includes(enId)) {
+        throw new Error(`EN TikTok id ${enId} leaked into CS shell ${file}`);
+      }
+    }
   } else if (!html.includes('data-vlv-tiktok-locale="en"') || !html.includes("ViaLongeVita on TikTok")) {
     throw new Error(`missing English chrome in ${file}`);
+  } else {
+    for (const csId of IDS_CS) {
+      if (csId && html.includes(csId)) {
+        throw new Error(`CS TikTok id leaked into EN shell ${file}`);
+      }
+    }
   }
   fs.writeFileSync(file, html);
   console.log("patched", path.relative(process.cwd(), file), fs.statSync(file).size, `playlist=${expectedKey}`);
