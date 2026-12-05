@@ -10,18 +10,25 @@
     "run_worker_first": [
       "/protokoly",
       "/protokoly/",
+      "/protokoly.html",
       "/cs/protokoly",
       "/cs/protokoly/",
+      "/cs/protokoly.html",
       "/cs/vialongevita/protokoly",
       "/cs/vialongevita/protokoly/",
+      "/cs/vialongevita/protokoly.html",
       "/cs/vialongevita/protokoly-foto",
       "/cs/vialongevita/protokoly-foto/",
+      "/cs/vialongevita/protokoly-foto.html",
       "/cs/vlv-protokoly",
       "/cs/vlv-protokoly/",
+      "/cs/vlv-protokoly.html",
       "/en/vialongevita/protokoly",
       "/en/vialongevita/protokoly/",
+      "/en/vialongevita/protokoly.html",
       "/en/vlv-protokoly",
       "/en/vlv-protokoly/",
+      "/en/vlv-protokoly.html",
       "/cs/inzerce",
       "/cs/inzerce/",
       "/en/inzerce",
@@ -29,29 +36,69 @@
     ]
   },
   "routes": [
-    { "pattern": "vialongevita.com/assets/vialongevita/*", "zone_name": "vialongevita.com" },
-    { "pattern": "vialongevita.com/_vlv/*", "zone_name": "vialongevita.com" },
-    { "pattern": "vialongevita.com/_next/static/css/app/*", "zone_name": "vialongevita.com" },
-    { "pattern": "vialongevita.com/cs/inzerce", "zone_name": "vialongevita.com" },
-    { "pattern": "vialongevita.com/cs/inzerce/", "zone_name": "vialongevita.com" },
-    { "pattern": "vialongevita.com/en/inzerce", "zone_name": "vialongevita.com" },
-    { "pattern": "vialongevita.com/en/inzerce/", "zone_name": "vialongevita.com" },
-    { "pattern": "vialongevita.com/protokoly", "zone_name": "vialongevita.com" },
-    { "pattern": "vialongevita.com/protokoly/", "zone_name": "vialongevita.com" },
-    { "pattern": "vialongevita.com/cs/protokoly", "zone_name": "vialongevita.com" },
-    { "pattern": "vialongevita.com/cs/protokoly/", "zone_name": "vialongevita.com" },
-    { "pattern": "vialongevita.com/cs/vialongevita/protokoly", "zone_name": "vialongevita.com" },
-    { "pattern": "vialongevita.com/cs/vialongevita/protokoly/", "zone_name": "vialongevita.com" },
-    { "pattern": "vialongevita.com/cs/vialongevita/protokoly-foto", "zone_name": "vialongevita.com" },
-    { "pattern": "vialongevita.com/cs/vialongevita/protokoly-foto/", "zone_name": "vialongevita.com" },
-    { "pattern": "vialongevita.com/cs/vlv-protokoly", "zone_name": "vialongevita.com" },
-    { "pattern": "vialongevita.com/cs/vlv-protokoly/", "zone_name": "vialongevita.com" },
-    { "pattern": "vialongevita.com/en/vialongevita/protokoly", "zone_name": "vialongevita.com" },
-    { "pattern": "vialongevita.com/en/vialongevita/protokoly/", "zone_name": "vialongevita.com" },
-    { "pattern": "vialongevita.com/en/vlv-protokoly", "zone_name": "vialongevita.com" },
-    { "pattern": "vialongevita.com/en/vlv-protokoly/", "zone_name": "vialongevita.com" },
-    { "pattern": "vialongevita.com/sw-vlv-flow.js", "zone_name": "vialongevita.com" },
-    { "pattern": "vialongevita.com/vialongevita/manifest.webmanifest", "zone_name": "vialongevita.com" },
-    { "pattern": "vialongevita.com/protokoly-manifest.json", "zone_name": "vialongevita.com" }
+    {
+      "pattern": "vialongevita.com/assets/vialongevita/*",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "vialongevita.com/_vlv/*",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "vialongevita.com/_next/static/css/app/*",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "vialongevita.com/cs/inzerce",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "vialongevita.com/cs/inzerce/",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "vialongevita.com/en/inzerce",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "vialongevita.com/en/inzerce/",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "vialongevita.com/protokoly*",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "vialongevita.com/cs/protokoly*",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "vialongevita.com/cs/vialongevita/protokoly*",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "vialongevita.com/cs/vlv-protokoly*",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "vialongevita.com/en/vialongevita/protokoly*",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "vialongevita.com/en/vlv-protokoly*",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "vialongevita.com/sw-vlv-flow.js",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "vialongevita.com/vialongevita/manifest.webmanifest",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "vialongevita.com/protokoly-manifest.json",
+      "zone_name": "vialongevita.com"
+    }
   ]
 }
