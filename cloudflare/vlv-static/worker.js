@@ -20,6 +20,7 @@ function vlvFooter(locale) {
 <a href="/${lang}/privacy">${cs ? "Ochrana soukromí" : "Privacy"}</a>
 <a href="/${lang}/terms">${cs ? "Obchodní podmínky" : "Terms"}</a>
 <a href="/${lang}/inzerce">${cs ? "Inzerce" : "Advertise"}</a>
+<a href="/${lang}/${cs ? "partneri" : "partners"}">${cs ? "Tržiště pro firmy" : "Partner market"}</a>
 <a href="/${lang}/predplatne">${cs ? "Předplatné" : "Subscribe"}</a>
 </nav>
 <p class="vlv-fine">${cs ? "Vydává ViaLongeVita na vialongevita.com." : "Published by ViaLongeVita on vialongevita.com."}</p>
@@ -88,6 +89,12 @@ export default {
       lower === "/en-us/vialongevita";
 
     const isInzerce = lower === "/cs/inzerce" || lower === "/en/inzerce" || lower === "/en-us/inzerce";
+    const isPartneri =
+      lower === "/cs/partneri" ||
+      lower === "/en/partneri" ||
+      lower === "/en/partners" ||
+      lower === "/en-us/partners" ||
+      lower === "/en-us/partneri";
 
     if (isProtokoly) {
       url.pathname = lower.startsWith("/en")
@@ -99,6 +106,15 @@ export default {
       url.pathname = "/_vlv/cs/inzerce.html";
     } else if (lower === "/en/inzerce" || lower === "/en-us/inzerce") {
       url.pathname = "/_vlv/en/inzerce.html";
+    } else if (lower === "/cs/partneri") {
+      url.pathname = "/_vlv/cs/partneri.html";
+    } else if (
+      lower === "/en/partneri" ||
+      lower === "/en/partners" ||
+      lower === "/en-us/partners" ||
+      lower === "/en-us/partneri"
+    ) {
+      url.pathname = "/_vlv/en/partneri.html";
     }
 
     // Always strip search before ASSETS — query on the binding can 1101.
@@ -127,13 +143,14 @@ export default {
       }
       headers.set("x-vlv-static-overlay", "1");
       if (isProtokoly || isInzerce) headers.set("x-vlv-photo-sheets", "1");
+      if (isPartneri) headers.set("x-vlv-partneri", "1");
       if (isHome) {
         headers.set("x-vlv-home", "1");
         headers.set("cache-control", "public, max-age=60, must-revalidate");
         headers.set("cdn-cache-control", "no-cache");
       }
 
-      if (isHtml && (isProtokoly || isInzerce || isHome)) {
+      if (isHtml && (isProtokoly || isInzerce || isHome || isPartneri)) {
         const locale = lower.startsWith("/en") ? "en" : "cs";
         const html = rewriteHtmlFooter(await res.text(), locale);
         headers.set("x-vlv-footer", "1");

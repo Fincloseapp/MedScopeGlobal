@@ -131,6 +131,7 @@ function vlvChromeFooter(locale = "cs") {
 <a href="/${lang}/privacy">${cs ? "Ochrana soukromí" : "Privacy"}</a>
 <a href="/${lang}/terms">${cs ? "Obchodní podmínky" : "Terms"}</a>
 <a href="/${lang}/inzerce">${cs ? "Inzerce" : "Advertise"}</a>
+<a href="/${lang}/${cs ? "partneri" : "partners"}">${cs ? "Tržiště pro firmy" : "Partner market"}</a>
 <a href="/${lang}/predplatne">${cs ? "Předplatné" : "Subscribe"}</a>
 </nav>
 <p class="vlv-fine">${cs ? "Vydává ViaLongeVita na vialongevita.com. Texty jsou vzdělávací a nenahrazují vyšetření lékařem." : "Published by ViaLongeVita on vialongevita.com. Educational content — not a substitute for medical advice."}</p>
@@ -2083,6 +2084,39 @@ async function serveVlvHomeShell(request, locale) {
   return new Response(html, { status: 200, headers });
 }
 
+function isPartneriPath(pathname) {
+  const path = String(pathname || "").replace(/\/$/, "") || "/";
+  return (
+    path === "/cs/partneri" ||
+    path === "/en/partneri" ||
+    path === "/en/partners" ||
+    path === "/en-us/partners" ||
+    path === "/en-us/partneri"
+  );
+}
+
+/** Native VLV partner market shell — OpenNext SSR on Free Workers returns CF 1101. */
+async function servePartneriShell(request, locale) {
+  const lang = locale === "en" ? "en" : "cs";
+  const shellUrl = `https://vialongevita.com/_vlv/${lang}/partneri.html`;
+  const upstream = await fetch(shellUrl, {
+    method: "GET",
+    headers: { "cache-control": "no-cache", accept: "text/html" },
+    cf: { cacheTtl: 0, cacheEverything: false },
+  });
+  if (!upstream.ok) return null;
+  const html = fixVlvArticleChrome(await upstream.text(), lang);
+  const headers = new Headers({
+    "content-type": "text/html; charset=utf-8",
+    "cache-control": "public, max-age=60, must-revalidate",
+    "x-vlv-partneri": "1",
+    "x-vlv-footer": "1",
+    "x-vlv-static-overlay": "1",
+  });
+  if (request.method === "HEAD") return new Response(null, { status: 200, headers });
+  return new Response(html, { status: 200, headers });
+}
+
 const LEGAL_REDIRECTS = {
   "/podminky": "/cs/terms",
   "/terms": "/en/terms",
@@ -2162,6 +2196,13 @@ export default {
       const locale = path.startsWith("/en") ? "en" : "cs";
       const home = await serveVlvHomeShell(request, locale);
       if (home) return home;
+    }
+
+    // Partner market — static VLV shell only (never MAGAZINE OpenNext 1101).
+    if ((request.method === "GET" || request.method === "HEAD") && isPartneriPath(path)) {
+      const locale = path.startsWith("/en") ? "en" : "cs";
+      const partneri = await servePartneriShell(request, locale);
+      if (partneri) return partneri;
     }
 
     if ((request.method === "GET" || request.method === "HEAD") && (path === "/cs" || path.startsWith("/cs/") || path === "/en" || path.startsWith("/en/"))) {
