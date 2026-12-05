@@ -32,7 +32,13 @@
       "/cs/inzerce",
       "/cs/inzerce/",
       "/en/inzerce",
-      "/en/inzerce/"
+      "/en/inzerce/",
+      "/cs/partneri",
+      "/cs/partneri/",
+      "/en/partneri",
+      "/en/partneri/",
+      "/en/partners",
+      "/en/partners/"
     ]
   },
   "routes": [
@@ -62,6 +68,38 @@
     },
     {
       "pattern": "vialongevita.com/en/inzerce/",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "vialongevita.com/cs/partneri",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "vialongevita.com/cs/partneri/",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "vialongevita.com/en/partneri",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "vialongevita.com/en/partneri/",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "vialongevita.com/en/partners",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "vialongevita.com/en/partners/",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "www.vialongevita.com/cs/partneri",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "www.vialongevita.com/en/partners",
       "zone_name": "vialongevita.com"
     },
     {
