@@ -95,8 +95,19 @@ export function ProtocolDossier({
     key: K,
     value: string
   ) {
-    const parsed = Number(value.replace(",", "."));
+    const trimmed = value.trim();
+    if (!trimmed) {
+      setDraft((current) => ({ ...current, [key]: Number.NaN }));
+      return;
+    }
+    const parsed = Number(trimmed.replace(",", "."));
     setDraft((current) => ({ ...current, [key]: parsed }));
+    if (key === "ageYears" && Number.isFinite(parsed)) {
+      const band = ageBand(parsed);
+      if (band && band !== selection.age) {
+        onSelection((prev) => ({ ...prev, age: band }));
+      }
+    }
   }
 
   function save(event: FormEvent) {
@@ -281,7 +292,11 @@ function DossierSheet({
       <div className="vlv-dossier-visual">
         <figure className="vlv-dossier-photo" aria-label={copy.figureCaption}>
           <Image
-            src="/assets/vialongevita/protocols/exercises/squat-panel.jpg"
+            src={
+              dossier.profile.sex === "female"
+                ? "/assets/vialongevita/protocols/exercises/female/squat-panel.jpg"
+                : "/assets/vialongevita/protocols/exercises/squat-panel.jpg"
+            }
             alt={copy.figureCaption}
             width={208}
             height={224}
