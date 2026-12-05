@@ -100,33 +100,33 @@ function J(
  * - bike-side: zone2 bike (alt)
  */
 export const FIGURE_CLIPS: Record<DiagramId, FigureClip> = {
-  // Day-1 / strength — A = start (sheet phase 1), B = peak (sheet phase 3). Soft knees only.
+  // male-60-realistic-v2 — A = start, B = peak with clear A→B arcs. Soft knees only.
   squat: {
     stance: "standing-side",
     viewAngle: "side",
     plantFeet: true,
     prop: { kind: "mat", y: 166 },
-    // Stand → squat with arms forward for balance; heels planted, knees over mid-foot.
+    // Deep squat: thighs ~parallel, torso ~45°, arms straight forward at shoulder height.
     a: J(88, 28, 88, 40, 86, 50, 88, 96, 78, 74, 74, 102, 94, 132, 86, 164, 102, 168),
-    b: J(102, 52, 96, 62, 90, 72, 78, 118, 118, 72, 140, 70, 108, 140, 86, 164, 102, 168),
+    b: J(104, 54, 98, 64, 90, 74, 74, 120, 122, 70, 146, 68, 112, 142, 86, 164, 102, 168),
   },
   hinge: {
     stance: "standing-side",
     viewAngle: "side",
     plantFeet: true,
     prop: { kind: "mat", y: 166 },
-    // Soft knees, hips back, flat back; hands slide toward knees.
+    // Soft knees, hips back ~45°, flat back; hands toward mid-thigh.
     a: J(88, 28, 88, 40, 86, 50, 88, 96, 78, 74, 74, 102, 94, 132, 86, 164, 102, 168),
-    b: J(118, 68, 110, 72, 100, 76, 86, 100, 104, 98, 108, 116, 100, 136, 86, 164, 102, 168),
+    b: J(122, 70, 112, 74, 102, 78, 86, 100, 106, 100, 110, 118, 100, 136, 86, 164, 102, 168),
   },
   calf: {
     stance: "standing-side",
     viewAngle: "side",
     plantFeet: false,
     prop: { kind: "mat", y: 166 },
-    // Flat feet → vertical rise on forefoot (no ankle collapse).
+    // Flat feet → vertical heel rise on forefoot.
     a: J(88, 28, 88, 40, 86, 50, 88, 96, 78, 74, 74, 102, 94, 132, 86, 164, 102, 168),
-    b: J(88, 14, 88, 26, 86, 36, 88, 82, 76, 60, 72, 88, 96, 118, 96, 148, 110, 154),
+    b: J(88, 12, 88, 24, 86, 34, 88, 80, 76, 58, 72, 86, 96, 116, 98, 146, 112, 152),
   },
   walk: {
     stance: "standing-side",
@@ -231,9 +231,9 @@ export const FIGURE_CLIPS: Record<DiagramId, FigureClip> = {
     viewAngle: "side",
     plantFeet: true,
     prop: { kind: "mat", y: 124 },
-    // Heels under knees → hips to one line with thighs/trunk.
-    a: J(36, 114, 50, 114, 66, 116, 108, 122, 86, 116, 102, 120, 132, 100, 150, 120, 162, 118),
-    b: J(40, 106, 54, 100, 70, 96, 118, 74, 92, 96, 110, 98, 136, 94, 150, 120, 162, 118),
+    // Knees ~90°, heels under knees → hips lift to one line with thighs/trunk.
+    a: J(34, 114, 48, 114, 64, 116, 106, 122, 84, 116, 100, 120, 130, 98, 148, 120, 160, 118),
+    b: J(38, 104, 52, 98, 68, 94, 120, 72, 90, 94, 108, 96, 134, 92, 148, 120, 160, 118),
   },
   deadbug: {
     stance: "supine-side",
@@ -245,14 +245,14 @@ export const FIGURE_CLIPS: Record<DiagramId, FigureClip> = {
     b: J(38, 108, 52, 108, 68, 108, 104, 114, 48, 96, 24, 88, 132, 112, 158, 118, 172, 116),
   },
   thoracic: {
-    stance: "side-lying",
-    viewAngle: "isometric-floor",
+    // male-60-realistic-v2: supine knees bent; arm sweeps across the chest (open book).
+    stance: "supine-side",
+    viewAngle: "side",
     plantFeet: true,
     stillFar: true,
-    prop: { kind: "mat", y: 148 },
-    // Bottom knee bent; open the chest without dragging the pelvis.
-    a: J(46, 104, 60, 102, 74, 100, 104, 112, 92, 100, 108, 104, 122, 128, 140, 148, 154, 146),
-    b: J(46, 98, 60, 96, 76, 94, 104, 112, 118, 70, 138, 46, 122, 128, 140, 148, 154, 146),
+    prop: { kind: "mat", y: 124 },
+    a: J(36, 112, 50, 112, 66, 114, 106, 120, 90, 72, 96, 48, 128, 98, 148, 120, 160, 118),
+    b: J(36, 112, 50, 112, 66, 114, 106, 120, 78, 108, 42, 102, 128, 98, 148, 120, 160, 118),
   },
   abduct: {
     stance: "standing-front",
@@ -260,9 +260,9 @@ export const FIGURE_CLIPS: Record<DiagramId, FigureClip> = {
     plantFeet: false,
     stillFar: true,
     prop: { kind: "mat", y: 166 },
-    // Feet together → pure hip abduction ~45°, toe forward.
-    a: J(80, 26, 80, 38, 80, 48, 80, 94, 58, 70, 50, 100, 70, 130, 68, 164, 80, 168),
-    b: J(80, 26, 80, 38, 80, 48, 80, 94, 58, 70, 50, 100, 116, 120, 134, 148, 148, 146),
+    // Feet together → clear lateral raise ~45°, toe forward (wide A→B arc).
+    a: J(80, 26, 80, 38, 80, 48, 80, 94, 58, 70, 50, 100, 72, 130, 70, 164, 82, 168),
+    b: J(80, 26, 80, 38, 80, 48, 80, 94, 58, 70, 50, 100, 122, 118, 140, 146, 154, 144),
   },
   catcamel: {
     stance: "quadruped-side",

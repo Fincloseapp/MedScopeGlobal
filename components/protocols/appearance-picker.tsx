@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { FlowIdlePreview } from "@/components/protocols/flow-figure";
 import {
-  DEFAULT_AVATAR,
+  defaultAvatarFor,
   type FlowAvatar,
   type HairColor,
   type OutfitTone,
@@ -33,7 +33,7 @@ export function AppearancePicker({
   onGender: (gender: ProtocolGender) => void;
 }) {
   const copy = avatarCopy(locale);
-  const [avatar, setAvatar] = useState<FlowAvatar>({ ...DEFAULT_AVATAR, gender });
+  const [avatar, setAvatar] = useState<FlowAvatar>(() => defaultAvatarFor(gender));
   const [open, setOpen] = useState(true);
   /** Gender we last pushed to the plan — ignore stale plan echoes until plan catches up. */
   const pendingGender = useRef<ProtocolGender | null>(null);
@@ -61,7 +61,7 @@ export function AppearancePicker({
   useEffect(() => {
     const stored = readAvatarStored();
     // Prefer persisted look always — never let a remount's default female wipe a chosen male.
-    const next: FlowAvatar = stored ? stored : { ...DEFAULT_AVATAR, gender: planGender.current };
+    const next: FlowAvatar = stored ? stored : defaultAvatarFor(planGender.current);
     setAvatar(next);
     setOpen(!next.ready);
     onChangeRef.current(next);
@@ -81,7 +81,8 @@ export function AppearancePicker({
     }
     setAvatar((current) => {
       if (current.gender === gender) return current;
-      const next = { ...current, gender };
+      const look = defaultAvatarFor(gender);
+      const next = { ...current, gender: look.gender, hair: look.hair, outfit: look.outfit, skin: look.skin };
       writeAvatar(next);
       onChangeRef.current(next);
       return next;
@@ -110,7 +111,13 @@ export function AppearancePicker({
               key={value}
               type="button"
               aria-pressed={avatar.gender === value}
-              onClick={() => commit({ gender: value }, { pushGender: true })}
+              onClick={() => {
+                const look = defaultAvatarFor(value);
+                commit(
+                  { gender: look.gender, hair: look.hair, outfit: look.outfit, skin: look.skin },
+                  { pushGender: true }
+                );
+              }}
             >
               {value === "female" ? copy.female : copy.male}
             </button>

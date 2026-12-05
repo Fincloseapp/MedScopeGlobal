@@ -5,7 +5,7 @@ import { AppearancePicker } from "@/components/protocols/appearance-picker";
 import { ExerciseMedia } from "@/components/protocols/exercise-media";
 import { ProtocolDossier } from "@/components/protocols/protocol-dossier";
 import { ProtocolJournal } from "@/components/protocols/protocol-journal";
-import { DEFAULT_AVATAR, readAvatarStored, type FlowAvatar } from "@/lib/protocols/avatar";
+import { defaultAvatarFor, readAvatarStored, type FlowAvatar } from "@/lib/protocols/avatar";
 import { avatarCopy } from "@/lib/protocols/avatar-copy";
 import { protocolCopy } from "@/lib/protocols/copy";
 import {
@@ -50,7 +50,7 @@ export function ProtocolStudio({
   const journal = journalCopy(locale);
   const look = avatarCopy(locale);
   const [selection, setSelection] = useState(initial);
-  const [avatar, setAvatar] = useState<FlowAvatar>({ ...DEFAULT_AVATAR, gender: initial.gender });
+  const [avatar, setAvatar] = useState<FlowAvatar>(() => defaultAvatarFor(initial.gender));
   const [pendingTier, setPendingTier] = useState<ProtocolTierId | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [checks, setChecks] = useState<Record<string, boolean>>({});

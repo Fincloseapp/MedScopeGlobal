@@ -309,8 +309,8 @@
       "cue": "Pohled před sebe, paže se kývají od ramene, krok od paty ke špičce. Dech nosem, trup se nehrbí."
     },
     "thoracic": {
-      "name": "Rotace hrudníku vleže na boku",
-      "cue": "Spodní koleno pokrčené, pánev se neotáčí s sebou. Otevření jde z hrudníku, krk následuje až nakonec a bedra zůstávají tichá."
+      "name": "Rotace hrudníku vleže",
+      "cue": "Kolena pokrčená, bedra na podložce. Paže otevře hrudník přes tělo, pánev se neotáčí s sebou a krk následuje až nakonec."
     },
     "birddog": {
       "name": "Pták-pes",

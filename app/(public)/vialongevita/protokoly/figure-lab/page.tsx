@@ -1,13 +1,13 @@
 "use client";
 
 import { FlowFigure } from "@/components/protocols/flow-figure";
-import { DEFAULT_AVATAR, type FlowAvatar } from "@/lib/protocols/avatar";
+import { defaultAvatarFor, type FlowAvatar } from "@/lib/protocols/avatar";
 import type { DiagramId, ProtocolGender } from "@/lib/protocols/build";
 
 // Unlinked polish harness — keep out of magazine chrome / sitemaps.
 
-const male: FlowAvatar = { ...DEFAULT_AVATAR, gender: "male", skin: "warm", hair: "brown", outfit: "sage", ready: true };
-const female: FlowAvatar = { ...DEFAULT_AVATAR, gender: "female", skin: "warm", hair: "brown", outfit: "sage", ready: true };
+const male: FlowAvatar = { ...defaultAvatarFor("male"), ready: true };
+const female: FlowAvatar = { ...defaultAvatarFor("female"), ready: true };
 
 const ROWS: { diagram: DiagramId; title: string; genders: ProtocolGender[] }[] = [
   { diagram: "squat", title: "Squat", genders: ["male", "female"] },

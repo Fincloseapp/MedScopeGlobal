@@ -24,6 +24,8 @@ const INK = "#2f3942";
 const PAPER = "#fbfcfd";
 const ARROW = "#8ea4b6";
 const BOTTOM = "#2a3138";
+/** Charcoal shorts for male instructional sheets (male-60-realistic-v2). */
+const SHORTS_MALE = "#3a4149";
 /** Bright school-illustration sneaker — stay off warm gray that reads as sock. */
 const SHOE = "#ffffff";
 const SHOE_SOLE = "#e6ebe8";
@@ -184,15 +186,15 @@ function metricsFor(gender: ProtocolGender): Metrics {
   const male = gender === "male";
   return {
     male,
-    // Slightly larger heads so eye/nose/mouth stay readable in the compact picker.
-    headRx: male ? 12.1 : 11.1,
-    headRy: male ? 13.6 : 12.6,
-    thigh: male ? 7.6 : 6.6,
-    calf: male ? 5.2 : 4.6,
-    upper: male ? 5.1 : 4.4,
-    lower: male ? 3.8 : 3.3,
-    torso: male ? 12.4 : 10.6,
-    sleeve: male ? 6.2 : 5.4,
+    // Fuller male proportions closer to male-60-realistic-v2 instructional panels.
+    headRx: male ? 12.4 : 11.1,
+    headRy: male ? 13.9 : 12.6,
+    thigh: male ? 7.9 : 6.6,
+    calf: male ? 5.4 : 4.6,
+    upper: male ? 5.35 : 4.4,
+    lower: male ? 4.0 : 3.3,
+    torso: male ? 13.0 : 10.6,
+    sleeve: male ? 6.5 : 5.4,
   };
 }
 
@@ -541,7 +543,7 @@ function describe(
       ...armOf(far, skinFar, shirtFar, armOp),
       ...legOf(j, leg, 1),
       ...part(torsoPts, shirt, 1),
-      ...part(shortsPts, BOTTOM, m.male ? 1 : 0),
+      ...part(shortsPts, m.male ? SHORTS_MALE : BOTTOM, m.male ? 1 : 0),
       ...armOf(j, skin, shirt, 1),
       ...part(neckPts, skin, 1),
     ],
@@ -942,8 +944,8 @@ export function FlowFigure({
             <stop offset="72%" stopColor={colors.outfit} />
             <stop offset="100%" stopColor={shade(colors.outfit, -46)} />
           </radialGradient>
-          <marker id={arrowId} markerWidth="8" markerHeight="8" refX="6.5" refY="4" orient="auto">
-            <path d="M0 0.6 L7.2 4 L0 7.4 Z" fill={ARROW} />
+          <marker id={arrowId} markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+            <path d="M0 0.8 L9 5 L0 9.2 Z" fill={ARROW} />
           </marker>
           <filter id={`vlv-ink-${reactId}`} filterUnits="userSpaceOnUse" primitiveUnits="userSpaceOnUse" x="-8" y="-8" width="176" height="210">
             <feMorphology in="SourceAlpha" operator="dilate" radius="0.6" result="dilated" />
@@ -977,9 +979,9 @@ export function FlowFigure({
                 d={d}
                 fill="none"
                 stroke={ARROW}
-                strokeWidth="1.7"
+                strokeWidth="2.35"
                 strokeLinecap="round"
-                opacity={i === 0 ? 0.9 : 0.72}
+                opacity={i === 0 ? 0.92 : 0.78}
                 markerEnd={`url(#${arrowId})`}
               />
             ))
@@ -1045,11 +1047,11 @@ export function FlowFigure({
           strokeWidth="0.95"
         />
         {!compact && !locomotion ? (
-          <g fontFamily="Georgia, 'Times New Roman', serif">
-            <text ref={labelA} x="14" y="24" fontSize="15" fontWeight="700" fill="#24303a">
+          <g fontFamily="ui-sans-serif, system-ui, sans-serif">
+            <text ref={labelA} x="14" y="24" fontSize="17" fontWeight="800" fill="#24303a" letterSpacing="0.02em">
               A
             </text>
-            <text ref={labelB} x="132" y="24" fontSize="15" fontWeight="700" fill={ARROW} opacity="0.28">
+            <text ref={labelB} x="132" y="24" fontSize="17" fontWeight="800" fill={ARROW} opacity="0.34">
               B
             </text>
           </g>
