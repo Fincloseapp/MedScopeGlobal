@@ -13,6 +13,10 @@
     {
       "binding": "MAGAZINE",
       "service": "medscopeglobal"
+    },
+    {
+      "binding": "STATIC",
+      "service": "vialongevita-static"
     }
   ],
   "kv_namespaces": [
@@ -49,6 +53,22 @@
     },
     {
       "pattern": "www.vialongevita.com/api/newsletter/*",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "vialongevita.com/cs*",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "vialongevita.com/en*",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "www.vialongevita.com/cs*",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "www.vialongevita.com/en*",
       "zone_name": "vialongevita.com"
     },
     {
@@ -92,11 +112,19 @@
       "zone_name": "vialongevita.com"
     },
     {
+      "pattern": "vialongevita.com/cs/article*",
+      "zone_name": "vialongevita.com"
+    },
+    {
       "pattern": "vialongevita.com/cs/clanek*",
       "zone_name": "vialongevita.com"
     },
     {
       "pattern": "vialongevita.com/cs/clanky*",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "www.vialongevita.com/cs/article*",
       "zone_name": "vialongevita.com"
     },
     {
@@ -165,6 +193,38 @@
     },
     {
       "pattern": "www.vialongevita.com/en/predplatne*",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "vialongevita.com/sk/predplatne*",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "vialongevita.com/pl/predplatne*",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "vialongevita.com/de/predplatne*",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "vialongevita.com/en-us/predplatne*",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "www.vialongevita.com/sk/predplatne*",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "www.vialongevita.com/pl/predplatne*",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "www.vialongevita.com/de/predplatne*",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "www.vialongevita.com/en-us/predplatne*",
       "zone_name": "vialongevita.com"
     },
 
