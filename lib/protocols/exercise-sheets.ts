@@ -3,37 +3,45 @@ import type { DiagramId } from "@/lib/protocols/build";
 const BASE = "/assets/vialongevita/protocols/exercises";
 
 export type ExerciseSheet = {
-  /** Four large phase panels (steps 1–4). */
-  phases: [string, string, string, string];
+  /** Four large phase panels (steps 1–4) from day3–4 sheets. */
+  phases?: [string, string, string, string];
   /** Optional alternate sequence (e.g. front balance view). */
   altPhases?: [string, string, string, string];
   altLabel?: string;
-  /** Single large panel when there is no 1–4 sequence (e.g. bike). */
+  /** Large hero panel from male-panels-v1 (or zone2 bike). */
   single?: string;
   singleLabel?: string;
+  /** Second hero (zone2 walk+bike). */
+  altSingle?: string;
+  altSingleLabel?: string;
 };
 
 function phases(id: string): [string, string, string, string] {
   return [`${BASE}/${id}-1.jpg`, `${BASE}/${id}-2.jpg`, `${BASE}/${id}-3.jpg`, `${BASE}/${id}-4.jpg`];
 }
 
+function panel(id: string): string {
+  return `${BASE}/${id}-panel.jpg`;
+}
+
 /**
- * Large per-step crops from day1–4 photo-seq sheets.
- * Cards render a 2×2 grid with step labels — not tiny panoramic strips.
+ * male-panels-v1 → squat / hinge / bridge / calf / abduct / zone2 / walk / thoracic
+ * day3–4 photo-seq → press / row / wallslide / grip / carry / catcamel / bird / deadbug / balance
  */
 export const EXERCISE_SHEETS: Record<DiagramId, ExerciseSheet> = {
-  squat: { phases: phases("squat") },
-  hinge: { phases: phases("hinge") },
-  bridge: { phases: phases("bridge") },
-  calf: { phases: phases("calf") },
-  abduct: { phases: phases("abduct") },
+  squat: { single: panel("squat"), singleLabel: "panel" },
+  hinge: { single: panel("hinge"), singleLabel: "panel" },
+  bridge: { single: panel("bridge"), singleLabel: "panel" },
+  calf: { single: panel("calf"), singleLabel: "panel" },
+  abduct: { single: panel("abduct"), singleLabel: "panel" },
   zone2: {
-    phases: phases("zone2-walk"),
-    single: `${BASE}/zone2-bike.jpg`,
-    singleLabel: "kolo",
+    single: `${BASE}/zone2-walk-panel.jpg`,
+    singleLabel: "chůze",
+    altSingle: `${BASE}/zone2-bike.jpg`,
+    altSingleLabel: "kolo",
   },
-  walk: { phases: phases("walk") },
-  thoracic: { phases: phases("thoracic") },
+  walk: { single: panel("walk"), singleLabel: "panel" },
+  thoracic: { single: panel("thoracic"), singleLabel: "panel" },
   press: { phases: phases("press") },
   row: { phases: phases("row") },
   wallslide: { phases: phases("wallslide") },
@@ -47,9 +55,9 @@ export const EXERCISE_SHEETS: Record<DiagramId, ExerciseSheet> = {
     altPhases: phases("balance-front"),
     altLabel: "zepředu",
   },
-  interval: { phases: phases("walk") },
-  sitstand: { phases: phases("squat") },
-  ankle: { phases: phases("calf") },
+  interval: { single: panel("walk"), singleLabel: "panel" },
+  sitstand: { single: panel("squat"), singleLabel: "panel" },
+  ankle: { single: panel("calf"), singleLabel: "panel" },
 };
 
 export function sheetFor(diagram: DiagramId): ExerciseSheet {

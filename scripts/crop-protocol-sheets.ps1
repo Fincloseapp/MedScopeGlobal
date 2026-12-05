@@ -1,5 +1,7 @@
-﻿# Regenerate clean 520x560 exercise phase JPGs from ViaLongeVita male 60+ sheets.
-# Usage: .\scripts\crop-protocol-sheets.ps1 [-SheetsDir path] [-DestDir path]
+﻿# Regenerate exercise JPGs from ViaLongeVita sheets.
+# - male-panels-v1.jpg → squat/hinge/bridge/calf/abduct/zone2/walk/thoracic heroes
+# - day3.jpg / day4.jpg → 1–4 step sequences for arms / back / balance
+# Usage: .\scripts\crop-protocol-sheets.ps1
 param(
   [string]$SheetsDir = "$PSScriptRoot\..\public\assets\vialongevita\protocols\sheets",
   [string]$DestDir   = "$PSScriptRoot\..\public\assets\vialongevita\protocols\exercises"
@@ -44,7 +46,6 @@ public static class ProtocolSheetCropper {
     return buf[i + 2] < threshold || buf[i + 1] < threshold || buf[i] < threshold;
   }
 
-  // Near-cyan / ice-blue arrow leftover from overview sheets (B/G high, R low).
   static bool IsArrowCyan(byte b, byte g, byte r) {
     return r < 200 && g > 160 && b > 180 && (g - r) > 25 && (b - r) > 30;
   }
@@ -100,7 +101,6 @@ public static class ProtocolSheetCropper {
     return new Rectangle(bx0, by0, bx1 - bx0 + 1, by1 - by0 + 1);
   }
 
-  // Prefer full panel width so limbs at the edge are not clipped; pad vertical tight box.
   static Rectangle PanelAwareRect(byte[] buf, int stride, int px0, int ry0, int px1, int ry1) {
     var tight = TightBBox(buf, stride, px0, ry0, px1, ry1, 244);
     int padY = Math.Max(10, (ry1 - ry0) / 14);
@@ -121,6 +121,81 @@ public static class ProtocolSheetCropper {
       }
     }
     return new Rectangle(x0, y0, Math.Max(1, x1 - x0 + 1), Math.Max(1, y1 - y0 + 1));
+  }
+
+  static void WipeCyan(byte[] buf, int stride, int x0, int y0, int x1, int y1, int w, int h) {
+    for (int y = y0; y <= y1 && y < h; y++) {
+      for (int x = x0; x <= x1 && x < w; x++) {
+        int i = y * stride + x * 3;
+        if (IsArrowCyan(buf[i], buf[i + 1], buf[i + 2])) {
+          buf[i] = 255; buf[i + 1] = 255; buf[i + 2] = 255;
+        }
+      }
+    }
+  }
+
+  public static string ProcessMalePanels(string sheetPath, string destDir) {
+    // 2x4 overview: SQUAT HINGE BRIDGE CALF / ABDUCT ZONE2 WALK THORACIC
+    // Content window skips title labels + Czech caption bands.
+    int[] colX0 = { 40, 400, 745, 1090 };
+    int[] colX1 = { 350, 695, 1040, 1370 };
+    int topY0 = 95, topY1 = 310;
+    int botY0 = 430, botY1 = 680;
+
+    using (var srcBmp = new Bitmap(sheetPath))
+    using (var work = new Bitmap(srcBmp.Width, srcBmp.Height, PixelFormat.Format24bppRgb)) {
+      using (var g = Graphics.FromImage(work)) g.DrawImage(srcBmp, 0, 0, srcBmp.Width, srcBmp.Height);
+      int w = work.Width, h = work.Height;
+      var data = work.LockBits(new Rectangle(0, 0, w, h), ImageLockMode.ReadWrite, PixelFormat.Format24bppRgb);
+      int stride = Math.Abs(data.Stride);
+      byte[] buf = new byte[stride * h];
+      Marshal.Copy(data.Scan0, buf, 0, buf.Length);
+      WipeCyan(buf, stride, 0, 0, w - 1, h - 1, w, h);
+      Marshal.Copy(buf, 0, data.Scan0, buf.Length);
+      work.UnlockBits(data);
+
+      string[] topIds = { "squat", "hinge", "bridge", "calf" };
+      string[] botIds = { "abduct", "zone2", "walk", "thoracic" };
+      var log = new System.Text.StringBuilder();
+      log.AppendLine("Sheet: " + Path.GetFileName(sheetPath));
+
+      for (int c = 0; c < 4; c++) {
+        var rect = PanelAwareRect(buf, stride, colX0[c], topY0, colX1[c], topY1);
+        // Emit as hero single + duplicate into 1..4 so aliases stay valid.
+        string hero = Path.Combine(destDir, topIds[c] + "-panel.jpg");
+        SaveFitted(work, rect, hero);
+        for (int s = 1; s <= 4; s++) {
+          File.Copy(hero, Path.Combine(destDir, string.Format("{0}-{1}.jpg", topIds[c], s)), true);
+        }
+        log.AppendFormat("  Top {0} -> {1} {2}x{3}\n", c + 1, topIds[c], rect.Width, rect.Height);
+      }
+
+      for (int c = 0; c < 4; c++) {
+        string id = botIds[c];
+        if (id == "zone2") {
+          int mid = (colX0[c] + colX1[c]) / 2;
+          var walkRect = PanelAwareRect(buf, stride, colX0[c], botY0, mid - 4, botY1);
+          var bikeRect = PanelAwareRect(buf, stride, mid + 4, botY0, colX1[c], botY1);
+          string walkHero = Path.Combine(destDir, "zone2-walk-panel.jpg");
+          string bikeHero = Path.Combine(destDir, "zone2-bike.jpg");
+          SaveFitted(work, walkRect, walkHero);
+          SaveFitted(work, bikeRect, bikeHero);
+          for (int s = 1; s <= 4; s++) {
+            File.Copy(walkHero, Path.Combine(destDir, string.Format("zone2-walk-{0}.jpg", s)), true);
+          }
+          log.AppendFormat("  Bot ZONE2 walk {0}x{1} bike {2}x{3}\n", walkRect.Width, walkRect.Height, bikeRect.Width, bikeRect.Height);
+          continue;
+        }
+        var rect = PanelAwareRect(buf, stride, colX0[c], botY0, colX1[c], botY1);
+        string hero = Path.Combine(destDir, id + "-panel.jpg");
+        SaveFitted(work, rect, hero);
+        for (int s = 1; s <= 4; s++) {
+          File.Copy(hero, Path.Combine(destDir, string.Format("{0}-{1}.jpg", id, s)), true);
+        }
+        log.AppendFormat("  Bot {0} -> {1} {2}x{3}\n", c + 1, id, rect.Width, rect.Height);
+      }
+      return log.ToString();
+    }
   }
 
   public static string ProcessDaySheet(string sheetPath, string destDir, string[] rowIds) {
@@ -207,78 +282,25 @@ public static class ProtocolSheetCropper {
       return log.ToString();
     }
   }
-
-  public static string ProcessZone2Bike(string part1Path, string destPath) {
-    using (var srcBmp = new Bitmap(part1Path))
-    using (var work = new Bitmap(srcBmp.Width, srcBmp.Height, PixelFormat.Format24bppRgb)) {
-      using (var g = Graphics.FromImage(work)) {
-        g.DrawImage(srcBmp, 0, 0, srcBmp.Width, srcBmp.Height);
-      }
-
-      int w = work.Width, h = work.Height;
-      var data = work.LockBits(new Rectangle(0, 0, w, h), ImageLockMode.ReadWrite, PixelFormat.Format24bppRgb);
-      int stride = Math.Abs(data.Stride);
-      byte[] buf = new byte[stride * h];
-      Marshal.Copy(data.Scan0, buf, 0, buf.Length);
-
-      int sx0 = 500, sy0 = 400, sx1 = 720, sy1 = 620;
-      for (int y = sy0; y <= sy1 && y < h; y++) {
-        for (int x = sx0; x <= sx1 && x < w; x++) {
-          int i = y * stride + x * 3;
-          if (IsArrowCyan(buf[i], buf[i + 1], buf[i + 2])) {
-            buf[i] = 255; buf[i + 1] = 255; buf[i + 2] = 255;
-          }
-        }
-      }
-      Marshal.Copy(buf, 0, data.Scan0, buf.Length);
-      work.UnlockBits(data);
-
-      var box = TightBBox(buf, stride, sx0, sy0, sx1, sy1, 244);
-      if (!box.HasValue) throw new Exception("Could not find bike figure in part1.jpg");
-      int pad = 14;
-      int x0 = Math.Max(sx0, box.Value.X - pad);
-      int y0 = Math.Max(sy0, box.Value.Y - pad);
-      int x1 = Math.Min(sx1, box.Value.X + box.Value.Width - 1 + pad);
-      int y1 = Math.Min(sy1, box.Value.Y + box.Value.Height - 1 + pad);
-      var padded = new Rectangle(x0, y0, x1 - x0 + 1, y1 - y0 + 1);
-      SaveFitted(work, padded, destPath, 520, 560, 24);
-      return string.Format("Bike -> {0} ({1}x{2})", Path.GetFileName(destPath), padded.Width, padded.Height);
-    }
-  }
 }
 "@
 
 Add-Type -TypeDefinition $cs -ReferencedAssemblies System.Drawing
 
-Write-Output ([ProtocolSheetCropper]::ProcessDaySheet(
-  (Join-Path $SheetsDir 'day1.jpg'), $DestDir,
-  [string[]]@('squat', 'hinge', 'bridge', 'calf', 'abduct')
-))
+$panels = Join-Path $SheetsDir 'male-panels-v1.jpg'
+if (-not (Test-Path $panels)) { $panels = Join-Path $SheetsDir 'part1.jpg' }
+Write-Output ([ProtocolSheetCropper]::ProcessMalePanels($panels, $DestDir))
 
-# Day 2 rows 4–5 reuse Day 1 calf/abduct (cleaner); do not emit abduct-alt.
-Write-Output ([ProtocolSheetCropper]::ProcessDaySheet(
-  (Join-Path $SheetsDir 'day2.jpg'), $DestDir,
-  [string[]]@('zone2-walk', 'walk', 'thoracic', '', '')
-))
-
+# Day 3 — arms/grip 1–4 sequences
 Write-Output ([ProtocolSheetCropper]::ProcessDaySheet(
   (Join-Path $SheetsDir 'day3.jpg'), $DestDir,
   [string[]]@('press', 'row', 'wallslide', 'grip', 'carry')
 ))
 
+# Day 4 — back/balance 1–4 sequences
 Write-Output ([ProtocolSheetCropper]::ProcessDaySheet(
   (Join-Path $SheetsDir 'day4.jpg'), $DestDir,
   [string[]]@('catcamel', 'bird', 'deadbug', 'balance', 'balance-front')
 ))
 
-$part1 = Join-Path $SheetsDir 'part1.jpg'
-if (Test-Path $part1) {
-  Write-Output ([ProtocolSheetCropper]::ProcessZone2Bike($part1, (Join-Path $DestDir 'zone2-bike.jpg')))
-}
-
-@('abduct-alt-1.jpg','abduct-alt-2.jpg','abduct-alt-3.jpg','abduct-alt-4.jpg') | ForEach-Object {
-  $p = Join-Path $DestDir $_
-  if (Test-Path $p) { Remove-Item $p -Force; Write-Output "Removed $_" }
-}
-
-Write-Output "All protocol phase JPGs written to $DestDir"
+Write-Output "All protocol exercise JPGs written to $DestDir"

@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import type { ReactNode } from "react";
 import type { DiagramId } from "@/lib/protocols/build";
 import { sheetFor, type ExerciseSheet } from "@/lib/protocols/exercise-sheets";
 import "./exercise-sheets.css";
@@ -23,7 +24,7 @@ function PhaseGrid({
       {badge ? <span className="vlv-sheet-badge">{badge}</span> : null}
       <div className="vlv-sheet-steps" role="group" aria-label={label}>
         {phases.map((src, i) => (
-          <div key={src} className="vlv-sheet-step">
+          <div key={`${src}-${i}`} className="vlv-sheet-step">
             <span className="vlv-sheet-step-num" aria-hidden>
               {STEP_LABELS[i]}
             </span>
@@ -82,34 +83,58 @@ function renderSheet(
   mainHint: string,
   altHint: string
 ) {
-  const main = <PhaseGrid phases={sheet.phases} label={label} hint={mainHint} />;
+  const blocks: ReactNode[] = [];
+
   if (sheet.single) {
-    return (
-      <div className="vlv-sheet-stack">
-        {main}
-        <SinglePanel
-          src={sheet.single}
-          label={`${label} (${sheet.singleLabel ?? "alt"})`}
-          hint={altHint}
-          badge={sheet.singleLabel}
-        />
-      </div>
+    blocks.push(
+      <SinglePanel
+        key="single"
+        src={sheet.single}
+        label={sheet.singleLabel ? `${label} (${sheet.singleLabel})` : label}
+        hint={mainHint}
+        badge={sheet.singleLabel === "panel" ? undefined : sheet.singleLabel}
+      />
     );
   }
+
+  if (sheet.altSingle) {
+    blocks.push(
+      <SinglePanel
+        key="alt-single"
+        src={sheet.altSingle}
+        label={`${label} (${sheet.altSingleLabel ?? "alt"})`}
+        hint={altHint}
+        badge={sheet.altSingleLabel}
+      />
+    );
+  }
+
+  if (sheet.phases) {
+    blocks.push(
+      <PhaseGrid key="phases" phases={sheet.phases} label={label} hint={sheet.single ? undefined : mainHint} />
+    );
+  }
+
   if (sheet.altPhases) {
-    return (
-      <div className="vlv-sheet-stack">
-        {main}
-        <PhaseGrid
-          phases={sheet.altPhases}
-          label={`${label} (${sheet.altLabel ?? "alt"})`}
-          hint={mainHint}
-          badge={sheet.altLabel}
-        />
-      </div>
+    blocks.push(
+      <PhaseGrid
+        key="alt-phases"
+        phases={sheet.altPhases}
+        label={`${label} (${sheet.altLabel ?? "alt"})`}
+        hint={mainHint}
+        badge={sheet.altLabel}
+      />
     );
   }
-  return main;
+
+  if (blocks.length === 0) {
+    return (
+      <SinglePanel src="/assets/vialongevita/protocols/exercises/squat-panel.jpg" label={label} hint={mainHint} />
+    );
+  }
+
+  if (blocks.length === 1) return blocks[0];
+  return <div className="vlv-sheet-stack">{blocks}</div>;
 }
 
 export function ExerciseMedia({

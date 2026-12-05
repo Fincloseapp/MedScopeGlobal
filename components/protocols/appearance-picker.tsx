@@ -12,7 +12,7 @@ import { avatarCopy } from "@/lib/protocols/avatar-copy";
 import type { ProtocolGender } from "@/lib/protocols/build";
 import "./exercise-sheets.css";
 
-const PREVIEW_SRC = "/assets/vialongevita/protocols/exercises/squat-3.jpg";
+const PREVIEW_SRC = "/assets/vialongevita/protocols/exercises/squat-panel.jpg";
 
 export function AppearancePicker({
   locale,

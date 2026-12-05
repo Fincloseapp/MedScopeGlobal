@@ -609,6 +609,28 @@
   height: auto;
 }
 
+.vlv-dossier-photo {
+  margin: 0;
+  width: 96px;
+}
+
+.vlv-dossier-photo-img {
+  display: block;
+  width: 96px;
+  height: auto;
+  border-radius: 12px;
+  border: 1px solid #d7e0e8;
+  background: #fff;
+  object-fit: contain;
+}
+
+.vlv-dossier-photo figcaption {
+  margin-top: 0.35rem;
+  text-align: center;
+  font-size: 0.78rem;
+  color: #8a6a2f;
+}
+
 .vlv-dossier-visual dl {
   display: grid;
   gap: 0.35rem;
