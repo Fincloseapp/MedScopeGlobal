@@ -118,6 +118,26 @@ function vlvChromeHeader(locale = "cs") {
 </header>`;
 }
 
+function vlvChromeFooter(locale = "cs") {
+  const lang = locale === "en" ? "en" : "cs";
+  const cs = lang === "cs";
+  const home = `/${lang}/vialongevita`;
+  return `<footer class="vlv-site-footer" data-vlv-footer="1">
+<p class="vlv-footer-brand">ViaLongeVita</p>
+<p class="vlv-domain"><a href="https://vialongevita.com/${lang}">vialongevita.com</a></p>
+<p class="vlv-social"><a href="https://www.tiktok.com/tag/vialongevita">TikTok #vialongevita</a> · <a href="https://www.tiktok.com/@vialongevita">@vialongevita</a></p>
+<nav aria-label="${cs ? "Vydavatel a právo" : "Publisher & legal"}">
+<a href="${home}">${cs ? "Časopis" : "Magazine"}</a>
+<a href="/${lang}/privacy">${cs ? "Ochrana soukromí" : "Privacy"}</a>
+<a href="/${lang}/terms">${cs ? "Obchodní podmínky" : "Terms"}</a>
+<a href="/${lang}/inzerce">${cs ? "Inzerce" : "Advertise"}</a>
+<a href="/${lang}/predplatne">${cs ? "Předplatné" : "Subscribe"}</a>
+</nav>
+<p class="vlv-fine">${cs ? "Vydává ViaLongeVita na vialongevita.com. Texty jsou vzdělávací a nenahrazují vyšetření lékařem." : "Published by ViaLongeVita on vialongevita.com. Educational content — not a substitute for medical advice."}</p>
+<p class="vlv-fine">Al Synaptica Research Institute s.r.o., IČO 06024963 · <a href="mailto:info@vialongevita.com">info@vialongevita.com</a></p>
+</footer>`;
+}
+
 const VLV_CHROME_CSS = `.vlv-site-header{position:sticky;top:0;z-index:40;display:flex;flex-direction:column;gap:.65rem;padding:.7rem 1.25rem;border-bottom:1px solid rgba(176,141,62,.45);background:#070d18;color:#f6f1e7}
 .vlv-brandbar{display:flex;align-items:center}
 .vlv-wordmark{display:inline-flex;align-items:center;gap:.65rem;text-decoration:none;color:inherit}
@@ -125,11 +145,26 @@ const VLV_CHROME_CSS = `.vlv-site-header{position:sticky;top:0;z-index:40;displa
 .vlv-wordmark strong{font:700 1rem/1.1 Georgia,"Times New Roman",serif}
 .vlv-wordmark small{font:.68rem/1.2 system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;opacity:.78}
 .vlv-site-header nav{display:flex;flex-wrap:wrap;gap:.65rem 1rem}
-.vlv-site-header nav a{color:inherit;text-decoration:none;letter-spacing:.06em;text-transform:uppercase;font-size:.72rem;font-family:system-ui,sans-serif}`;
+.vlv-site-header nav a{color:inherit;text-decoration:none;letter-spacing:.06em;text-transform:uppercase;font-size:.72rem;font-family:system-ui,sans-serif}
+.vlv-site-footer{margin-top:2.5rem;padding:1.75rem 1.25rem 2.75rem;border-top:1px solid rgba(28,20,12,.14);background:#f3ecdf;color:#5c4a32;font:0.9rem/1.45 system-ui,sans-serif}
+.vlv-site-footer a{color:#8a6a2f}
+.vlv-footer-brand{margin:0 0 .35rem;font:700 1.05rem/1.2 Georgia,"Times New Roman",serif;color:#1c140c}
+.vlv-domain{margin:0 0 .5rem;letter-spacing:.04em}
+.vlv-social{margin:0 0 .85rem}
+.vlv-site-footer nav{display:flex;flex-wrap:wrap;gap:.55rem 1rem;margin:0 0 1rem}
+.vlv-site-footer nav a{text-decoration:none}
+.vlv-fine{margin:.35rem 0 0;font-size:.8rem;opacity:.92}`;
 
-/** Fix MagAZINE/edge article shells without redeploying MSG Workers Builds. */
-function fixVlvArticleChrome(html) {
+function detectVlvLocale(html, fallback = "cs") {
+  const lang = String(html || "").match(/<html[^>]*\blang=["'](en|cs)/i);
+  if (lang) return lang[1].toLowerCase() === "en" ? "en" : "cs";
+  return fallback === "en" ? "en" : "cs";
+}
+
+/** Fix MagAZINE/edge shells without redeploying MSG Workers Builds. */
+function fixVlvArticleChrome(html, localeHint) {
   let out = String(html || "");
+  const locale = detectVlvLocale(out, localeHint || "cs");
   out = out.replace(/<link[^>]+f44671c881dec792\.css[^>]*>/gi, "");
   if (!/7b3791d78076c020\.css/.test(out) && /<\/head>/i.test(out)) {
     out = out.replace(/<\/head>/i, '<link rel="stylesheet" href="/_next/static/css/7b3791d78076c020.css"></head>');
@@ -141,6 +176,8 @@ function fixVlvArticleChrome(html) {
 .vlv-site{margin:0;background:#f6f1e7;color:#1c140c}
 .article-reading-page{max-width:44rem;margin:0 auto;padding:1.5rem 1.25rem 3rem}</style></head>`
     );
+  } else if (!out.includes("data-vlv-footer") && /<\/head>/i.test(out) && !/vlv-site-footer\{/.test(out)) {
+    out = out.replace(/<\/head>/i, `<style id="data-vlv-footer-css">${VLV_CHROME_CSS}</style></head>`);
   }
   out = out.replace(/https?:\/\/(www\.)?medscopeglobal\.com/gi, "https://vialongevita.com");
   out = out.replace(/content="ViaLongeVita · MedScopeGlobal"/gi, 'content="ViaLongeVita"');
@@ -150,8 +187,16 @@ function fixVlvArticleChrome(html) {
   out = out.replace(/"alternateName":"MedScopeGlobal"/g, '"alternateName":"vialongevita.com"');
   out = out.replace(/\/assets\/logo\/Logo_Transparent[^"'\\\s>]*/g, "/assets/vialongevita/lockup.png");
   out = out.replace(/\/assets\/logo\/Logo_Negative[^"'\\\s>]*/g, "/assets/vialongevita/lockup.png");
+  out = out.replace(/Stejný vydavatel vydává i (?:MedScopeGlobal\.com|vialongevita\.com)\.?/gi, "Vydává ViaLongeVita na vialongevita.com.");
+  out = out.replace(/The same publisher also (?:publishes|runs) (?:MedScopeGlobal\.com|vialongevita\.com)\.?/gi, "Published by ViaLongeVita on vialongevita.com.");
   out = out.replace(/MedScopeGlobal\.com/gi, "vialongevita.com");
   out = out.replace(/MedScopeGlobal/gi, "ViaLongeVita");
+  const footer = vlvChromeFooter(locale);
+  if (/<footer\b/i.test(out)) {
+    out = out.replace(/<footer\b[\s\S]*?<\/footer>/gi, footer);
+  } else if (/<\/body>/i.test(out)) {
+    out = out.replace(/<\/body>/i, `${footer}</body>`);
+  }
   return out;
 }
 function page(title, body, locale = "cs") {
@@ -170,7 +215,7 @@ button,.btn{display:inline-block;margin-top:1rem;background:#1c140c;color:#fbf7e
 .err{margin:0 0 1rem;padding:.7rem .85rem;background:#f8e8e4;border-left:3px solid #8a3b2f}
 .ok{margin:0 0 1rem;padding:.7rem .85rem;background:#f3ecdf;border-left:3px solid #8a6a2f}
 </style>
-<body>${vlvChromeHeader(lang)}<main data-vlv-subscribe="1">${body}</main></body></html>`,
+<body>${vlvChromeHeader(lang)}<main data-vlv-subscribe="1">${body}</main>${vlvChromeFooter(lang)}</body></html>`,
     { status: 200, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } }
   );
 }
@@ -1850,12 +1895,12 @@ function htmlResponse(body, extra, { cacheable = false } = {}) {
 }
 
 function articleCacheKey(path) {
-  // v2: chrome CSS fix — bump when article shell HTML rewrite changes.
-  return new Request(`https://vialongevita.com${path}?vlvChrome=2`, { method: "GET" });
+  // v3: VLV footer + TikTok + host strip — bump when article shell HTML rewrite changes.
+  return new Request(`https://vialongevita.com${path}?vlvChrome=3`, { method: "GET" });
 }
 
 function lockedKvKey(locale, slug) {
-  return `html:lock:v2:${locale}:${slug}`;
+  return `html:lock:v3:${locale}:${slug}`;
 }
 
 async function resolveAccess(request, env, articlePathName) {
@@ -1920,7 +1965,7 @@ async function gatePage(request, env, ctx) {
     headers.delete("set-cookie");
     headers.delete("vary");
     headers.delete("content-length");
-    let prelockedHtml = fixVlvArticleChrome(await upstream.text());
+    let prelockedHtml = fixVlvArticleChrome(await upstream.text(), locale);
     const buf = new TextEncoder().encode(prelockedHtml).buffer;
     const response = new Response(buf, { status: 200, headers });
     if (env.ACCESS) {
@@ -1944,27 +1989,18 @@ async function gatePage(request, env, ctx) {
   const html = await upstream.text();
   if (!article) {
     const homePath = isVlvHomePath(path);
-    const rewritten = homePath ? fixVlvArticleChrome(honestCopy(html)) : honestCopy(html);
+    // Always strip MSG host/footer chrome on every gated magazine shell (home, legal, etc.).
+    const rewritten = fixVlvArticleChrome(honestCopy(html), locale);
     // Home must never be CDN-cached: MSG catch-all can poison query-string URLs.
     if (homePath) {
       return htmlResponse(rewritten, { "x-vlv-gate": "copy", "x-vlv-home": "gate" }, { cacheable: false });
     }
-    if (rewritten === html) {
-      const headers = new Headers(upstream.headers);
-      headers.delete("content-length");
-      // Anonymous magazine shells can be briefly cached; never when Set-Cookie is present.
-      if (!headers.has("set-cookie") && !parseCookies(request)[SESS_COOKIE]) {
-        headers.set("cache-control", "public, s-maxage=300, stale-while-revalidate=3600");
-        headers.delete("vary");
-      }
-      return new Response(rewritten, { status: upstream.status, headers });
-    }
-    return htmlResponse(rewritten, { "x-vlv-gate": "copy" }, { cacheable: !parseCookies(request)[SESS_COOKIE] });
+    return htmlResponse(rewritten, { "x-vlv-gate": "copy", "x-vlv-footer": "1" }, { cacheable: false });
   }
 
   if (access.open) {
     const thank = url.searchParams.get("cteno") === "1";
-    let body = fixVlvArticleChrome(html);
+    let body = fixVlvArticleChrome(html, locale);
     if (thank) body = body.replace(/<h1\b[^>]*>/, (tag) => thanksBox(locale, access.kind) + tag);
     else if (access.account) {
       const bar = `<p style="margin:0 0 1rem;font:.85rem/1.4 system-ui,sans-serif;color:#5c4d3a">${locale === "cs" ? "Přihlášen:" : "Signed in:"} ${access.account.email} · <a href="/${locale}/odhlasit" style="color:#1c140c">${locale === "cs" ? "Odhlásit" : "Sign out"}</a></p>`;
@@ -1974,7 +2010,7 @@ async function gatePage(request, env, ctx) {
   }
 
   // Fallback lock path (non-prelocked upstream, e.g. older MAGAZINE).
-  const locked = lockArticle(fixVlvArticleChrome(html), article, locale);
+  const locked = lockArticle(fixVlvArticleChrome(html, locale), article, locale);
   const response = htmlResponse(locked, { "x-vlv-gate": "locked" }, { cacheable: true });
   if (env.ACCESS) {
     try {
@@ -2035,7 +2071,7 @@ async function serveVlvHomeShell(request, locale) {
     cf: { cacheTtl: 0, cacheEverything: false },
   });
   if (!upstream.ok) return null;
-  const html = fixVlvArticleChrome(await upstream.text());
+  const html = fixVlvArticleChrome(await upstream.text(), lang);
   const headers = new Headers({
     "content-type": "text/html; charset=utf-8",
     "cache-control": "private, no-store",
@@ -2046,6 +2082,17 @@ async function serveVlvHomeShell(request, locale) {
   if (request.method === "HEAD") return new Response(null, { status: 200, headers });
   return new Response(html, { status: 200, headers });
 }
+
+const LEGAL_REDIRECTS = {
+  "/podminky": "/cs/terms",
+  "/terms": "/en/terms",
+  "/vop": "/cs/terms",
+  "/ochrana-udaju": "/cs/privacy",
+  "/ochrana-soukromi": "/cs/privacy",
+  "/privacy": "/en/privacy",
+  "/gdpr": "/cs/privacy",
+};
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
@@ -2055,6 +2102,14 @@ export default {
       url.hostname = "vialongevita.com";
       url.protocol = "https:";
       return Response.redirect(url.toString(), 308);
+    }
+
+    const legalTarget = LEGAL_REDIRECTS[path];
+    if (legalTarget && (request.method === "GET" || request.method === "HEAD")) {
+      const dest = new URL(request.url);
+      dest.hostname = "vialongevita.com";
+      dest.pathname = legalTarget;
+      return Response.redirect(dest.toString(), 308);
     }
 
     if ((request.method === "GET" || request.method === "HEAD") && path === "/api/vlv/checkout") {
