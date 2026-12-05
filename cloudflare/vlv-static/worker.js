@@ -15,23 +15,47 @@ const VLV_CHROME_STYLE = `<style id="data-vlv-article-chrome">.vlv-site-header{p
 
 function rewriteProtokolyHtml(html) {
   let out = html;
-  out = out.replace(/data-site="medscopeglobal"/g, 'data-site="vialongevita"');
-  out = out.replace(/https:\/\/(?:www\.)?medscopeglobal\.com/g, "https://vialongevita.com");
-  out = out.replace(/content="MedScopeGlobal"/g, 'content="ViaLongeVita"');
-  out = out.replace(/MedScopeGlobal — odborný medicínský magazín/g, "ViaLongeVita");
+  out = out.replace(/data-site="medscopeglobal"/gi, 'data-site="vialongevita"');
+  out = out.replace(/https:\/\/(?:www\.)?medscopeglobal\.com/gi, "https://vialongevita.com");
+  out = out.replace(/content="ViaLongeVita · MedScopeGlobal"/gi, 'content="ViaLongeVita"');
+  out = out.replace(/content="MedScopeGlobal"/gi, 'content="ViaLongeVita"');
+  out = out.replace(/aria-label="MedScopeGlobal[^"]*"/gi, 'aria-label="ViaLongeVita"');
+  out = out.replace(/MedScopeGlobal — odborný medicínský magazín/gi, "ViaLongeVita");
+  out = out.replace(/MedScopeGlobal/g, "ViaLongeVita");
   if (!out.includes('id="data-vlv-article-chrome"')) {
     out = out.includes("</head>")
       ? out.replace("</head>", `${VLV_CHROME_STYLE}</head>`)
       : VLV_CHROME_STYLE + out;
   }
-  if (out.includes('class="site-header"')) {
-    out = out.replace(/<header class="site-header"[\s\S]*?<\/header>/, VLV_HEADER);
-  } else if (!out.includes('class="vlv-site-header"')) {
-    out = out.replace(/<body([^>]*)>/, `<body$1>${VLV_HEADER}`);
+  // Multi-class MSG headers: class="site-header sticky ..." — never match vlv-site-header.
+  const msgHeaderRe =
+    /<header\b[^>]*\bclass="([^"]*)"[^>]*>[\s\S]*?<\/header>/gi;
+  let hadMsgHeader = false;
+  out = out.replace(msgHeaderRe, (block, classNames) => {
+    const tokens = String(classNames || "").split(/\s+/);
+    if (tokens.includes("site-header") && !tokens.includes("vlv-site-header")) {
+      hadMsgHeader = true;
+      return "";
+    }
+    return block;
+  });
+  if (!out.includes('class="vlv-site-header"')) {
+    out = out.replace(/<body([^>]*)>/i, `<body$1>${VLV_HEADER}`);
+  } else if (hadMsgHeader && (out.match(/class="vlv-site-header"/g) || []).length > 1) {
+    // Keep a single VLV chrome header.
+    let seen = false;
+    out = out.replace(/<header\b[^>]*\bclass="[^"]*\bvlv-site-header\b[^"]*"[^>]*>[\s\S]*?<\/header>/gi, (block) => {
+      if (seen) return "";
+      seen = true;
+      return block;
+    });
   }
-  if (out.includes('class="border-t bg-slate-50"')) {
-    out = out.replace(/<footer class="border-t bg-slate-50"[\s\S]*?<\/footer>/, VLV_FOOTER);
-  } else if (!out.includes('data-vlv-footer="1"')) {
+  out = out.replace(/<footer\b[^>]*\bclass="([^"]*)"[^>]*>[\s\S]*?<\/footer>/gi, (block, classNames) => {
+    const tokens = String(classNames || "").split(/\s+/);
+    if (tokens.includes("border-t") && tokens.includes("bg-slate-50")) return "";
+    return block;
+  });
+  if (!out.includes('data-vlv-footer="1"')) {
     out = out.includes("</body>")
       ? out.replace("</body>", `${VLV_FOOTER}</body>`)
       : out + VLV_FOOTER;
