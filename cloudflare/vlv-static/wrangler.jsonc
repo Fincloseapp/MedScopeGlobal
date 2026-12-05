@@ -38,7 +38,14 @@
       "/en/partneri",
       "/en/partneri/",
       "/en/partners",
-      "/en/partners/"
+      "/en/partners/",
+      "/cs/rubrika/*",
+      "/en/rubrika/*",
+      "/advertise",
+      "/cs/advertise",
+      "/cs/advertise/",
+      "/en/advertise",
+      "/en/advertise/"
     ]
   },
   "routes": [
@@ -95,11 +102,55 @@
       "zone_name": "vialongevita.com"
     },
     {
+      "pattern": "vialongevita.com/cs/rubrika/*",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "vialongevita.com/en/rubrika/*",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "vialongevita.com/advertise",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "vialongevita.com/cs/advertise",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "vialongevita.com/cs/advertise/",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "vialongevita.com/en/advertise",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "vialongevita.com/en/advertise/",
+      "zone_name": "vialongevita.com"
+    },
+    {
       "pattern": "www.vialongevita.com/cs/partneri",
       "zone_name": "vialongevita.com"
     },
     {
       "pattern": "www.vialongevita.com/en/partners",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "www.vialongevita.com/cs/rubrika/*",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "www.vialongevita.com/en/rubrika/*",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "www.vialongevita.com/advertise",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "www.vialongevita.com/en/advertise",
       "zone_name": "vialongevita.com"
     },
     {

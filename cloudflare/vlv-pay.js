@@ -192,6 +192,50 @@ function fixVlvArticleChrome(html, localeHint) {
   out = out.replace(/The same publisher also (?:publishes|runs) (?:MedScopeGlobal\.com|vialongevita\.com)\.?/gi, "Published by ViaLongeVita on vialongevita.com.");
   out = out.replace(/MedScopeGlobal\.com/gi, "vialongevita.com");
   out = out.replace(/MedScopeGlobal/gi, "ViaLongeVita");
+  // Rubriky chips must not dump readers into empty /search — Free Workers topic hubs 500.
+  out = out.replace(/\/cs\/search\?q=sp%C3%A1nek(?:&amp;|&)z=vlv/gi, "/cs/rubrika/spanek");
+  out = out.replace(/\/cs\/search\?q=pohyb(?:&amp;|&)z=vlv/gi, "/cs/rubrika/pohyb");
+  out = out.replace(/\/cs\/search\?q=j%C3%ADdlo(?:&amp;|&)z=vlv/gi, "/cs/rubrika/jidlo");
+  out = out.replace(/\/cs\/search\?q=st%C3%A1rnut%C3%AD(?:&amp;|&)z=vlv/gi, "/cs/rubrika/starnuti");
+  out = out.replace(/\/cs\/search\?q=prevence(?:&amp;|&)z=vlv/gi, "/cs/rubrika/prevence");
+  out = out.replace(/\/en\/search\?q=sp%C3%A1nek(?:&amp;|&)z=vlv/gi, "/en/rubrika/spanek");
+  out = out.replace(/\/en\/search\?q=pohyb(?:&amp;|&)z=vlv/gi, "/en/rubrika/pohyb");
+  out = out.replace(/\/en\/search\?q=j%C3%ADdlo(?:&amp;|&)z=vlv/gi, "/en/rubrika/jidlo");
+  out = out.replace(/\/en\/search\?q=st%C3%A1rnut%C3%AD(?:&amp;|&)z=vlv/gi, "/en/rubrika/starnuti");
+  out = out.replace(/\/en\/search\?q=prevence(?:&amp;|&)z=vlv/gi, "/en/rubrika/prevence");
+  out = out.replace(
+    /(<nav class="vlv-desks"[^>]*>[\s\S]*?)href="#vlv-news"/i,
+    '$1href="/' + (locale === "en" ? "en" : "cs") + '/rubrika/aktuality"'
+  );
+  // Evergreen lifestyle pack 404s on live VLV — remap to live issue articles.
+  out = out.replace(
+    /\/cs\/article\/verejnost-zivotni-styl-2026-09-03-cs-spanek-rezim-hygiena/g,
+    "/cs/article/vlv-spanek-nocni-astma-nove-moznosti-ale-zadne-zazraky"
+  );
+  out = out.replace(
+    /\/cs\/article\/verejnost-zivotni-styl-2026-09-03-cs-spanek-chrapani-smeny/g,
+    "/cs/article/vlv-spanek-nocni-astma-nove-moznosti-ale-zadne-zazraky"
+  );
+  out = out.replace(
+    /\/cs\/article\/verejnost-zivotni-styl-2026-09-03-cs-pohyb-sila-rovnovaha-seniori/g,
+    "/cs/article/verejnost-prevence-2026-09-10-pad-neni-nevyhnutelny-jak-si-seniori-v-cesku-udrzi-silu-a-rovnovahu"
+  );
+  out = out.replace(
+    /\/cs\/article\/verejnost-zivotni-styl-2026-09-03-cs-pohyb-chuze-sila/g,
+    "/cs/article/verejnost-prevence-2026-09-07-sezonni-unava-na-podzim-svetlo-pohyb-a-dusevni-pohoda-prakticky-cesky-pruvodce"
+  );
+  out = out.replace(
+    /\/cs\/article\/verejnost-zivotni-styl-2026-09-03-cs-vyziva-stredomorsky-talir/g,
+    "/cs/article/vlv-jidlo-data-pro-zdravi-who-nastroj"
+  );
+  out = out.replace(
+    /\/cs\/article\/verejnost-zivotni-styl-2026-09-03-cs-stres-odolnost-spanek/g,
+    "/cs/article/verejnost-rozhovory-2026-09-10-kdyz-se-starsi-rodina-stara-o-dusevni-zdravi-rozhovor-s-pecovatelkou-a-aktualni-"
+  );
+  out = out.replace(
+    /\/cs\/article\/verejnost-zivotni-styl-2026-09-03-cs-glp1-odmena-alkohol/g,
+    "/cs/article/verejnost-prevence-2026-09-07-sezonni-unava-na-podzim-svetlo-pohyb-a-dusevni-pohoda-prakticky-cesky-pruvodce"
+  );
   const footer = vlvChromeFooter(locale);
   if (/<footer\b/i.test(out)) {
     out = out.replace(/<footer\b[\s\S]*?<\/footer>/gi, footer);
@@ -224,10 +268,16 @@ button,.btn{display:inline-block;margin-top:1rem;background:#1c140c;color:#fbf7e
 function planFrom(url) {
   const locale = (url.searchParams.get("locale") || "cs").toLowerCase().startsWith("en") ? "en" : "cs";
   const kind = String(url.searchParams.get("kind") || "").toLowerCase();
-  const intervalRaw = String(url.searchParams.get("interval") || "").toLowerCase();
+  // Legacy callers used `plan=`; CTAs use `interval=`. Accept both; never silently
+  // coerce unknown values to month (that charged 25 Kč when `plan=year` was intended).
+  const intervalRaw = String(url.searchParams.get("interval") || url.searchParams.get("plan") || "")
+    .toLowerCase()
+    .trim();
   let key = "month";
   if (kind === "article" || intervalRaw === "article" || intervalRaw === "once") key = "article";
-  else if (intervalRaw === "year") key = "year";
+  else if (intervalRaw === "year" || intervalRaw === "yearly" || intervalRaw === "annual") key = "year";
+  else if (!intervalRaw || intervalRaw === "month" || intervalRaw === "monthly") key = "month";
+  else return { locale, key: null, plan: null, error: "unknown_plan" };
   return { locale, key, plan: PLANS[locale][key] };
 }
 
@@ -742,11 +792,18 @@ async function checkout(request, env) {
   if (String(url.searchParams.get("kind") || "").toLowerCase() === "protocol") {
     return protocolCheckout(request, env);
   }
-  const { locale, key, plan } = planFrom(url);
+  const { locale, key, plan, error: planError } = planFrom(url);
   const secret = String(env.VLV_STRIPE_SECRET_KEY || "").trim();
   const nextFallback = key === "article" ? `/${locale}` : `/${locale}/predplatne`;
   const next = safeNext(url.searchParams.get("next"), nextFallback);
   const back = `${ORIGIN}${next}`;
+  if (planError || !plan || !key) {
+    return page(
+      "ViaLongeVita",
+      `<h1>${locale === "cs" ? "Neznámý tarif." : "Unknown plan."}</h1><p><a href="${back}">${locale === "cs" ? "Zpět" : "Back"}</a></p>`,
+      locale
+    );
+  }
   if (!secret) {
     return page("ViaLongeVita", `<h1>${locale === "cs" ? "Pokladna teď není připojená." : "Checkout is not connected."}</h1><p><a href="${back}">${locale === "cs" ? "Zpět" : "Back"}</a></p>`, locale);
   }
@@ -2063,22 +2120,60 @@ function isVlvHomePath(pathname) {
   );
 }
 
-async function serveVlvHomeShell(request, locale) {
+/** Locale-keyed TikTok posts — keep in sync with components/magazine/vlv-tiktok-embed.tsx */
+const VLV_TIKTOK_ID_EN = "7714867332664872214";
+const VLV_TIKTOK_ID_CS = "7714864164161867030";
+
+function vlvTikTokIdForLocale(locale) {
+  const lang = String(locale || "cs").toLowerCase();
+  return lang === "en" || lang.startsWith("en") ? VLV_TIKTOK_ID_EN : VLV_TIKTOK_ID_CS;
+}
+
+/** Force home/magazine HTML to the locale TikTok post (CS vs EN). */
+function applyLocaleTikTok(html, locale) {
+  const id = vlvTikTokIdForLocale(locale);
+  return String(html || "").replace(/https?:\/\/(?:www\.)?tiktok\.com\/player\/v1\/\d+/g, `https://www.tiktok.com/player/v1/${id}`);
+}
+
+async function serveVlvHomeShell(request, env, locale) {
   const lang = locale === "en" ? "en" : "cs";
-  const shellUrl = `https://vialongevita.com/_vlv/${lang}.html`;
-  const upstream = await fetch(shellUrl, {
-    method: "GET",
-    headers: { "cache-control": "no-cache", accept: "text/html" },
-    cf: { cacheTtl: 0, cacheEverything: false },
-  });
-  if (!upstream.ok) return null;
-  const html = fixVlvArticleChrome(await upstream.text(), lang);
+  const shellPath = `/_vlv/${lang}.html`;
+  let upstream = null;
+  try {
+    if (env && env.STATIC) {
+      upstream = await env.STATIC.fetch(
+        new Request(`https://vialongevita.com${shellPath}`, {
+          method: "GET",
+          headers: { accept: "text/html", "cache-control": "no-cache" },
+        })
+      );
+    }
+  } catch {
+    upstream = null;
+  }
+  if (!upstream || !upstream.ok) {
+    try {
+      upstream = await fetch(`${ORIGIN}${shellPath}`, {
+        method: "GET",
+        headers: { accept: "text/html", "cache-control": "no-cache", pragma: "no-cache" },
+      });
+    } catch {
+      return null;
+    }
+  }
+  if (!upstream || !upstream.ok) return null;
+  const raw = await upstream.text();
+  if (!raw || raw.length < 500) return null;
+  let html = fixVlvArticleChrome(raw, lang);
+  html = applyLocaleTikTok(html, lang);
   const headers = new Headers({
     "content-type": "text/html; charset=utf-8",
     "cache-control": "private, no-store",
     "cdn-cache-control": "no-store",
     "x-vlv-home": "1",
     "x-vlv-static-overlay": "1",
+    "x-vlv-tiktok": lang,
+    "x-vlv-tiktok-id": vlvTikTokIdForLocale(lang),
   });
   if (request.method === "HEAD") return new Response(null, { status: 200, headers });
   return new Response(html, { status: 200, headers });
@@ -2125,7 +2220,64 @@ const LEGAL_REDIRECTS = {
   "/ochrana-soukromi": "/cs/privacy",
   "/privacy": "/en/privacy",
   "/gdpr": "/cs/privacy",
+  "/advertise": "/cs/inzerce",
+  "/cs/advertise": "/cs/inzerce",
+  "/en/advertise": "/en/inzerce",
+  "/en-us/advertise": "/en/inzerce",
 };
+
+function isRubrikaPath(pathname) {
+  const path = String(pathname || "").replace(/\/$/, "") || "/";
+  return /^\/(cs|en|en-us)\/rubrika\/(spanek|pohyb|jidlo|starnuti|prevence|aktuality)$/.test(path);
+}
+
+async function serveRubrikaShell(request, pathname) {
+  const path = String(pathname || "").replace(/\/$/, "") || "/";
+  const m = path.match(/^\/(cs|en|en-us)\/rubrika\/(spanek|pohyb|jidlo|starnuti|prevence|aktuality)$/);
+  if (!m) return null;
+  const lang = m[1].startsWith("en") ? "en" : "cs";
+  const slug = m[2];
+  // Flat ASSETS keys — nested `/_vlv/{lang}/rubrika/*.html` 404'd on Workers Assets.
+  const candidates = [
+    `https://vialongevita.com/_vlv/${lang}/rubrika-${slug}.html`,
+    `https://vialongevita.com/_vlv/${lang}/rubrika/${slug}.html`,
+  ];
+  let html = null;
+  for (const shellUrl of candidates) {
+    const upstream = await fetch(shellUrl, {
+      method: "GET",
+      headers: { "cache-control": "no-cache", accept: "text/html" },
+      cf: { cacheTtl: 0, cacheEverything: false },
+    });
+    if (upstream.ok) {
+      html = await upstream.text();
+      break;
+    }
+  }
+  if (!html) {
+    // Last-resort inline shell when ASSETS lag behind deploy.
+    const title =
+      {
+        spanek: lang === "cs" ? "Spánek" : "Sleep",
+        pohyb: lang === "cs" ? "Pohyb" : "Movement",
+        jidlo: lang === "cs" ? "Jídlo" : "Food",
+        starnuti: lang === "cs" ? "Zdravé stárnutí" : "Healthy aging",
+        prevence: lang === "cs" ? "Prevence" : "Prevention",
+        aktuality: lang === "cs" ? "Aktuality" : "News",
+      }[slug] || slug;
+    html = `<!doctype html><html lang="${lang}" data-site="vialongevita"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>${title} | ViaLongeVita</title></head><body>${vlvChromeHeader(lang)}<main style="max-width:44rem;margin:auto;padding:2rem 1.25rem"><p class="muted">${lang === "cs" ? "Rubrika" : "Desk"}</p><h1>${title}</h1><p><a href="/${lang}">${lang === "cs" ? "Zpět na číslo" : "Back to issue"}</a></p></main>${vlvChromeFooter(lang)}</body></html>`;
+  }
+  html = fixVlvArticleChrome(html, lang);
+  const headers = new Headers({
+    "content-type": "text/html; charset=utf-8",
+    "cache-control": "public, max-age=60, must-revalidate",
+    "x-vlv-rubrika": "1",
+    "x-vlv-footer": "1",
+    "x-vlv-static-overlay": "1",
+  });
+  if (request.method === "HEAD") return new Response(null, { status: 200, headers });
+  return new Response(html, { status: 200, headers });
+}
 
 export default {
   async fetch(request, env, ctx) {
@@ -2163,7 +2315,21 @@ export default {
     if ((request.method === "GET" || request.method === "HEAD") && path === "/api/checkout/protocol/return") {
       return protocolPaidReturn(request, env);
     }
-    if (request.method === "POST" && path === "/api/vlv/stripe-webhook") return stripeWebhook(request, env);
+    if (
+      request.method === "POST" &&
+      (path === "/api/vlv/stripe-webhook" || path === "/api/vlv/webhook")
+    ) {
+      return stripeWebhook(request, env);
+    }
+    // MagAZINE pricing hreflang points at /sk|/pl|/de|/en-us/predplatne — those either
+    // hit OpenNext 1101/1102 or 404. Keep subscribe on the native cs/en edge shell.
+    if (
+      (request.method === "GET" || request.method === "HEAD") &&
+      (path === "/en-us/predplatne" || /^\/(sk|pl|de)\/predplatne$/.test(path))
+    ) {
+      const dest = path.startsWith("/en-us/") ? `${ORIGIN}/en/predplatne` : `${ORIGIN}/cs/predplatne`;
+      return Response.redirect(dest, 302);
+    }
     // Native subscribe shell — do not proxy MagAZINE (V27 buttons + OpenNext 1101/1102).
     if ((request.method === "GET" || request.method === "HEAD") && (path === "/cs/predplatne" || path === "/en/predplatne")) {
       const locale = path.startsWith("/en") ? "en" : "cs";
@@ -2194,7 +2360,7 @@ export default {
 
     if ((request.method === "GET" || request.method === "HEAD") && isVlvHomePath(path)) {
       const locale = path.startsWith("/en") ? "en" : "cs";
-      const home = await serveVlvHomeShell(request, locale);
+      const home = await serveVlvHomeShell(request, env, locale);
       if (home) return home;
     }
 
@@ -2203,6 +2369,12 @@ export default {
       const locale = path.startsWith("/en") ? "en" : "cs";
       const partneri = await servePartneriShell(request, locale);
       if (partneri) return partneri;
+    }
+
+    // Rubrika desks — static VLV shells (topic hubs /aktualni-zpravy 500 on Free Workers).
+    if ((request.method === "GET" || request.method === "HEAD") && isRubrikaPath(path)) {
+      const rubrika = await serveRubrikaShell(request, path);
+      if (rubrika) return rubrika;
     }
 
     if ((request.method === "GET" || request.method === "HEAD") && (path === "/cs" || path.startsWith("/cs/") || path === "/en" || path.startsWith("/en/"))) {

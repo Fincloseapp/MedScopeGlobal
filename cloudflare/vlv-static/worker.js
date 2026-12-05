@@ -95,6 +95,22 @@ export default {
       lower === "/en/partners" ||
       lower === "/en-us/partners" ||
       lower === "/en-us/partneri";
+    const rubrikaMatch = lower.match(/^\/(cs|en|en-us)\/rubrika\/(spanek|pohyb|jidlo|starnuti|prevence|aktuality)$/);
+    const isRubrika = Boolean(rubrikaMatch);
+    const isAdvertise =
+      lower === "/advertise" ||
+      lower === "/cs/advertise" ||
+      lower === "/en/advertise" ||
+      lower === "/en-us/advertise";
+
+    if (isAdvertise) {
+      const dest = new URL(request.url);
+      dest.hostname = "vialongevita.com";
+      dest.protocol = "https:";
+      dest.pathname = lower.startsWith("/en") ? "/en/inzerce" : "/cs/inzerce";
+      dest.search = "";
+      return Response.redirect(dest.toString(), 302);
+    }
 
     if (isProtokoly) {
       url.pathname = lower.startsWith("/en")
@@ -115,6 +131,10 @@ export default {
       lower === "/en-us/partneri"
     ) {
       url.pathname = "/_vlv/en/partneri.html";
+    } else if (rubrikaMatch) {
+      const lang = rubrikaMatch[1].startsWith("en") ? "en" : "cs";
+      // Flat ASSETS path — nested rubrika/*.html uploaded but 404'd on the binding.
+      url.pathname = `/_vlv/${lang}/rubrika-${rubrikaMatch[2]}.html`;
     }
 
     // Always strip search before ASSETS — query on the binding can 1101.
@@ -144,13 +164,14 @@ export default {
       headers.set("x-vlv-static-overlay", "1");
       if (isProtokoly || isInzerce) headers.set("x-vlv-photo-sheets", "1");
       if (isPartneri) headers.set("x-vlv-partneri", "1");
+      if (isRubrika) headers.set("x-vlv-rubrika", "1");
       if (isHome) {
         headers.set("x-vlv-home", "1");
         headers.set("cache-control", "public, max-age=60, must-revalidate");
         headers.set("cdn-cache-control", "no-cache");
       }
 
-      if (isHtml && (isProtokoly || isInzerce || isHome || isPartneri)) {
+      if (isHtml && (isProtokoly || isInzerce || isHome || isPartneri || isRubrika)) {
         const locale = lower.startsWith("/en") ? "en" : "cs";
         const html = rewriteHtmlFooter(await res.text(), locale);
         headers.set("x-vlv-footer", "1");
