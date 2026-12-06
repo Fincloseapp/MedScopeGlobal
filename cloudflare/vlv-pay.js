@@ -2365,27 +2365,40 @@ function isRubrikaPath(pathname) {
   return /^\/(cs|en|en-us)\/rubrika\/(spanek|pohyb|jidlo|starnuti|prevence|aktuality)$/.test(path);
 }
 
-async function serveRubrikaShell(request, pathname) {
+async function serveRubrikaShell(request, env, pathname) {
   const path = String(pathname || "").replace(/\/$/, "") || "/";
   const m = path.match(/^\/(cs|en|en-us)\/rubrika\/(spanek|pohyb|jidlo|starnuti|prevence|aktuality)$/);
   if (!m) return null;
   const lang = m[1].startsWith("en") ? "en" : "cs";
   const slug = m[2];
   // Flat ASSETS keys — nested `/_vlv/{lang}/rubrika/*.html` 404'd on Workers Assets.
-  const candidates = [
-    `https://vialongevita.com/_vlv/${lang}/rubrika-${slug}.html`,
-    `https://vialongevita.com/_vlv/${lang}/rubrika/${slug}.html`,
-  ];
+  const candidates = [`/_vlv/${lang}/rubrika-${slug}.html`, `/_vlv/${lang}/rubrika/${slug}.html`];
   let html = null;
-  for (const shellUrl of candidates) {
-    const upstream = await fetch(shellUrl, {
-      method: "GET",
-      headers: { "cache-control": "no-cache", accept: "text/html" },
-      cf: { cacheTtl: 0, cacheEverything: false },
-    });
-    if (upstream.ok) {
-      html = await upstream.text();
-      break;
+  for (const shellPath of candidates) {
+    try {
+      let upstream = null;
+      if (env && env.STATIC) {
+        upstream = await env.STATIC.fetch(
+          new Request(`https://vialongevita.com${shellPath}`, {
+            method: "GET",
+            headers: { accept: "text/html", "cache-control": "no-cache" },
+          })
+        );
+      }
+      if (!upstream || !upstream.ok) {
+        upstream = await fetch(`https://vialongevita.com${shellPath}`, {
+          method: "GET",
+          headers: { "cache-control": "no-cache", accept: "text/html" },
+          cf: { cacheTtl: 0, cacheEverything: false },
+        });
+      }
+      if (upstream && upstream.ok) {
+        html = await upstream.text();
+        if (html && html.length > 200) break;
+        html = null;
+      }
+    } catch {
+      /* try next */
     }
   }
   if (!html) {
@@ -2507,7 +2520,7 @@ export default {
 
     // Rubrika desks — static VLV shells (topic hubs /aktualni-zpravy 500 on Free Workers).
     if ((request.method === "GET" || request.method === "HEAD") && isRubrikaPath(path)) {
-      const rubrika = await serveRubrikaShell(request, path);
+      const rubrika = await serveRubrikaShell(request, env, path);
       if (rubrika) return rubrika;
     }
 
