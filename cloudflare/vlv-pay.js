@@ -200,6 +200,17 @@ function fixVlvArticleChrome(html, localeHint) {
   out = out.replace(/\/assets\/vialongevita\/lockup\.png/gi, "/assets/magazine/vialongevita-email-lockup.jpg");
   out = out.replace(/\/og-default\.png/gi, "/assets/vialongevita/og-default.png");
   out = out.replace(/\/assets\/vialongevita\/og-default\.png/gi, "/assets/vialongevita/og-default.png");
+  out = out.replace(/\/assets\/vialongevita\/install-og\.png/gi, "/assets/vialongevita/og-default.png");
+  // Free Workers: never hit MagAZINE OpenNext image optimizer from static shells.
+  out = out.replace(/\/_next\/image\?url=([^"'&\s]+)(?:&amp;|&)w=\d+(?:&amp;|&)q=\d+/gi, (_, enc) => {
+    try {
+      const decoded = decodeURIComponent(enc);
+      return decoded.startsWith("/") ? decoded : `/${decoded}`;
+    } catch {
+      return `/_next/image?url=${enc}`;
+    }
+  });
+
   // Rubriky chips must not dump readers into empty /search — Free Workers topic hubs 500.
   out = out.replace(/\/cs\/search\?q=sp%C3%A1nek(?:&amp;|&)z=vlv/gi, "/cs/rubrika/spanek");
   out = out.replace(/\/cs\/search\?q=pohyb(?:&amp;|&)z=vlv/gi, "/cs/rubrika/pohyb");
