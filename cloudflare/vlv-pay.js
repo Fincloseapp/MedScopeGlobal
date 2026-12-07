@@ -186,12 +186,20 @@ function fixVlvArticleChrome(html, localeHint) {
   out = out.replace(/data-site="medscopeglobal"/gi, 'data-site="vialongevita"');
   out = out.replace(/"name":"MedScopeGlobal"/g, '"name":"ViaLongeVita"');
   out = out.replace(/"alternateName":"MedScopeGlobal"/g, '"alternateName":"vialongevita.com"');
-  out = out.replace(/\/assets\/logo\/Logo_Transparent[^"'\\\s>]*/g, "/assets/vialongevita/lockup.png");
-  out = out.replace(/\/assets\/logo\/Logo_Negative[^"'\\\s>]*/g, "/assets/vialongevita/lockup.png");
+  out = out.replace(/\/assets\/logo\/Logo_Transparent[^"'\\\s>]*/g, "/assets/magazine/vialongevita-email-lockup.jpg");
+  out = out.replace(/\/assets\/logo\/Logo_Negative[^"'\\\s>]*/g, "/assets/magazine/vialongevita-email-lockup.jpg");
   out = out.replace(/Stejný vydavatel vydává i (?:MedScopeGlobal\.com|vialongevita\.com)\.?/gi, "Vydává ViaLongeVita na vialongevita.com.");
   out = out.replace(/The same publisher also (?:publishes|runs) (?:MedScopeGlobal\.com|vialongevita\.com)\.?/gi, "Published by ViaLongeVita on vialongevita.com.");
   out = out.replace(/MedScopeGlobal\.com/gi, "vialongevita.com");
   out = out.replace(/MedScopeGlobal/gi, "ViaLongeVita");
+  // Strip sister-app chrome that still leaks into VLV meta / JSON-LD / footers.
+  out = out.replace(/MediFlow/gi, "ViaLongeVita");
+  out = out.replace(/MeDipacient/gi, "ViaLongeVita");
+  out = out.replace(/MeDiprep/gi, "ViaLongeVita");
+  out = out.replace(/OrdiZapis/gi, "ViaLongeVita");
+  out = out.replace(/\/assets\/vialongevita\/lockup\.png/gi, "/assets/magazine/vialongevita-email-lockup.jpg");
+  out = out.replace(/\/og-default\.png/gi, "/assets/vialongevita/og-default.png");
+  out = out.replace(/\/assets\/vialongevita\/og-default\.png/gi, "/assets/vialongevita/og-default.png");
   // Rubriky chips must not dump readers into empty /search — Free Workers topic hubs 500.
   out = out.replace(/\/cs\/search\?q=sp%C3%A1nek(?:&amp;|&)z=vlv/gi, "/cs/rubrika/spanek");
   out = out.replace(/\/cs\/search\?q=pohyb(?:&amp;|&)z=vlv/gi, "/cs/rubrika/pohyb");
@@ -285,7 +293,9 @@ function safeNext(raw, fallback) {
   const path = String(raw || "").split("?")[0].split("#")[0];
   if (!path.startsWith("/") || path.startsWith("//") || path.includes("\\")) return fallback;
   if (path.length > 220) return fallback;
-  if (/^\/(cs|en)\/article\/[a-z0-9-]+$/.test(path)) return path;
+  if (/^\/(cs|en)\/(article|clanek)\/[a-z0-9-]+$/.test(path)) {
+    return path.replace(/\/clanek\//, "/article/");
+  }
   if (/^\/(cs|en)\/predplatne$/.test(path)) return path;
   if (/^\/(cs|en)\/(prihlaseni|ucet|login|account|zapomenute-heslo|nove-heslo|forgot-password|new-password)$/.test(path)) return path;
   if (path === "/cs" || path === "/en") return path;
@@ -294,11 +304,13 @@ function safeNext(raw, fallback) {
 
 function articlePath(pathname) {
   const path = pathname.replace(/\/$/, "") || "/";
-  return /^\/(cs|en)\/article\/[a-z0-9-]+$/.test(path) ? path : "";
+  // CS public alias `/clanek/` → canonical `/article/` (Free shells + Stripe return paths).
+  const m = path.match(/^\/(cs|en)\/(?:article|clanek)\/([a-z0-9-]+)$/);
+  return m ? `/${m[1]}/article/${m[2]}` : "";
 }
 
 function articleSlug(path) {
-  const m = String(path || "").match(/^\/(cs|en)\/article\/([a-z0-9-]+)$/);
+  const m = String(path || "").match(/^\/(cs|en)\/(?:article|clanek)\/([a-z0-9-]+)$/);
   return m ? m[2] : "";
 }
 
@@ -2020,12 +2032,12 @@ function htmlResponse(body, extra, { cacheable = false } = {}) {
 }
 
 function articleCacheKey(path) {
-  // v3: VLV footer + TikTok + host strip — bump when article shell HTML rewrite changes.
-  return new Request(`https://vialongevita.com${path}?vlvChrome=3`, { method: "GET" });
+  // v5: Free Workers — CS+EN static shells first, /clanek→/article, MediFlow strip.
+  return new Request(`https://vialongevita.com${path}?vlvChrome=5`, { method: "GET" });
 }
 
 function lockedKvKey(locale, slug) {
-  return `html:lock:v3:${locale}:${slug}`;
+  return `html:lock:v5:${locale}:${slug}`;
 }
 
 async function resolveAccess(request, env, articlePathName) {
@@ -2052,14 +2064,18 @@ async function gatePage(request, env, ctx) {
   // Articles: resolve access first (KV I/O) so we can ask MAGAZINE for a prelocked shell.
   const access = article ? await resolveAccess(request, env, article) : { open: false, kind: null, account: null };
 
-  // Anonymous locked article — edge Cache API (same worker; no route-table change).
+  // Anonymous locked article — edge Cache API / KV first (Free Workers: no MAGAZINE CPU).
   if (article && !access.open && (request.method === "GET" || request.method === "HEAD")) {
     try {
       const hit = await caches.default.match(articleCacheKey(path));
       if (hit) {
+        const fixed = fixVlvArticleChrome(await hit.text(), locale);
         const headers = new Headers(hit.headers);
+        headers.set("content-type", "text/html; charset=utf-8");
         headers.set("x-vlv-html-cache", "edge");
-        return new Response(hit.body, { status: hit.status, headers });
+        headers.set("x-vlv-gate", headers.get("x-vlv-gate") || "locked");
+        headers.delete("content-length");
+        return new Response(fixed, { status: hit.status, headers });
       }
     } catch {
       /* Cache API unavailable — fall through */
@@ -2069,12 +2085,21 @@ async function gatePage(request, env, ctx) {
         const slug = articleSlug(article);
         const kvHit = await env.ACCESS.get(lockedKvKey(locale, slug));
         if (kvHit) {
-          return htmlResponse(kvHit, { "x-vlv-gate": "locked", "x-vlv-html-cache": "kv" }, { cacheable: true });
+          return htmlResponse(fixVlvArticleChrome(kvHit, locale), { "x-vlv-gate": "locked", "x-vlv-html-cache": "kv" }, { cacheable: true });
         }
       } catch {
         /* ignore KV read errors */
       }
     }
+    // Prefer static article shell before MAGAZINE on Free (CS+EN) — avoids 1101/1102 when OpenNext is cold/out.
+    const preferShell = await serveArticleShell(request, env, article, locale, ctx);
+    if (preferShell) return preferShell;
+  }
+
+  // Article listings must never trust MAGAZINE (it can return the magazine home for /en/articles).
+  if (isListingPath(path)) {
+    const listing = await serveListingShell(request, env, locale, "clanky");
+    if (listing) return listing;
   }
 
   const upstream = await fromMagazine(request, env, article ? (access.open ? "open" : "lock") : null);
@@ -2089,15 +2114,13 @@ async function gatePage(request, env, ctx) {
       const partneri = await servePartneriShell(request, locale);
       if (partneri) return partneri;
     }
-    if (
-      path === "/cs/clanky" ||
-      path === "/en/clanky" ||
-      path === "/en/articles" ||
-      path === "/cs/magazin" ||
-      path === "/en/magazine"
-    ) {
+    if (isListingPath(path)) {
       const listing = await serveListingShell(request, env, locale, "clanky");
       if (listing) return listing;
+    }
+    if (article) {
+      const shell = await serveArticleShell(request, env, article, locale, ctx);
+      if (shell) return shell;
     }
     return magazineDownPage(locale, path);
   }
@@ -2365,6 +2388,85 @@ function isRubrikaPath(pathname) {
   return /^\/(cs|en|en-us)\/rubrika\/(spanek|pohyb|jidlo|starnuti|prevence|aktuality)$/.test(path);
 }
 
+function isListingPath(pathname) {
+  const path = String(pathname || "").replace(/\/$/, "") || "/";
+  return (
+    path === "/cs/clanky" ||
+    path === "/en/clanky" ||
+    path === "/en/articles" ||
+    path === "/cs/magazin" ||
+    path === "/en/magazine"
+  );
+}
+
+async function fetchStaticHtml(env, shellPath) {
+  try {
+    let upstream = null;
+    if (env && env.STATIC) {
+      upstream = await env.STATIC.fetch(
+        new Request(`https://vialongevita.com${shellPath}`, {
+          method: "GET",
+          headers: { accept: "text/html", "cache-control": "no-cache" },
+        })
+      );
+    }
+    if (!upstream || !upstream.ok) {
+      upstream = await fetch(`https://vialongevita.com${shellPath}`, {
+        method: "GET",
+        headers: { "cache-control": "no-cache", accept: "text/html" },
+        cf: { cacheTtl: 0, cacheEverything: false },
+      });
+    }
+    if (upstream && upstream.ok) {
+      const html = await upstream.text();
+      if (html && html.length > 200) return html;
+    }
+  } catch {
+    /* ignore */
+  }
+  return null;
+}
+
+async function serveArticleShell(request, env, articleHref, locale, ctx) {
+  const lang = locale === "en" ? "en" : "cs";
+  const slug = articleSlug(articleHref);
+  if (!slug) return null;
+  const candidates = [`/_vlv/${lang}/article-${slug}.html`, `/_vlv/${lang}/article/${slug}.html`];
+  let html = null;
+  for (const shellPath of candidates) {
+    html = await fetchStaticHtml(env, shellPath);
+    if (html) break;
+  }
+  if (!html) return null;
+  html = fixVlvArticleChrome(html, lang);
+  const headers = new Headers({
+    "content-type": "text/html; charset=utf-8",
+    // Cacheable on Free Workers — avoid repeat MAGAZINE/STATIC CPU for the same slug.
+    "cache-control": "public, s-maxage=3600, stale-while-revalidate=86400",
+    "x-vlv-gate": "locked",
+    "x-vlv-article-shell": "1",
+    "x-vlv-static-overlay": "1",
+    "x-vlv-html-cache": "shell",
+  });
+  if (request.method === "HEAD") return new Response(null, { status: 200, headers });
+  const response = new Response(html, { status: 200, headers });
+  if (ctx && (request.method === "GET" || request.method === "HEAD")) {
+    try {
+      ctx.waitUntil(caches.default.put(articleCacheKey(articleHref), response.clone()));
+    } catch {
+      /* Cache API optional on Free */
+    }
+  }
+  if (env && env.ACCESS) {
+    try {
+      await env.ACCESS.put(lockedKvKey(lang, slug), html, { expirationTtl: 3600 });
+    } catch {
+      /* Free KV write budget */
+    }
+  }
+  return response;
+}
+
 async function serveRubrikaShell(request, env, pathname) {
   const path = String(pathname || "").replace(/\/$/, "") || "/";
   const m = path.match(/^\/(cs|en|en-us)\/rubrika\/(spanek|pohyb|jidlo|starnuti|prevence|aktuality)$/);
@@ -2445,6 +2547,14 @@ export default {
       return Response.redirect(dest.toString(), 308);
     }
 
+    // Legacy CS `/clanek/` alias → canonical `/article/` (static shells + Free cache keys).
+    if ((request.method === "GET" || request.method === "HEAD") && /^\/(cs|en)\/clanek\/[a-z0-9-]+$/.test(path)) {
+      const dest = new URL(request.url);
+      dest.hostname = "vialongevita.com";
+      dest.pathname = path.replace(/\/clanek\//, "/article/");
+      return Response.redirect(dest.toString(), 308);
+    }
+
     if ((request.method === "GET" || request.method === "HEAD") && path === "/api/vlv/checkout") {
       const response = await checkout(request, env);
       if (request.method === "HEAD") return new Response(null, { status: response.status, headers: response.headers });
@@ -2522,6 +2632,13 @@ export default {
     if ((request.method === "GET" || request.method === "HEAD") && isRubrikaPath(path)) {
       const rubrika = await serveRubrikaShell(request, env, path);
       if (rubrika) return rubrika;
+    }
+
+    // Article listings — static shells only (MAGAZINE /en/articles returned the magazine home).
+    if ((request.method === "GET" || request.method === "HEAD") && isListingPath(path)) {
+      const locale = path.startsWith("/en") ? "en" : "cs";
+      const listing = await serveListingShell(request, env, locale, "clanky");
+      if (listing) return listing;
     }
 
     if ((request.method === "GET" || request.method === "HEAD") && (path === "/cs" || path.startsWith("/cs/") || path === "/en" || path.startsWith("/en/"))) {
