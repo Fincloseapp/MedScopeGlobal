@@ -2386,7 +2386,7 @@ async function gatePage(request, env, ctx) {
       if (home) return home;
     }
     if (isPartneriPath(path)) {
-      const partneri = await servePartneriShell(request, locale);
+      const partneri = await servePartneriShell(request, env, locale);
       if (partneri) return partneri;
     }
     if (isListingPath(path)) {
@@ -2604,28 +2604,35 @@ function isPartneriPath(pathname) {
 }
 
 /** Native VLV partner market shell — OpenNext SSR on Free Workers returns CF 1101. */
-async function servePartneriShell(request, locale) {
+async function servePartneriShell(request, env, locale) {
   const lang = locale === "en" ? "en" : "cs";
+  // Prefer STATIC service binding — public self-fetch to vialongevita.com/_vlv/* can hang on Free.
   const candidates =
-    lang === "en"
-      ? [
-          `https://vialongevita.com/_vlv/en/partners.html`,
-          `https://vialongevita.com/_vlv/en/partneri.html`,
-        ]
-      : [`https://vialongevita.com/_vlv/cs/partneri.html`];
+    lang === "en" ? [`/_vlv/en/partners.html`, `/_vlv/en/partneri.html`] : [`/_vlv/cs/partneri.html`];
   let html = null;
-  for (const shellUrl of candidates) {
+  for (const shellPath of candidates) {
     try {
-      const upstream = await fetch(shellUrl, {
-        method: "GET",
-        headers: { "cache-control": "no-cache", accept: "text/html" },
-      });
+      let upstream = null;
+      if (env && env.STATIC) {
+        upstream = await env.STATIC.fetch(
+          new Request(`https://vialongevita.com${shellPath}`, {
+            method: "GET",
+            headers: { accept: "text/html", "cache-control": "no-cache" },
+          })
+        );
+      }
+      if ((!upstream || !upstream.ok) && typeof caches !== "undefined") {
+        /* fall through — never await a same-zone public fetch that can deadlock */
+      }
       if (upstream && upstream.ok) {
-        html = await upstream.text();
-        break;
+        const text = await upstream.text();
+        if (text && text.length > 200) {
+          html = text;
+          break;
+        }
       }
     } catch {
-      /* try next */
+      /* try next / fallback */
     }
   }
   if (!html || html.length < 200) {
@@ -2906,7 +2913,7 @@ export default {
     // Partner market — static VLV shell only (never MAGAZINE OpenNext 1101).
     if ((request.method === "GET" || request.method === "HEAD") && isPartneriPath(path)) {
       const locale = path.startsWith("/en") ? "en" : "cs";
-      const partneri = await servePartneriShell(request, locale);
+      const partneri = await servePartneriShell(request, env, locale);
       if (partneri) return partneri;
     }
 
