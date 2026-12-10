@@ -13,6 +13,43 @@ const ORIGIN = "https://vialongevita.com";
 const SESS_COOKIE = "vlv_sess";
 const PROTOCOL_PASS_COOKIE = "vlv_protocol_pass";
 
+/** Prefer VLV_* Worker secrets; accept STRIPE_* aliases for test↔live swaps. */
+function stripeSecret(env) {
+  return String(env?.VLV_STRIPE_SECRET_KEY || env?.STRIPE_SECRET_KEY || "").trim();
+}
+
+function stripeWebhookSecret(env) {
+  return String(env?.VLV_STRIPE_WEBHOOK_SECRET || env?.STRIPE_WEBHOOK_SECRET || "").trim();
+}
+
+function stripePublishableKey(env) {
+  return String(env?.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY || env?.VLV_STRIPE_PUBLISHABLE_KEY || "").trim();
+}
+
+/** Optional Catalog price_ ids. Empty → dynamic price_data (VLV default, not MSG prices). */
+function stripePriceId(env, locale, key) {
+  const loc = String(locale || "cs").toUpperCase();
+  const plan = String(key || "").toUpperCase();
+  if (!plan) return "";
+  const names = [
+    `VLV_STRIPE_PRICE_${loc}_${plan}`,
+    `STRIPE_PRICE_${loc}_${plan}`,
+    `VLV_STRIPE_PRICE_${plan}`,
+    `STRIPE_PRICE_${plan}`,
+  ];
+  for (const name of names) {
+    const value = String(env?.[name] || "").trim();
+    if (value.startsWith("price_")) return value;
+  }
+  return "";
+}
+
+function stripeKeyMode(secret) {
+  if (String(secret).includes("_test_")) return "test";
+  if (String(secret).includes("_live_")) return "live";
+  return "unknown";
+}
+
 const PLANS = {
   cs: {
     article: {
@@ -349,7 +386,7 @@ async function hmac(secret, value) {
 }
 
 function cookieSecret(env) {
-  return String(env.VLV_STRIPE_WEBHOOK_SECRET || env.VLV_STRIPE_SECRET_KEY || "").trim();
+  return stripeWebhookSecret(env) || stripeSecret(env);
 }
 
 function parseCookies(request) {
@@ -404,7 +441,7 @@ async function getAccountByCustomerId(env, customerId) {
 }
 
 async function stripePeriodEnd(env, subscriptionId, fallback) {
-  const secret = String(env.VLV_STRIPE_SECRET_KEY || "").trim();
+  const secret = stripeSecret(env);
   if (!secret || !subscriptionId) return fallback;
   try {
     const res = await stripeFetch(`https://api.stripe.com/v1/subscriptions/${encodeURIComponent(subscriptionId)}`, {
@@ -420,7 +457,7 @@ async function stripePeriodEnd(env, subscriptionId, fallback) {
 
 /** Stamp payer_email on the Stripe subscription so later webhook events can find the account. */
 async function stampSubscriptionPayerEmail(env, subscriptionId, email) {
-  const secret = String(env.VLV_STRIPE_SECRET_KEY || "").trim();
+  const secret = stripeSecret(env);
   if (!secret || !subscriptionId || !validEmail(email)) return;
   try {
     const body = new URLSearchParams();
@@ -460,9 +497,21 @@ async function checkPassword(account, password) {
 
 function subscriptionActive(account) {
   if (!account) return false;
-  if (account.subStatus === "canceled" || account.subStatus === "unpaid") return false;
   const end = Number(account.periodEnd || 0);
-  return Number.isFinite(end) && end > Date.now() / 1000;
+  const withinPeriod = Number.isFinite(end) && end > Date.now() / 1000;
+  // Cancelled / cancel_at_period_end: keep access until periodEnd (Stripe semantics).
+  if (account.subStatus === "canceled" || account.subStatus === "canceling") {
+    return withinPeriod;
+  }
+  if (account.subStatus === "unpaid" || account.subStatus === "past_due") return false;
+  return withinPeriod;
+}
+
+function protocolUnlockActive(account) {
+  if (!account) return false;
+  if (subscriptionActive(account)) return true;
+  const until = Number(account.protocolUnlockUntil || 0);
+  return Number.isFinite(until) && until > Date.now() / 1000;
 }
 
 function articleOwned(account, path) {
@@ -553,6 +602,8 @@ async function grantFromStripeSession(env, session) {
     account.stripeSubscriptionId = typeof session.subscription === "string" ? session.subscription : account.stripeSubscriptionId || null;
     const fallbackEnd = Math.floor(Date.now() / 1000) + maxAge;
     account.periodEnd = await stripePeriodEnd(env, account.stripeSubscriptionId, fallbackEnd);
+    account.protocolUnlockUntil = account.periodEnd;
+    account.habitDiaryUnlockUntil = account.periodEnd;
     if (account.stripeSubscriptionId) {
       await stampSubscriptionPayerEmail(env, account.stripeSubscriptionId, email);
     }
@@ -592,7 +643,7 @@ function protocolPassSecret(env) {
   // Prefer dedicated secret; otherwise the Stripe secret key so MagAZINE SSR
   // (lib/protocols/pass.ts → STRIPE_SECRET_KEY) can validate the same cookie.
   return String(
-    env.PROTOCOL_PASS_SECRET || env.VLV_STRIPE_SECRET_KEY || env.STRIPE_SECRET_KEY || env.VLV_STRIPE_WEBHOOK_SECRET || ""
+    env.PROTOCOL_PASS_SECRET || env.VLV_STRIPE_SECRET_KEY || env.STRIPE_SECRET_KEY || env.VLV_STRIPE_WEBHOOK_SECRET || env.STRIPE_WEBHOOK_SECRET || ""
   ).trim();
 }
 
@@ -606,10 +657,26 @@ async function signProtocolPass(env, tier, now = Date.now()) {
   const secret = protocolPassSecret(env);
   if (!secret || !isProtocolTier(tier)) return null;
   const exp = now + PROTOCOL_MS[tier];
-  const body = `${tier}.${exp}`;
+  return signProtocolPassUntil(env, "proAnnual", exp);
+}
+
+async function signProtocolPassUntil(env, tier, expMs) {
+  const secret = protocolPassSecret(env);
+  const safeTier = isProtocolTier(tier) ? tier : "proAnnual";
+  if (!secret) return null;
+  const exp = Number(expMs);
+  if (!Number.isFinite(exp) || exp <= Date.now()) return null;
+  const body = `${safeTier}.${exp}`;
   const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   const sig = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(body));
   return `${body}.${bytesToB64Url(new Uint8Array(sig))}`;
+}
+
+function protocolPassSetCookie(token) {
+  if (!token) return null;
+  const exp = Number(String(token).split(".")[1] || 0);
+  const maxAge = Math.max(60, Math.floor((exp - Date.now()) / 1000));
+  return `${PROTOCOL_PASS_COOKIE}=${token}; Max-Age=${maxAge}; Path=/; Secure; HttpOnly; SameSite=Lax`;
 }
 
 function safeProtocolNext(raw, locale) {
@@ -629,8 +696,8 @@ function subscribePage(locale) {
     `<h1>${cs ? "Předplatné Redakce" : "Editorial subscription"}</h1>
 <p>${cs ? "Začátek každého článku (asi 25 %) je zdarma. Celé čtení otevře předplatné na vašem e-mailu (max. 2 zařízení), nebo jeden článek." : "About 25 % of each story is free. Full reading opens with a subscription on your e-mail (max 2 devices), or one article."}</p>
 <p class="ok"><strong>${cs ? "25 Kč" : "€1"}</strong> ${cs ? "měsíčně" : "a month"} · ${cs ? "nebo 250 Kč ročně" : "or €10 a year"}</p>
-<p><a class="btn" href="${year}">${cs ? "250 Kč / rok" : "€10 / year"}</a></p>
-<p><a class="btn" href="${month}" style="background:#fffdf8;color:#1c140c;border:1px solid #1c140c">${cs ? "25 Kč / měsíc" : "€1 / month"}</a></p>
+<p><a class="btn" href="${year}">${cs ? "Předplatit Redakci — 250 Kč / rok" : "Subscribe — €10 / year"}</a></p>
+<p><a class="btn" href="${month}" style="background:#fffdf8;color:#1c140c;border:1px solid #1c140c">${cs ? "Předplatit Redakci — 25 Kč / měsíc" : "Subscribe — €1 / month"}</a></p>
 <p class="muted">${cs ? "Platba přes Stripe. Po zaplacení nastavíte heslo k e-mailu z pokladny." : "Paid via Stripe. After payment you set a password for the checkout e-mail."}</p>
 <p class="muted"><a href="${login}">${cs ? "Už mám předplatné — přihlásit se" : "I already subscribe — sign in"}</a> · <a href="/${locale}">${cs ? "Zpět na časopis" : "Back to magazine"}</a></p>`,
     locale
@@ -646,7 +713,7 @@ async function createProtocolStripeSession(env, {
   successPath,
   selection = {},
 }) {
-  const secret = String(env.VLV_STRIPE_SECRET_KEY || "").trim();
+  const secret = stripeSecret(env);
   if (!secret) return { error: "Stripe není nakonfigurován.", enabled: false, status: 503 };
   if (!isProtocolTier(tier)) return { error: "Neznámý tarif", status: 400 };
   const amount = PROTOCOL_AMOUNTS[currency][tier];
@@ -773,7 +840,7 @@ async function protocolPaidReturn(request, env) {
   const localeGuess = String(url.searchParams.get("next") || "").startsWith("/en") ? "en" : "cs";
   const next = safeProtocolNext(url.searchParams.get("next"), localeGuess);
   const sessionId = String(url.searchParams.get("session_id") || "");
-  const secret = String(env.VLV_STRIPE_SECRET_KEY || "").trim();
+  const secret = stripeSecret(env);
   if (!secret || !sessionId.startsWith("cs_")) return Response.redirect(`${ORIGIN}${next}`, 302);
   let json = {};
   try {
@@ -816,7 +883,7 @@ async function checkout(request, env) {
     return protocolCheckout(request, env);
   }
   const { locale, key, plan, error: planError } = planFrom(url);
-  const secret = String(env.VLV_STRIPE_SECRET_KEY || "").trim();
+  const secret = stripeSecret(env);
   const nextFallback = key === "article" ? `/${locale}` : `/${locale}/predplatne`;
   const next = safeNext(url.searchParams.get("next"), nextFallback);
   const back = `${ORIGIN}${next}`;
@@ -833,6 +900,8 @@ async function checkout(request, env) {
   if (key === "article" && !articlePath(next)) {
     return page("ViaLongeVita", `<h1>${locale === "cs" ? "Chybí odkaz na článek." : "Article link is missing."}</h1>`, locale);
   }
+  const sess = await readSession(request, env);
+  const userId = sess?.account?.email || "";
   const body = new URLSearchParams();
   body.set("mode", plan.mode);
   body.set("locale", locale === "cs" ? "cs" : "en");
@@ -840,17 +909,31 @@ async function checkout(request, env) {
   body.set("success_url", `${ORIGIN}/api/vlv/paid?session_id={CHECKOUT_SESSION_ID}&next=${encodeURIComponent(next)}`);
   body.set("cancel_url", back);
   body.set("line_items[0][quantity]", "1");
-  body.set("line_items[0][price_data][currency]", plan.currency);
-  body.set("line_items[0][price_data][unit_amount]", String(plan.amount));
-  body.set("line_items[0][price_data][product_data][name]", plan.name);
+  const catalogPrice = stripePriceId(env, locale, key);
+  if (catalogPrice) {
+    body.set("line_items[0][price]", catalogPrice);
+  } else {
+    body.set("line_items[0][price_data][currency]", plan.currency);
+    body.set("line_items[0][price_data][unit_amount]", String(plan.amount));
+    body.set("line_items[0][price_data][product_data][name]", plan.name);
+    if (plan.mode === "subscription") {
+      body.set("line_items[0][price_data][recurring][interval]", plan.interval);
+    }
+  }
   if (plan.mode === "subscription") {
-    body.set("line_items[0][price_data][recurring][interval]", plan.interval);
     body.set("subscription_data[metadata][product_id]", plan.product);
     body.set("subscription_data[metadata][kind]", "subscription");
     body.set("subscription_data[metadata][source]", "vialongevita");
     body.set("subscription_data[metadata][locale]", locale);
     body.set("subscription_data[metadata][interval]", plan.interval);
     body.set("subscription_data[metadata][v27_checkout]", "false");
+    if (userId) body.set("subscription_data[metadata][userId]", userId);
+    if (userId) body.set("subscription_data[metadata][payer_email]", userId);
+  }
+  if (userId) {
+    body.set("client_reference_id", userId.slice(0, 200));
+    body.set("metadata[userId]", userId);
+    body.set("metadata[payer_email]", userId);
   }
   body.set("metadata[product_id]", plan.product);
   body.set("metadata[kind]", key === "article" ? "article" : "subscription");
@@ -860,6 +943,7 @@ async function checkout(request, env) {
   body.set("metadata[return_path]", next);
   body.set("metadata[article_path]", key === "article" ? next : "");
   body.set("metadata[v27_checkout]", "false");
+  body.set("metadata[stripe_mode]", stripeKeyMode(secret));
 
   let res;
   try {
@@ -892,9 +976,38 @@ async function verifyStripeSignature(raw, header, secret) {
   });
 }
 
+async function applySubscriptionObject(env, obj, { forceCancel = false } = {}) {
+  const email = normEmail(obj.metadata?.payer_email || obj.metadata?.userId || "");
+  const customerId = typeof obj.customer === "string" ? obj.customer : "";
+  let account = email ? await getAccount(env, email) : null;
+  if (!account && customerId) account = await getAccountByCustomerId(env, customerId);
+  if (!account) return null;
+  const end = obj.current_period_end ? Number(obj.current_period_end) : Number(account.periodEnd || 0);
+  if (Number.isFinite(end) && end > 0) {
+    account.periodEnd = end;
+    account.protocolUnlockUntil = end;
+    account.habitDiaryUnlockUntil = end;
+  }
+  if (forceCancel || obj.status === "canceled" || obj.cancel_at_period_end) {
+    account.subStatus = forceCancel || obj.status === "canceled" ? "canceled" : "canceling";
+    // Keep periodEnd — access ends when the paid period ends.
+  } else if (obj.status === "unpaid" || obj.status === "past_due") {
+    account.subStatus = obj.status;
+  } else if (obj.status === "active" || obj.status === "trialing") {
+    account.subStatus = "active";
+  }
+  if (customerId) account.stripeCustomerId = customerId;
+  if (typeof obj.id === "string" && String(obj.id).startsWith("sub_")) {
+    account.stripeSubscriptionId = obj.id;
+  }
+  await putAccount(env, account);
+  return account;
+}
+
 async function stripeWebhook(request, env) {
-  const webhookSecret = String(env.VLV_STRIPE_WEBHOOK_SECRET || "").trim();
+  const webhookSecret = stripeWebhookSecret(env);
   if (!webhookSecret) return Response.json({ error: "webhook_not_configured" }, { status: 503 });
+  // Raw body required — same contract as stripe.webhooks.constructEvent.
   const raw = await request.text();
   const valid = await verifyStripeSignature(raw, request.headers.get("stripe-signature"), webhookSecret);
   if (!valid) return Response.json({ error: "bad_signature" }, { status: 400 });
@@ -905,31 +1018,38 @@ async function stripeWebhook(request, env) {
     return Response.json({ error: "bad_json" }, { status: 400 });
   }
   const obj = event?.data?.object;
-  if (event?.type === "checkout.session.completed" && obj?.metadata?.source === "vialongevita") {
-    try {
+  try {
+    if (event?.type === "checkout.session.completed" && obj?.metadata?.source === "vialongevita") {
       await grantFromStripeSession(env, obj);
-    } catch {
-      // Stripe can retry.
     }
-  }
-  if ((event?.type === "customer.subscription.deleted" || event?.type === "customer.subscription.updated") && obj) {
-    const email = normEmail(obj.metadata?.payer_email || "");
-    const customerId = typeof obj.customer === "string" ? obj.customer : "";
-    let account = email ? await getAccount(env, email) : null;
-    if (!account && customerId) account = await getAccountByCustomerId(env, customerId);
-    if (account) {
-      if (event.type === "customer.subscription.deleted" || obj.status === "canceled" || obj.status === "unpaid") {
-        account.subStatus = "canceled";
-        account.periodEnd = Math.min(Number(account.periodEnd || 0), Math.floor(Date.now() / 1000));
-      } else if (obj.status === "active" || obj.status === "trialing") {
-        account.subStatus = "active";
-        const end = obj.current_period_end ? Number(obj.current_period_end) : account.periodEnd;
-        if (Number.isFinite(end)) account.periodEnd = end;
+    if (event?.type === "customer.subscription.deleted" && obj) {
+      await applySubscriptionObject(env, obj, { forceCancel: true });
+    } else if (event?.type === "customer.subscription.updated" && obj) {
+      await applySubscriptionObject(env, obj);
+    }
+    if ((event?.type === "invoice.paid" || event?.type === "invoice.payment_failed") && obj) {
+      const customerId = typeof obj.customer === "string" ? obj.customer : "";
+      const subId = typeof obj.subscription === "string" ? obj.subscription : "";
+      let account = customerId ? await getAccountByCustomerId(env, customerId) : null;
+      if (!account && obj.customer_email) account = await getAccount(env, normEmail(obj.customer_email));
+      if (account) {
+        if (event.type === "invoice.paid") {
+          account.subStatus = "active";
+          if (subId) {
+            account.stripeSubscriptionId = subId;
+            account.periodEnd = await stripePeriodEnd(env, subId, account.periodEnd);
+            account.protocolUnlockUntil = account.periodEnd;
+            account.habitDiaryUnlockUntil = account.periodEnd;
+          }
+        } else {
+          account.subStatus = "past_due";
+        }
+        if (customerId) account.stripeCustomerId = customerId;
+        await putAccount(env, account);
       }
-      if (customerId) account.stripeCustomerId = customerId;
-      if (typeof obj.id === "string") account.stripeSubscriptionId = obj.id;
-      await putAccount(env, account);
     }
+  } catch {
+    // Stripe can retry.
   }
   return Response.json({ received: true });
 }
@@ -938,7 +1058,7 @@ async function paidReturn(request, env) {
   const url = new URL(request.url);
   const next = safeNext(url.searchParams.get("next"), "/cs/predplatne");
   const sessionId = String(url.searchParams.get("session_id") || "");
-  const secret = String(env.VLV_STRIPE_SECRET_KEY || "").trim();
+  const secret = stripeSecret(env);
   if (!secret || !sessionId.startsWith("cs_")) return Response.redirect(`${ORIGIN}${next}`, 302);
   let res;
   let json = {};
@@ -962,7 +1082,55 @@ async function paidReturn(request, env) {
   if (account?.passHash) {
     dest.searchParams.set("ready", "1");
   }
-  return Response.redirect(dest.toString(), 303);
+  const headers = { location: dest.toString(), "cache-control": "no-store" };
+  if (account && String(json.metadata?.kind || "") !== "article") {
+    const expMs = Number(account.periodEnd || 0) * 1000;
+    const token = await signProtocolPassUntil(env, "proAnnual", expMs);
+    const cookie = protocolPassSetCookie(token);
+    if (cookie) headers["set-cookie"] = cookie;
+  }
+  return new Response(null, { status: 303, headers });
+}
+
+async function billingPortal(request, env) {
+  const url = new URL(request.url);
+  const locale = (url.searchParams.get("locale") || "cs").toLowerCase().startsWith("en") ? "en" : "cs";
+  const secret = stripeSecret(env);
+  const sess = await readSession(request, env);
+  const back = `${ORIGIN}/${locale}/ucet`;
+  if (!secret) {
+    return page("ViaLongeVita", `<h1>${locale === "cs" ? "Správa plateb není připojená." : "Billing portal is not connected."}</h1><p><a href="${back}">${locale === "cs" ? "Zpět" : "Back"}</a></p>`, locale);
+  }
+  if (!sess?.account?.stripeCustomerId) {
+    return page(
+      "ViaLongeVita",
+      `<h1>${locale === "cs" ? "Nejdřív se přihlaste k předplatnému." : "Sign in to your subscription first."}</h1>
+<p><a href="/${locale}/prihlaseni?next=/${locale}/ucet">${locale === "cs" ? "Přihlásit se" : "Sign in"}</a> · <a href="/${locale}/predplatne">${locale === "cs" ? "Předplatné" : "Subscribe"}</a></p>`,
+      locale
+    );
+  }
+  const body = new URLSearchParams();
+  body.set("customer", sess.account.stripeCustomerId);
+  body.set("return_url", back);
+  let res;
+  try {
+    res = await stripeFetch("https://api.stripe.com/v1/billing_portal/sessions", {
+      method: "POST",
+      headers: { authorization: `Bearer ${secret}`, "content-type": "application/x-www-form-urlencoded" },
+      body,
+    });
+  } catch {
+    return page("ViaLongeVita", `<h1>${locale === "cs" ? "Stripe neodpověděl včas." : "Stripe timed out."}</h1><p><a href="${back}">${locale === "cs" ? "Zpět" : "Back"}</a></p>`, locale);
+  }
+  const json = await res.json().catch(() => ({}));
+  if (res.ok && json.url) return Response.redirect(json.url, 303);
+  return page(
+    "ViaLongeVita",
+    `<h1>${locale === "cs" ? "Portál se nepodařilo otevřít." : "Could not open the billing portal."}</h1>
+<p class="muted">${locale === "cs" ? "V Stripe Dashboard zapněte Customer portal." : "Enable the Customer portal in the Stripe Dashboard."}</p>
+<p><a href="${back}">${locale === "cs" ? "Zpět" : "Back"}</a></p>`,
+    locale
+  );
 }
 
 function shell(locale, title, body) {
@@ -975,7 +1143,7 @@ async function accountPage(request, env) {
   const cs = locale !== "en";
   const next = safeNext(url.searchParams.get("next"), `/${locale}`);
   const sessionId = String(url.searchParams.get("session_id") || "");
-  const secret = String(env.VLV_STRIPE_SECRET_KEY || "").trim();
+  const secret = stripeSecret(env);
   const dopis = String(url.searchParams.get("dopis") || "");
   if (request.method === "GET" && dopis) {
     return renderStoredLetter(env, dopis, locale);
@@ -1012,24 +1180,50 @@ async function accountPage(request, env) {
     const sess = await createSession(env, account, request);
     const dest = new URL(`${ORIGIN}${nxt}`);
     dest.searchParams.set("cteno", "1");
-    return new Response(null, {
-      status: 303,
-      headers: {
-        location: dest.toString(),
-        "set-cookie": sessionCookie(sess.id, sess.exp),
-        "cache-control": "no-store",
-      },
+    const headers = new Headers({
+      location: dest.toString(),
+      "cache-control": "no-store",
     });
+    headers.append("set-cookie", sessionCookie(sess.id, sess.exp));
+    if (protocolUnlockActive(account)) {
+      const expMs = Number(account.protocolUnlockUntil || account.periodEnd || 0) * 1000;
+      const token = await signProtocolPassUntil(env, "proAnnual", expMs);
+      const passCookie = protocolPassSetCookie(token);
+      if (passCookie) headers.append("set-cookie", passCookie);
+    }
+    return new Response(null, { status: 303, headers });
   }
 
-  // GET
-  if (!secret || !sessionId.startsWith("cs_")) {
+  // GET — signed-in desk / portal, or payment setup
+  if (!sessionId.startsWith("cs_")) {
+    const live = await readSession(request, env);
+    if (live?.account) {
+      const active = subscriptionActive(live.account);
+      const end = Number(live.account.periodEnd || 0);
+      const endLabel = end > 0 ? new Date(end * 1000).toLocaleDateString(cs ? "cs-CZ" : "en-GB") : "—";
+      const portal = `/api/vlv/billing-portal?locale=${locale}`;
+      return shell(
+        locale,
+        cs ? "Účet Redakce" : "Desk account",
+        `<h1>${cs ? "Účet Redakce" : "Desk account"}</h1>
+<div class="ok">${escHtml(live.account.email)}</div>
+<p>${cs ? "Stav:" : "Status:"} <strong>${active ? (cs ? "aktivní" : "active") : (cs ? "neaktivní" : "inactive")}</strong>
+ · ${cs ? "platí do" : "through"} ${endLabel}
+ · ${cs ? "tarif" : "plan"} ${escHtml(live.account.interval || "—")}</p>
+<p>${cs ? "Předplatné odemyká celé články, pohybový protokol a deník návyků do konce zaplaceného období." : "Subscription unlocks full articles, the movement protocol, and the habit diary through the paid period."}</p>
+<p><a class="btn" href="${portal}">${cs ? "Spravovat / zrušit předplatné" : "Manage / cancel subscription"}</a></p>
+<p class="muted"><a href="/${locale}/odhlasit">${cs ? "Odhlásit" : "Sign out"}</a> · <a href="/${locale}/predplatne">${cs ? "Tarify" : "Plans"}</a> · <a href="/${locale}/vialongevita/protokoly">${cs ? "Protokoly" : "Protocols"}</a></p>`
+      );
+    }
     return shell(
       locale,
       cs ? "Účet Redakce" : "Desk account",
       `<h1>${cs ? "Účet Redakce" : "Desk account"}</h1>
 <p>${cs ? "Po platbě sem přijdete automaticky. Pokud už máte heslo:" : "You land here after payment. If you already have a password:"} <a href="/${locale}/prihlaseni">${cs ? "přihlásit se" : "sign in"}</a>.</p>`
     );
+  }
+  if (!secret) {
+    return shell(locale, "ViaLongeVita", `<div class="err">${cs ? "Pokladna teď není připojená." : "Checkout is not connected."}</div>`);
   }
   const res = await fetch(`https://api.stripe.com/v1/checkout/sessions/${encodeURIComponent(sessionId)}`, {
     headers: { authorization: `Bearer ${secret}` },
@@ -1099,14 +1293,18 @@ async function loginPage(request, env) {
       );
     }
     const sess = await createSession(env, account, request);
-    return new Response(null, {
-      status: 303,
-      headers: {
-        location: `${ORIGIN}${nxt}`,
-        "set-cookie": sessionCookie(sess.id, sess.exp),
-        "cache-control": "no-store",
-      },
+    const headers = new Headers({
+      location: `${ORIGIN}${nxt}`,
+      "cache-control": "no-store",
     });
+    headers.append("set-cookie", sessionCookie(sess.id, sess.exp));
+    if (protocolUnlockActive(account)) {
+      const expMs = Number(account.protocolUnlockUntil || account.periodEnd || 0) * 1000;
+      const token = await signProtocolPassUntil(env, "proAnnual", expMs);
+      const passCookie = protocolPassSetCookie(token);
+      if (passCookie) headers.append("set-cookie", passCookie);
+    }
+    return new Response(null, { status: 303, headers });
   }
 
   return shell(
@@ -2589,6 +2787,9 @@ export default {
     ) {
       return stripeWebhook(request, env);
     }
+    if ((request.method === "GET" || request.method === "HEAD") && path === "/api/vlv/billing-portal") {
+      return billingPortal(request, env);
+    }
     // MagAZINE pricing hreflang points at /sk|/pl|/de|/en-us/predplatne — those either
     // hit OpenNext 1101/1102 or 404. Keep subscribe on the native cs/en edge shell.
     if (
@@ -2607,7 +2808,7 @@ export default {
     }
     if (request.method === "POST" && path === "/api/newsletter/subscribe") return newsletterSubscribe(request, env);
     if ((request.method === "GET" || request.method === "POST") && path === "/api/vlv/cron/magazine-mail") {
-      const secret = String(env.CRON_SECRET || env.VLV_CRON_SECRET || env.VLV_STRIPE_WEBHOOK_SECRET || "").trim();
+      const secret = String(env.CRON_SECRET || env.VLV_CRON_SECRET || env.VLV_STRIPE_WEBHOOK_SECRET || env.STRIPE_WEBHOOK_SECRET || "").trim();
       const auth = String(request.headers.get("authorization") || "");
       const token = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
       // Require Bearer secret — never allow open magazine blast (and never accept ?secret= in URL logs).

@@ -41,7 +41,55 @@ function vlvFooter(lang) {
 
 const VLV_CHROME_STYLE = `<style id="data-vlv-article-chrome">.vlv-site-header{position:sticky;top:0;z-index:40;display:flex;flex-direction:column;gap:.65rem;padding:.7rem 1.25rem;border-bottom:1px solid rgba(176,141,62,.45);background:#070d18;color:#f6f1e7}.vlv-brandbar{display:flex;align-items:center}.vlv-wordmark{display:inline-flex;align-items:center;gap:.65rem;text-decoration:none;color:inherit}.vlv-wordmark svg{width:1.7rem;height:1.7rem;fill:none;stroke:#d7b45a;stroke-width:1.7}.vlv-wordmark strong{display:block;font-size:1.05rem;letter-spacing:.02em}.vlv-wordmark small{display:block;opacity:.75;font-size:.72rem}.vlv-site-header nav{display:flex;flex-wrap:wrap;gap:.55rem .9rem}.vlv-site-header nav a{color:#f6f1e7;text-decoration:none;font-size:.92rem;opacity:.92}.vlv-site-header nav a:hover{opacity:1;text-decoration:underline}.vlv-site-footer{margin-top:2.5rem;padding:1.4rem 1.25rem 2rem;border-top:1px solid rgba(176,141,62,.35);background:#0b1220;color:#f0ebe3}.vlv-site-footer a{color:#f0ebe3}.vlv-footer-brand{margin:0 0 .35rem;font-size:1.05rem;font-weight:700}.vlv-domain,.vlv-social,.vlv-fine{margin:.35rem 0;font-size:.88rem;opacity:.9}.vlv-site-footer nav{display:flex;flex-wrap:wrap;gap:.45rem .85rem;margin:.65rem 0}.vlv-site-footer nav a{text-decoration:none;font-size:.88rem}.vlv-site-footer nav a:hover{text-decoration:underline}header.site-header,footer.border-t.bg-slate-50{display:none!important}</style>`;
 
-function rewriteProtokolyHtml(html, lang) {
+function parseCookieHeader(header) {
+  const out = {};
+  for (const part of String(header || "").split(";")) {
+    const i = part.indexOf("=");
+    if (i < 0) continue;
+    out[part.slice(0, i).trim()] = part.slice(i + 1).trim();
+  }
+  return out;
+}
+
+function bytesToB64Url(bytes) {
+  let bin = "";
+  for (const byte of bytes) bin += String.fromCharCode(byte);
+  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+}
+
+async function protocolPassValid(request, env) {
+  const token = parseCookieHeader(request.headers.get("cookie")).vlv_protocol_pass;
+  if (!token) return false;
+  const secret = String(
+    env?.PROTOCOL_PASS_SECRET || env?.VLV_STRIPE_SECRET_KEY || env?.STRIPE_SECRET_KEY || env?.VLV_STRIPE_WEBHOOK_SECRET || env?.STRIPE_WEBHOOK_SECRET || ""
+  ).trim();
+  if (!secret) return false;
+  const [tier, expRaw, sig] = String(token).split(".");
+  if (!tier || !expRaw || !sig) return false;
+  if (!["pass24", "pass7", "protocol30", "proAnnual"].includes(tier)) return false;
+  const exp = Number(expRaw);
+  if (!Number.isFinite(exp) || exp <= Date.now()) return false;
+  try {
+    const body = `${tier}.${expRaw}`;
+    const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+    const digest = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(body));
+    const expected = bytesToB64Url(new Uint8Array(digest));
+    if (expected.length !== sig.length) return false;
+    let diff = 0;
+    for (let i = 0; i < sig.length; i += 1) diff |= sig.charCodeAt(i) ^ expected.charCodeAt(i);
+    return diff === 0;
+  } catch {
+    return false;
+  }
+}
+
+function unlockProtokolyDays(html) {
+  return String(html)
+    .replace(/\bis-locked\b/g, "is-open")
+    .replace(/data-vlv-locked="1"/g, 'data-vlv-locked="0"');
+}
+
+function rewriteProtokolyHtml(html, lang, { unlock = false } = {}) {
   const L = lang === "en" ? "en" : "cs";
   const header = vlvHeader(L);
   const footer = vlvFooter(L);
@@ -97,6 +145,7 @@ function rewriteProtokolyHtml(html, lang) {
       ? out.replace("</body>", `${footer}</body>`)
       : out + footer;
   }
+  if (unlock) out = unlockProtokolyDays(out);
   return out;
 }
 
@@ -169,9 +218,14 @@ export default {
       if (isProtokoly && url.pathname.endsWith(".html")) {
         const html = await res.text();
         const lang = lower.startsWith("/en") ? "en" : "cs";
-        const fixed = rewriteProtokolyHtml(html, lang);
+        const unlock = await protocolPassValid(request, env);
+        const fixed = rewriteProtokolyHtml(html, lang, { unlock });
         headers.set("x-vlv-chrome", "1");
         headers.set("x-vlv-lang", lang);
+        if (unlock) {
+          headers.set("x-vlv-protocol-unlock", "1");
+          headers.set("cache-control", "private, no-store");
+        }
         return new Response(fixed, { status: 200, headers });
       }
 
