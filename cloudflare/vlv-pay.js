@@ -1133,6 +1133,52 @@ async function billingPortal(request, env) {
   );
 }
 
+/** Public health — account id + flags only, never secret values. */
+async function stripeHealth(env) {
+  const secret = stripeSecret(env);
+  const payload = {
+    ok: false,
+    site: "vialongevita",
+    keyMode: stripeKeyMode(secret),
+    secretConfigured: Boolean(secret),
+    webhookSecretConfigured: Boolean(stripeWebhookSecret(env)),
+    protocolPassSecretConfigured: Boolean(String(env.PROTOCOL_PASS_SECRET || "").trim()),
+    publishableKeyConfigured: Boolean(stripePublishableKey(env)),
+    accountId: null,
+    portal: { activeConfigs: 0, cancelAtPeriodEnd: false },
+    plans: {
+      cs: { month: PLANS.cs.month.amount, year: PLANS.cs.year.amount, currency: PLANS.cs.month.currency },
+      en: { month: PLANS.en.month.amount, year: PLANS.en.year.amount, currency: PLANS.en.month.currency },
+    },
+  };
+  if (!secret) {
+    return Response.json(payload, { status: 503, headers: { "cache-control": "no-store" } });
+  }
+  try {
+    const acctRes = await stripeFetch("https://api.stripe.com/v1/account", {
+      headers: { authorization: `Bearer ${secret}` },
+    });
+    const acct = await acctRes.json().catch(() => ({}));
+    if (acctRes.ok) payload.accountId = acct.id || null;
+    const cfgRes = await stripeFetch("https://api.stripe.com/v1/billing_portal/configurations?limit=5&active=true", {
+      headers: { authorization: `Bearer ${secret}` },
+    });
+    const cfg = await cfgRes.json().catch(() => ({}));
+    const configs = cfg.data || [];
+    payload.portal.activeConfigs = configs.length;
+    payload.portal.cancelAtPeriodEnd = configs.some(
+      (c) => c.features?.subscription_cancel?.enabled && c.features?.subscription_cancel?.mode === "at_period_end"
+    );
+    payload.ok = Boolean(payload.accountId) && payload.webhookSecretConfigured && payload.portal.activeConfigs > 0;
+  } catch {
+    payload.ok = false;
+  }
+  return Response.json(payload, {
+    status: payload.ok ? 200 : 503,
+    headers: { "cache-control": "no-store" },
+  });
+}
+
 function shell(locale, title, body) {
   return page(title, body, locale);
 }
@@ -2789,6 +2835,9 @@ export default {
     }
     if ((request.method === "GET" || request.method === "HEAD") && path === "/api/vlv/billing-portal") {
       return billingPortal(request, env);
+    }
+    if ((request.method === "GET" || request.method === "HEAD") && path === "/api/vlv/stripe-health") {
+      return stripeHealth(env);
     }
     // MagAZINE pricing hreflang points at /sk|/pl|/de|/en-us/predplatne — those either
     // hit OpenNext 1101/1102 or 404. Keep subscribe on the native cs/en edge shell.
