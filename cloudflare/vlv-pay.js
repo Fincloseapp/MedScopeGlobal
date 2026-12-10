@@ -267,6 +267,21 @@ function fixVlvArticleChrome(html, localeHint) {
     /(<nav class="vlv-desks"[^>]*>[\s\S]*?)href="#vlv-news"/i,
     '$1href="/' + (locale === "en" ? "en" : "cs") + '/rubrika/aktuality"'
   );
+  // Home desk chips predate Výživa/Nutrition — inject after Jídlo/Food when missing.
+  if (!/\/(?:cs|en)\/rubrika\/vyziva/.test(out) && /class="vlv-desks"/.test(out)) {
+    if (locale === "en") {
+      out = out.replace(
+        /(<a href="\/en\/rubrika\/jidlo">Food<\/a><\/li>)/i,
+        '$1<li><a href="/en/rubrika/vyziva">Nutrition</a></li>'
+      );
+    } else {
+      out = out.replace(
+        /(<a href="\/cs\/rubrika\/jidlo">Jídlo<\/a><\/li>)/i,
+        '$1<li><a href="/cs/rubrika/vyziva">Výživa</a></li>'
+      );
+    }
+  }
+  out = out.replace(/home-host-outage-2026-12-05/g, "home-host-2026-12-05");
   // Evergreen lifestyle pack 404s on live VLV — remap to live issue articles.
   out = out.replace(
     /\/cs\/article\/verejnost-zivotni-styl-2026-09-03-cs-spanek-rezim-hygiena/g,
@@ -1102,12 +1117,13 @@ async function billingPortal(request, env) {
   const secret = stripeSecret(env);
   const sess = await readSession(request, env);
   const back = `${ORIGIN}/${locale}/ucet`;
+  const portalTitle = locale === "cs" ? "Správa předplatného" : "Manage subscription";
   if (!secret) {
-    return page("ViaLongeVita", `<h1>${locale === "cs" ? "Správa plateb není připojená." : "Billing portal is not connected."}</h1><p><a href="${back}">${locale === "cs" ? "Zpět" : "Back"}</a></p>`, locale);
+    return page(portalTitle, `<h1>${locale === "cs" ? "Správa plateb není připojená." : "Billing portal is not connected."}</h1><p><a href="${back}">${locale === "cs" ? "Zpět" : "Back"}</a></p>`, locale);
   }
   if (!sess?.account?.stripeCustomerId) {
     return page(
-      "ViaLongeVita",
+      portalTitle,
       `<h1>${locale === "cs" ? "Nejdřív se přihlaste k předplatnému." : "Sign in to your subscription first."}</h1>
 <p><a href="/${locale}/prihlaseni?next=/${locale}/ucet">${locale === "cs" ? "Přihlásit se" : "Sign in"}</a> · <a href="/${locale}/predplatne">${locale === "cs" ? "Předplatné" : "Subscribe"}</a></p>`,
       locale
@@ -1124,12 +1140,12 @@ async function billingPortal(request, env) {
       body,
     });
   } catch {
-    return page("ViaLongeVita", `<h1>${locale === "cs" ? "Stripe neodpověděl včas." : "Stripe timed out."}</h1><p><a href="${back}">${locale === "cs" ? "Zpět" : "Back"}</a></p>`, locale);
+    return page(portalTitle, `<h1>${locale === "cs" ? "Stripe neodpověděl včas." : "Stripe timed out."}</h1><p><a href="${back}">${locale === "cs" ? "Zpět" : "Back"}</a></p>`, locale);
   }
   const json = await res.json().catch(() => ({}));
   if (res.ok && json.url) return Response.redirect(json.url, 303);
   return page(
-    "ViaLongeVita",
+    portalTitle,
     `<h1>${locale === "cs" ? "Portál se nepodařilo otevřít." : "Could not open the billing portal."}</h1>
 <p class="muted">${locale === "cs" ? "V Stripe Dashboard zapněte Customer portal." : "Enable the Customer portal in the Stripe Dashboard."}</p>
 <p><a href="${back}">${locale === "cs" ? "Zpět" : "Back"}</a></p>`,
@@ -2291,12 +2307,12 @@ function htmlResponse(body, extra, { cacheable = false } = {}) {
 }
 
 function articleCacheKey(path) {
-  // v5: Free Workers — CS+EN static shells first, /clanek→/article, MediFlow strip.
-  return new Request(`https://vialongevita.com${path}?vlvChrome=5`, { method: "GET" });
+  // v6: Free Workers — prefer STATIC article shells before MagAZINE KV/edge (avoids 1101).
+  return new Request(`https://vialongevita.com${path}?vlvChrome=6`, { method: "GET" });
 }
 
 function lockedKvKey(locale, slug) {
-  return `html:lock:v5:${locale}:${slug}`;
+  return `html:lock:v6:${locale}:${slug}`;
 }
 
 async function resolveAccess(request, env, articlePathName) {
@@ -2323,8 +2339,11 @@ async function gatePage(request, env, ctx) {
   // Articles: resolve access first (KV I/O) so we can ask MAGAZINE for a prelocked shell.
   const access = article ? await resolveAccess(request, env, article) : { open: false, kind: null, account: null };
 
-  // Anonymous locked article — edge Cache API / KV first (Free Workers: no MAGAZINE CPU).
+  // Anonymous locked article — STATIC shell first on Free (never MagAZINE KV/edge before shell).
+  // Stale MagAZINE teaser HTML in KV previously skipped Free shells and risked 1101 when cold.
   if (article && !access.open && (request.method === "GET" || request.method === "HEAD")) {
+    const preferShell = await serveArticleShell(request, env, article, locale, ctx);
+    if (preferShell) return preferShell;
     try {
       const hit = await caches.default.match(articleCacheKey(path));
       if (hit) {
@@ -2350,9 +2369,6 @@ async function gatePage(request, env, ctx) {
         /* ignore KV read errors */
       }
     }
-    // Prefer static article shell before MAGAZINE on Free (CS+EN) — avoids 1101/1102 when OpenNext is cold/out.
-    const preferShell = await serveArticleShell(request, env, article, locale, ctx);
-    if (preferShell) return preferShell;
   }
 
   // Article listings must never trust MAGAZINE (it can return the magazine home for /en/articles).
