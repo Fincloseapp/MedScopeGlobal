@@ -252,11 +252,15 @@ function fixVlvArticleChrome(html, localeHint) {
   out = out.replace(/\/cs\/search\?q=sp%C3%A1nek(?:&amp;|&)z=vlv/gi, "/cs/rubrika/spanek");
   out = out.replace(/\/cs\/search\?q=pohyb(?:&amp;|&)z=vlv/gi, "/cs/rubrika/pohyb");
   out = out.replace(/\/cs\/search\?q=j%C3%ADdlo(?:&amp;|&)z=vlv/gi, "/cs/rubrika/jidlo");
+  out = out.replace(/\/cs\/search\?q=v%C3%BD%C5%BEiva(?:&amp;|&)z=vlv/gi, "/cs/rubrika/vyziva");
+  out = out.replace(/\/cs\/search\?q=vyziva(?:&amp;|&)z=vlv/gi, "/cs/rubrika/vyziva");
   out = out.replace(/\/cs\/search\?q=st%C3%A1rnut%C3%AD(?:&amp;|&)z=vlv/gi, "/cs/rubrika/starnuti");
   out = out.replace(/\/cs\/search\?q=prevence(?:&amp;|&)z=vlv/gi, "/cs/rubrika/prevence");
   out = out.replace(/\/en\/search\?q=sp%C3%A1nek(?:&amp;|&)z=vlv/gi, "/en/rubrika/spanek");
   out = out.replace(/\/en\/search\?q=pohyb(?:&amp;|&)z=vlv/gi, "/en/rubrika/pohyb");
   out = out.replace(/\/en\/search\?q=j%C3%ADdlo(?:&amp;|&)z=vlv/gi, "/en/rubrika/jidlo");
+  out = out.replace(/\/en\/search\?q=nutrition(?:&amp;|&)z=vlv/gi, "/en/rubrika/vyziva");
+  out = out.replace(/\/en\/search\?q=vyziva(?:&amp;|&)z=vlv/gi, "/en/rubrika/vyziva");
   out = out.replace(/\/en\/search\?q=st%C3%A1rnut%C3%AD(?:&amp;|&)z=vlv/gi, "/en/rubrika/starnuti");
   out = out.replace(/\/en\/search\?q=prevence(?:&amp;|&)z=vlv/gi, "/en/rubrika/prevence");
   out = out.replace(
@@ -2640,7 +2644,7 @@ const LEGAL_REDIRECTS = {
 
 function isRubrikaPath(pathname) {
   const path = String(pathname || "").replace(/\/$/, "") || "/";
-  return /^\/(cs|en|en-us)\/rubrika\/(spanek|pohyb|jidlo|starnuti|prevence|aktuality)$/.test(path);
+  return /^\/(cs|en|en-us)\/rubrika\/(spanek|pohyb|jidlo|vyziva|starnuti|prevence|aktuality)$/.test(path);
 }
 
 function isListingPath(pathname) {
@@ -2724,7 +2728,7 @@ async function serveArticleShell(request, env, articleHref, locale, ctx) {
 
 async function serveRubrikaShell(request, env, pathname) {
   const path = String(pathname || "").replace(/\/$/, "") || "/";
-  const m = path.match(/^\/(cs|en|en-us)\/rubrika\/(spanek|pohyb|jidlo|starnuti|prevence|aktuality)$/);
+  const m = path.match(/^\/(cs|en|en-us)\/rubrika\/(spanek|pohyb|jidlo|vyziva|starnuti|prevence|aktuality)$/);
   if (!m) return null;
   const lang = m[1].startsWith("en") ? "en" : "cs";
   const slug = m[2];
@@ -2765,6 +2769,7 @@ async function serveRubrikaShell(request, env, pathname) {
         spanek: lang === "cs" ? "Spánek" : "Sleep",
         pohyb: lang === "cs" ? "Pohyb" : "Movement",
         jidlo: lang === "cs" ? "Jídlo" : "Food",
+        vyziva: lang === "cs" ? "Výživa" : "Nutrition",
         starnuti: lang === "cs" ? "Zdravé stárnutí" : "Healthy aging",
         prevence: lang === "cs" ? "Prevence" : "Prevention",
         aktuality: lang === "cs" ? "Aktuality" : "News",
