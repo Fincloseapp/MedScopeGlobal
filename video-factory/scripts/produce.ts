@@ -69,7 +69,7 @@ async function main(): Promise<void> {
     const dir = path.join(factoryRoot, "output", brand.id, day);
     fs.mkdirSync(dir, { recursive: true });
     let index = nextVideoIndex(dir);
-    const rows: CaptionRow[] = [];
+    const captionsPath = path.join(dir, "captions.csv");
     const scheduled: ScheduleVideo[] = [];
 
     for (const card of picked) {
@@ -135,13 +135,13 @@ async function main(): Promise<void> {
           chrome,
         });
         await muxAudio(silent, wav, finalPath);
-        rows.push({
+        const row: CaptionRow = {
           file: filename,
           caption: card.caption,
           firstComment: card.firstComment,
           hashtags: card.hashtags,
-        });
-        scheduled.push({
+        };
+        const video: ScheduleVideo = {
           file: filename,
           videoPath: finalPath,
           hook: card.hook,
@@ -149,18 +149,18 @@ async function main(): Promise<void> {
           payoff: card.payoff,
           firstComment: card.firstComment,
           hashtags: card.hashtags,
-        });
+        };
+        appendCaptions(captionsPath, [row]);
+        writeScheduleFiles(dir, brand, [video], day);
+        scheduled.push(video);
         console.log(`  wrote ${finalPath} (${engine})`);
       } finally {
         fs.rmSync(tmp, { recursive: true, force: true });
       }
       index += 1;
     }
-    const captionsPath = path.join(dir, "captions.csv");
-    appendCaptions(captionsPath, rows);
-    console.log(`captions ${captionsPath}`);
     if (scheduled.length > 0) {
-      writeScheduleFiles(dir, brand, scheduled, day);
+      console.log(`captions ${captionsPath}`);
       console.log(`schedule ${path.join(dir, "metricool-bulk.csv")}`);
       console.log(`schedule ${path.join(dir, "make-payload.json")}`);
       console.log(`comments ${path.join(dir, "comments-bank.json")}`);

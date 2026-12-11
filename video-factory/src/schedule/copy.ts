@@ -1,4 +1,4 @@
-const LINK_RE = /https?:\/\/\S+|www\.\S+|\b[a-z0-9][a-z0-9-]*\.(com|net|org|io|co|app|cz|eu|me)\b\/?\S*/gi;
+const LINK_RE = /https?:\/\/\S+|www\.\S+|\b(?:[a-z0-9._%+-]+@)?(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}\b(?:\/\S*)?/gi;
 
 export function stripLinks(text: string, domain?: string): string {
   LINK_RE.lastIndex = 0;
@@ -48,8 +48,12 @@ function tags(hashtags: string[]): string {
 }
 
 function clean(text: string, domain: string): string {
-  const stripped = stripLinks(text, domain);
-  return stripped.length > 0 ? stripped : "Watch until the end.";
+  return stripLinks(text, domain);
+}
+
+function finish(parts: string[], joiner: string, domain: string): string {
+  const joined = stripLinks(parts.filter((part) => part.length > 0).join(joiner), domain);
+  return joined.length > 0 ? joined : "Watch until the end.";
 }
 
 export function platformCaptions(source: CaptionSource): PlatformCaptions {
@@ -57,15 +61,11 @@ export function platformCaptions(source: CaptionSource): PlatformCaptions {
   const tension = clean(source.tension, source.domain);
   const payoff = clean(source.payoff, source.domain);
   const hash = tags(source.hashtags);
-  const tiktok = [hook, hash].filter(Boolean).join("\n\n");
-  const igReels = [hook, payoff, hash].filter(Boolean).join("\n\n");
-  const ytShorts = [hook, tension, hash].filter(Boolean).join("\n\n");
-  const pinterest = [hook, payoff, hash].filter(Boolean).join(" ");
   return {
-    tiktok: stripLinks(tiktok, source.domain),
-    igReels: stripLinks(igReels, source.domain),
-    ytShorts: stripLinks(ytShorts, source.domain),
-    pinterest: stripLinks(pinterest, source.domain),
+    tiktok: finish([hook, hash], "\n\n", source.domain),
+    igReels: finish([hook, payoff, hash], "\n\n", source.domain),
+    ytShorts: finish([hook, tension, hash], "\n\n", source.domain),
+    pinterest: finish([hook, payoff, hash], " ", source.domain),
   };
 }
 

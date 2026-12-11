@@ -63,7 +63,7 @@ async function main(): Promise<void> {
   const brand = loadBrand(brandId);
   const day = arg("day") ?? dayFromDir(dir);
   const videos = videosFromCaptions(dir, brand.domain);
-  const payload = writeScheduleFiles(dir, brand, videos, day);
+  const payload = writeScheduleFiles(dir, brand, videos, day, { replace: true });
   console.log(`scheduled ${payload.posts.length} video(s)`);
   console.log(path.join(dir, "metricool-bulk.csv"));
   console.log(path.join(dir, "make-payload.json"));

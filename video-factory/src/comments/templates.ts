@@ -1,3 +1,4 @@
+import { stripLinks } from "../schedule/copy";
 import type { CommentCategory } from "./categories";
 
 export const REPLY_LIMIT = 220;
@@ -83,10 +84,7 @@ export function hashText(value: string): number {
 
 export function fitReply(text: string, domain: string, limit = REPLY_LIMIT): string {
   const suffix = domain.trim();
-  const without = text
-    .replace(new RegExp(suffix.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "ig"), " ")
-    .replace(/\s+/g, " ")
-    .trim();
+  const without = stripLinks(text, suffix);
   const tail = ` ${suffix}`;
   const room = Math.max(0, limit - tail.length);
   let body = without;

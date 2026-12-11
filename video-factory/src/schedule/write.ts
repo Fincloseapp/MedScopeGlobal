@@ -145,9 +145,15 @@ export function commentsBank(brand: BrandConfig, posts: ScheduledPost[]): string
   )}\n`;
 }
 
-export function writeScheduleFiles(dir: string, brand: BrandConfig, videos: ScheduleVideo[], startDay: string): MakePayload {
+export function writeScheduleFiles(
+  dir: string,
+  brand: BrandConfig,
+  videos: ScheduleVideo[],
+  startDay: string,
+  options?: { replace?: boolean },
+): MakePayload {
   fs.mkdirSync(dir, { recursive: true });
-  const existing = readPayload(dir);
+  const existing = options?.replace ? null : readPayload(dir);
   const kept = (existing?.posts ?? []).filter((post) => !videos.some((video) => video.file === post.file));
   const fresh = videos.map((video, index) => scheduleVideo(brand, video, publishSlot(startDay, kept.length + index)));
   const posts = [...kept, ...fresh];

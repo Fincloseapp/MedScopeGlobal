@@ -10,12 +10,13 @@ import { csvEscape, parseCsv, toCsv } from "../src/captions";
 import { classifyComment } from "../src/comments/categories";
 import { createCommentCloserServer } from "../src/comments/http";
 import { respondToComment } from "../src/comments/respond";
-import { offlineReply, templateCount } from "../src/comments/templates";
+import { fitReply, offlineReply, templateCount } from "../src/comments/templates";
 import { parseArgs } from "../src/cli";
-import { containsLink } from "../src/schedule/copy";
+import { containsLink, platformCaptions, stripLinks } from "../src/schedule/copy";
 import { publishSlot } from "../src/schedule/time";
 import { writeScheduleFiles } from "../src/schedule/write";
 import { buildCadence } from "../src/motion/cadence";
+import { markPhrases } from "../src/motion/mark";
 import { BURNORWISH_EN } from "../src/hooks/bank-burnorwish";
 import { VIALONGEVITA_EN } from "../src/hooks/bank-vialongevita";
 import { resolveOfflineHooks } from "../src/hooks/select";
@@ -59,7 +60,15 @@ assert.ok(BURNORWISH_EN.length >= 30, `burnorwish hooks ${BURNORWISH_EN.length}`
 assert.ok(VIALONGEVITA_EN.length >= 30, `vialongevita hooks ${VIALONGEVITA_EN.length}`);
 for (const card of [...BURNORWISH_EN, ...VIALONGEVITA_EN]) {
   assert.ok(card.typed.length <= 110, card.typed);
-  for (const phrase of card.highlights) assert.ok(includesPhrase(card, phrase), `${phrase} missing in: ${card.hook}`);
+  const spoken = `${card.hook} ${card.tension} ${card.payoff}`;
+  for (const phrase of card.highlights) {
+    assert.ok(includesPhrase(card, phrase), `${phrase} missing in: ${card.hook}`);
+    const marked = markPhrases(spoken, [phrase]).some((token) => token.marked);
+    assert.ok(marked, `${phrase} is not a highlighted word in: ${spoken}`);
+  }
+  for (const field of [card.hook, card.tension, card.payoff, card.typed, card.firstComment]) {
+    assert.equal(stripLinks(field), field, field);
+  }
 }
 assert.equal(resolveOfflineHooks(burn, "en").hooks.length, BURNORWISH_EN.length);
 assert.equal(resolveOfflineHooks(vita, "cs").source, "offline:en-fallback");
@@ -220,6 +229,34 @@ for (const name of ["TikTok", "IG Reels", "YT Shorts", "Pinterest"]) assert.ok(p
 const bank = JSON.parse(fs.readFileSync(path.join(schedDir, "comments-bank.json"), "utf8")) as { videos: Array<{ threads: unknown[] }> };
 assert.equal(bank.videos.length, 7);
 assert.ok(bank.videos.every((video) => video.threads.length === 3));
+
+const linked = platformCaptions({
+  hook: "Hello burnorwish.com",
+  tension: "",
+  payoff: "See https://evil.test/x and bit.ly/abc",
+  hashtags: ["#ritual"],
+  firstComment: "email me@burnorwish.com",
+  domain: burn.domain,
+});
+assert.equal(linked.tiktok.includes("Watch until the end"), false);
+assert.equal(linked.igReels.includes("Watch until the end"), false);
+assert.equal(containsLink(linked.ytShorts, burn.domain), false, linked.ytShorts);
+assert.equal(linked.pinterest.includes("bit.ly"), false);
+assert.equal(linked.pinterest.includes("evil.test"), false);
+const fitted = fitReply("See https://evil.test/x and bit.ly/abc before you trust it", burn.domain);
+assert.ok(fitted.length <= 220, fitted);
+assert.ok(fitted.includes(burn.domain), fitted);
+assert.equal(containsLink(fitted.replaceAll(burn.domain, ""), burn.domain), false, fitted);
+
+const replaceDir = path.join(tmp, "replace");
+const one = batch[0];
+const two = batch[1];
+if (!one || !two) throw new Error("schedule fixtures missing");
+writeScheduleFiles(replaceDir, burn, [one, two], "2026-12-11");
+const replaced = writeScheduleFiles(replaceDir, burn, [one], "2026-12-11", { replace: true });
+assert.equal(replaced.posts.length, 1);
+assert.equal(replaced.posts[0]?.file, one.file);
+assert.equal(replaced.posts[0]?.time, "14:00");
 
 const savedKeys = {
   AI_API_KEY: process.env.AI_API_KEY,
