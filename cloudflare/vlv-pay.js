@@ -200,6 +200,16 @@ function detectVlvLocale(html, fallback = "cs") {
 }
 
 /** Fix MagAZINE/edge shells without redeploying MSG Workers Builds. */
+function addVlvDownloadNavLink(html, locale) {
+  const en = locale === "en";
+  const href = en ? "/en/download" : "/cs/stahnout";
+  return String(html || "").replace(
+    /(<header class="vlv-site-header"[^>]*>[\s\S]*?<nav aria-label="ViaLongeVita">)([\s\S]*?)(<\/nav>)/i,
+    (full, open, links, close) =>
+      /href="\/(?:cs\/stahnout|en\/download)"/.test(links) ? full : `${open}${links}<a href="${href}">${en ? "Download" : "Stáhnout"}</a>${close}`
+  );
+}
+
 function fixVlvArticleChrome(html, localeHint) {
   let out = String(html || "");
   const locale = detectVlvLocale(out, localeHint || "cs");
@@ -281,6 +291,7 @@ function fixVlvArticleChrome(html, localeHint) {
       );
     }
   }
+  out = addVlvDownloadNavLink(out, locale);
   out = out.replace(/home-host-outage-2026-12-05/g, "home-host-2026-12-05");
   // Evergreen lifestyle pack 404s on live VLV — remap to live issue articles.
   out = out.replace(
@@ -2818,6 +2829,19 @@ const LEGAL_REDIRECTS = {
   "/en-us/advertise": "/en/inzerce",
 };
 
+// /{lang}/vialongevita/<desk> only ever rendered the thin "Číslo se načítá" fallback on Free.
+function vlvSectionAlias(path) {
+  const m = String(path || "").match(
+    /^\/(cs|en)\/vialongevita\/(spanek|pohyb|jidlo|vyziva|starnuti|prevence|aktuality|clanky|articles|predplatne|stahnout|download)$/
+  );
+  if (!m) return null;
+  const [, lang, part] = m;
+  if (part === "clanky" || part === "articles") return lang === "en" ? "/en/articles" : "/cs/clanky";
+  if (part === "predplatne") return `/${lang}/predplatne`;
+  if (part === "stahnout" || part === "download") return lang === "en" ? "/en/download" : "/cs/stahnout";
+  return `/${lang}/rubrika/${part}`;
+}
+
 function isRubrikaPath(pathname) {
   const path = String(pathname || "").replace(/\/$/, "") || "/";
   return /^\/(cs|en|en-us)\/rubrika\/(spanek|pohyb|jidlo|vyziva|starnuti|prevence|aktuality)$/.test(path);
@@ -2987,6 +3011,14 @@ export default {
       const response = installPage(installLang);
       if (request.method === "HEAD") return new Response(null, { status: 200, headers: response.headers });
       return response;
+    }
+
+    const deskAlias = vlvSectionAlias(path);
+    if (deskAlias && (request.method === "GET" || request.method === "HEAD")) {
+      const dest = new URL(request.url);
+      dest.hostname = "vialongevita.com";
+      dest.pathname = deskAlias;
+      return Response.redirect(dest.toString(), 301);
     }
 
     const legalTarget = LEGAL_REDIRECTS[path];
