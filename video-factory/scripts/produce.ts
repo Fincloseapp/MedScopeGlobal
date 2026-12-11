@@ -1,0 +1,158 @@
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { randomInt } from "node:crypto";
+import { bundle } from "@remotion/bundler";
+import { renderMedia, selectComposition } from "@remotion/renderer";
+import { synthesizeBed } from "../src/audio/bed";
+import { findChrome } from "../src/audio/chrome";
+import { muxAudio } from "../src/audio/mux";
+import { factoryRoot, loadAllBrands, loadBrand } from "../src/brand/load";
+import { appendCaptions, type CaptionRow } from "../src/captions";
+import { helpText, parseArgs } from "../src/cli";
+import { FPS, padVideoIndex, pragueDay } from "../src/format";
+import { maybeAiHooks } from "../src/hooks/ai";
+import { pickHooks, resolveOfflineHooks } from "../src/hooks/select";
+import { compositionForTemplate } from "../src/templates/registry";
+import type { FactoryProps, RitualMode } from "../src/types";
+import { rollMode, rollVariation } from "../src/variation";
+
+const chromiumOptions = {
+  gl: "swiftshader" as const,
+  enableMultiProcessOnLinux: true,
+};
+
+function nextVideoIndex(dir: string): number {
+  if (!fs.existsSync(dir)) return 1;
+  let max = 0;
+  for (const name of fs.readdirSync(dir)) {
+    const match = /^video-(\d+)\.mp4$/.exec(name);
+    if (match) max = Math.max(max, Number(match[1]));
+  }
+  return max + 1;
+}
+
+async function main(): Promise<void> {
+  const args = parseArgs(process.argv.slice(2));
+  if (args.help || !args.brand) {
+    console.log(helpText());
+    if (!args.brand && !args.help) process.exitCode = 1;
+    return;
+  }
+
+  const brands = args.brand === "all" ? loadAllBrands() : [loadBrand(args.brand)];
+  const chrome = findChrome();
+  console.log(chrome ? `Chrome: ${chrome}` : "Chrome: not found, Remotion will use its own browser if needed");
+  console.log("Bundling compositions...");
+  const serveUrl = await bundle({
+    entryPoint: path.join(factoryRoot, "src/index.ts"),
+  });
+  console.log("Bundle ready.");
+
+  for (const brand of brands) {
+    const compositionId = compositionForTemplate(brand.template);
+    const offline = resolveOfflineHooks(brand, args.lang);
+    if (offline.hooks.length < 30 && offline.source !== "generic") {
+      console.warn(`${brand.id}: offline bank has ${offline.hooks.length} hooks via ${offline.source}`);
+    }
+    if (offline.source === "generic") {
+      console.warn(`${brand.id}: no 30-hook bank for ${args.lang}. Using generic lines. Add hooks to the JSON or src/hooks.`);
+    } else if (offline.source.endsWith("-fallback")) {
+      console.warn(`${brand.id}: no ${args.lang} bank, using ${offline.source}`);
+    }
+    const ai = await maybeAiHooks(brand, args.lang, args.count);
+    const hooks = ai && ai.length > 0 ? (ai.length >= args.count ? ai : [...ai, ...offline.hooks]) : offline.hooks;
+    const random = () => randomInt(0, 0x7fffffff) / 0x7fffffff;
+    const picked = pickHooks(hooks, args.count, random);
+    const day = pragueDay();
+    const dir = path.join(factoryRoot, "output", brand.id, day);
+    fs.mkdirSync(dir, { recursive: true });
+    let index = nextVideoIndex(dir);
+    const rows: CaptionRow[] = [];
+
+    for (const card of picked) {
+      const variation = rollVariation(random);
+      const ritualMode: RitualMode = card.mode ?? rollMode(random);
+      const audioSeconds = variation.durationInFrames / FPS;
+      const props: FactoryProps = {
+        brand,
+        hook: card.hook,
+        tension: card.tension,
+        payoff: card.payoff,
+        typedText: card.typed,
+        highlightPhrases: card.highlights,
+        seed: variation.seed,
+        durationInFrames: variation.durationInFrames,
+        easing: variation.easing,
+        grade: variation.grade,
+        ritualMode,
+      };
+      const filename = `video-${padVideoIndex(index)}.mp4`;
+      const finalPath = path.join(dir, filename);
+      const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "vf-"));
+      const silent = path.join(tmp, "silent.mp4");
+      const wav = path.join(tmp, "bed.wav");
+      console.log(`\n${brand.id} ${filename} · ${compositionId} · ${audioSeconds.toFixed(2)}s · seed ${variation.seed} · ${variation.easing} · ${ritualMode}`);
+      try {
+        const composition = await selectComposition({
+          serveUrl,
+          id: compositionId,
+          inputProps: props,
+          browserExecutable: chrome ?? null,
+          chromiumOptions,
+          chromeMode: "chrome-for-testing",
+        });
+        let logged = -1;
+        await renderMedia({
+          composition,
+          serveUrl,
+          codec: "h264",
+          outputLocation: silent,
+          inputProps: props,
+          browserExecutable: chrome ?? null,
+          chromiumOptions,
+          chromeMode: "chrome-for-testing",
+          imageFormat: "jpeg",
+          jpegQuality: 88,
+          x264Preset: "veryfast",
+          concurrency: 2,
+          overwrite: true,
+          onProgress: ({ progress }) => {
+            const step = Math.round(progress * 4);
+            if (step !== logged) {
+              logged = step;
+              console.log(`  frames ${Math.round(progress * 100)}%`);
+            }
+          },
+        });
+        const engine = await synthesizeBed({
+          duration: audioSeconds,
+          seed: variation.seed,
+          outPath: wav,
+          prefer: args.audio,
+          chrome,
+        });
+        await muxAudio(silent, wav, finalPath);
+        rows.push({
+          file: filename,
+          caption: card.caption,
+          firstComment: card.firstComment,
+          hashtags: card.hashtags,
+        });
+        console.log(`  wrote ${finalPath} (${engine})`);
+      } finally {
+        fs.rmSync(tmp, { recursive: true, force: true });
+      }
+      index += 1;
+    }
+    const captionsPath = path.join(dir, "captions.csv");
+    appendCaptions(captionsPath, rows);
+    console.log(`captions ${captionsPath}`);
+  }
+}
+
+main().catch((error: unknown) => {
+  const message = error instanceof Error ? error.stack ?? error.message : String(error);
+  console.error(message);
+  process.exitCode = 1;
+});

@@ -1,0 +1,32 @@
+{
+  "name": "universal-viral-video-factory",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Local multi-brand Remotion factory for 12–15s vertical videos. No cloud render.",
+  "scripts": {
+    "produce": "tsx scripts/produce.ts",
+    "typecheck": "tsc --noEmit",
+    "check": "tsx scripts/verify-factory.ts",
+    "studio": "remotion studio src/index.ts"
+  },
+  "dependencies": {
+    "@fontsource/fraunces": "5.3.1",
+    "@fontsource/inter": "5.3.1",
+    "@fontsource/jetbrains-mono": "5.3.1",
+    "@remotion/bundler": "4.0.549",
+    "@remotion/cli": "4.0.549",
+    "@remotion/renderer": "4.0.549",
+    "puppeteer-core": "26.1.0",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "remotion": "4.0.549"
+  },
+  "devDependencies": {
+    "@types/node": "22.15.21",
+    "@types/react": "18.3.18",
+    "@types/react-dom": "18.3.5",
+    "tsx": "4.23.15",
+    "typescript": "5.8.3"
+  }
+}
