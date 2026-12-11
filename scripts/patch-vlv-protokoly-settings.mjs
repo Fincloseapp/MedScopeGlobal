@@ -114,7 +114,7 @@ const SCRIPT = `<script id="${SETTINGS_ID}">
     adjustBmi:"Rest is 30 seconds longer because BMI is 30 or above.",
     invalid:"Height 140–220 cm, weight and target 40–220 kg, age 18–90, sleep 4–12 hours.",
     awaiting:"The plan is calculated only from your figures. Until then the sessions are a general frame for the group you selected.",
-    liveHint:"Dose and energy updates apply right after you save. The exercise list in the preview stays a general frame — the full matrix by setting and goal opens with a subscription.",
+    liveHint:"Dose and energy update right after you save. Open days rewrite to your setting and goal; weeks 2–4 stay behind the protocol pass.",
     filterAge:"Age group",
     planKicker:"A plan for these figures",
     planBody:"Code {code} belongs to the height, weight, age, sleep, work and aim you entered.",
@@ -170,7 +170,7 @@ const SCRIPT = `<script id="${SETTINGS_ID}">
     adjustBmi:"Odpočinek je o půl minuty delší, protože BMI je 30 nebo víc.",
     invalid:"Výška 140–220 cm, váha i cíl 40–220 kg, věk 18–90 let, spánek 4–12 hodin.",
     awaiting:"Až doplníte svá čísla, plán se k nim přizpůsobí. Do té doby vidíte obecný rámec pro vybranou skupinu.",
-    liveHint:"Úpravy dávek a energie platí hned po uložení. Sestava cviků v náhledu zůstává obecná — plný plán podle prostředí a cíle se otevře v předplatném.",
+    liveHint:"Úpravy dávek a energie platí hned po uložení. Otevřené dny se přepíší podle prostředí a cíle; týdny 2–4 zůstávají u předplatného protokolu.",
     filterAge:"Věková kategorie",
     planKicker:"Tento plán patří k vašim číslům",
     planBody:"Kód {code} vznikl z výšky, váhy, věku, spánku a práce, které jste zadali.",
@@ -507,6 +507,9 @@ const SCRIPT = `<script id="${SETTINGS_ID}">
           setChoicePressed(fs, function(t){ return t===label; });
           var patch={}; patch[key]=value; writeUrl(patch);
           var sel=currentSelection(); sel[key]=value; updateNotes(sel);
+          if((key==="env"||key==="goal") && typeof window.vlvApplyPlanMatrix==="function"){
+            try{ window.vlvApplyPlanMatrix(sel, { scroll:false }); }catch(e){}
+          }
           var hint=document.querySelector(".vlv-settings-live");
           if(!hint){
             hint=document.createElement("p");
@@ -581,6 +584,11 @@ const SCRIPT = `<script id="${SETTINGS_ID}">
       if(dossier.age) writeUrl({ age:dossier.age, gender:profile.sex, env:currentSelection().env, goal:currentSelection().goal });
       updateNotes({ gender:profile.sex, age:dossier.age, env:currentSelection().env, goal:currentSelection().goal });
       renderSheet(dossier);
+      if(typeof window.vlvApplyPlanMatrix==="function"){
+        try{ window.vlvApplyPlanMatrix({ gender:profile.sex, age:dossier.age, env:currentSelection().env, goal:currentSelection().goal }, { scroll:true }); }catch(e){}
+      }
+      // Matrix rebuild replaces day HTML — re-apply BMI/sleep dose tweaks on the new nodes.
+      applyDoses(dossier);
       var hint=form.querySelector(".vlv-settings-live");
       if(!hint){ hint=document.createElement("p"); hint.className="vlv-settings-live"; form.appendChild(hint); }
       hint.textContent=COPY.liveHint;
