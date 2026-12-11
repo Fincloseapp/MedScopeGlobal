@@ -3,6 +3,8 @@
  * Subscription is tied to the payer e-mail (password after payment).
  * Max 2 devices signed in at once. Secrets never live in this file.
  */
+import { brandVlvResponse, vlvHeaderLogo } from "./vlv-brand.js";
+
 const FREE_RATIO = 0.25;
 const MONTH_MAX_AGE = 31 * 86400;
 const YEAR_MAX_AGE = 366 * 86400;
@@ -150,7 +152,7 @@ function vlvChromeHeader(locale = "cs") {
   const home = `/${lang}/vialongevita`;
   const cs = lang === "cs";
   return `<header class="vlv-site-header" data-vlv-chrome="1">
-<div class="vlv-brandbar"><a href="${home}" class="vlv-wordmark" aria-label="ViaLongeVita"><svg viewBox="0 0 32 32" aria-hidden="true" width="32" height="32"><circle cx="16" cy="16" r="14" fill="#c9a227"></circle><path d="M8 17h4l2-5 3 10 2-5h5" fill="none" stroke="#070d18" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg><span><strong>ViaLongeVita</strong><small>vialongevita.com</small></span></a></div>
+<div class="vlv-brandbar">${vlvHeaderLogo(lang, true)}</div>
 <nav aria-label="ViaLongeVita"><a href="${home}">${cs ? "Časopis" : "Magazine"}</a><a href="${home}/protokoly">${cs ? "Návod" : "Guide"}</a><a href="/${lang}/predplatne">${cs ? "Předplatné" : "Subscribe"}</a><a href="/${lang}/inzerce">${cs ? "Inzerce" : "Advertise"}</a><a href="/${lang}">${cs ? "Číslo" : "Issue"}</a><a href="${cs ? "/cs/stahnout" : "/en/download"}">${cs ? "Stáhnout" : "Download"}</a></nav>
 </header>`;
 }
@@ -2829,6 +2831,97 @@ const LEGAL_REDIRECTS = {
   "/en-us/advertise": "/en/inzerce",
 };
 
+const VLV_DESKS = [
+  { slug: "spanek", cs: "Spánek", en: "Sleep", words: "spanek spat sleep noc night insomnie" },
+  { slug: "pohyb", cs: "Pohyb", en: "Movement", words: "pohyb cviceni sport movement exercise fitness chuze" },
+  { slug: "jidlo", cs: "Jídlo", en: "Food", words: "jidlo strava food diet jist" },
+  { slug: "vyziva", cs: "Výživa", en: "Nutrition", words: "vyziva nutrition protein vitamin" },
+  { slug: "starnuti", cs: "Zdravé stárnutí", en: "Healthy aging", words: "starnuti dlouhovekost longevity aging ageing healthspan senior" },
+  { slug: "prevence", cs: "Prevence", en: "Prevention", words: "prevence prevention screening" },
+  { slug: "aktuality", cs: "Aktuality", en: "News", words: "aktuality novinky news" },
+];
+
+function foldText(value) {
+  return String(value || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+}
+
+function htmlEscape(value) {
+  return String(value || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+}
+
+function isSearchPath(path) {
+  return path === "/cs/search" || path === "/en/search" || path === "/en-us/search";
+}
+
+// MagAZINE search returns no rows on Free; index the static listing + rubrika shells instead.
+async function serveSearchPage(request, env, path) {
+  const lang = path.startsWith("/en") ? "en" : "cs";
+  const cs = lang === "cs";
+  const url = new URL(request.url);
+  const q = String(url.searchParams.get("q") || "").trim().slice(0, 80);
+  const shells = [cs ? "/_vlv/cs/clanky.html" : "/_vlv/en/articles.html", ...VLV_DESKS.map((d) => `/_vlv/${lang}/rubrika-${d.slug}.html`)];
+  const pages = await Promise.all(shells.map((s) => fetchStaticHtml(env, s)));
+  const items = new Map();
+  pages.forEach((html, i) => {
+    const desk = i === 0 ? null : VLV_DESKS[i - 1];
+    for (const m of String(html || "").matchAll(/<a href="(\/(?:cs|en)\/article\/[^"#?]+)"[^>]*>[\s\S]*?<h[23][^>]*>([\s\S]*?)<\/h[23]>/g)) {
+      const title = m[2].replace(/<[^>]+>/g, "").trim();
+      const item = items.get(m[1]) || { href: m[1], title, desks: [] };
+      if (desk && !item.desks.includes(desk)) item.desks.push(desk);
+      items.set(m[1], item);
+    }
+  });
+  const tokens = foldText(q).split(/[^a-z0-9]+/).filter((t) => t.length > 1);
+  const deskHits = tokens.length ? VLV_DESKS.filter((d) => tokens.some((t) => foldText(`${d.cs} ${d.en} ${d.words}`).includes(t))) : [];
+  const results = tokens.length
+    ? [...items.values()].filter((it) => {
+        const hay = foldText(`${it.title} ${it.href.replace(/[-/]/g, " ")} ${it.desks.map((d) => `${d.cs} ${d.en} ${d.words}`).join(" ")}`);
+        return tokens.every((t) => hay.includes(t));
+      })
+    : [];
+  const chips = (deskHits.length ? deskHits : VLV_DESKS)
+    .map((d) => `<a class="vlv-search-chip" href="/${lang}/rubrika/${d.slug}">${cs ? d.cs : d.en}</a>`)
+    .join("");
+  const list = results
+    .map((it) => `<li><a href="${it.href}"><strong>${htmlEscape(it.title)}</strong>${it.desks.length ? `<span>${it.desks.map((d) => (cs ? d.cs : d.en)).join(" · ")}</span>` : ""}</a></li>`)
+    .join("");
+  const t = cs
+    ? { title: "Hledat v časopise", ph: "Spánek, pohyb, jídlo, stárnutí…", btn: "Hledat", none: "Tomuto dotazu neodpovídá žádný článek. Zkuste rubriku:", found: (n) => `${n} ${n === 1 ? "článek" : n < 5 ? "články" : "článků"}`, desks: "Rubriky", all: "Všechny články" }
+    : { title: "Search the magazine", ph: "Sleep, movement, food, aging…", btn: "Search", none: "No article matches this search. Try a desk:", found: (n) => `${n} ${n === 1 ? "article" : "articles"}`, desks: "Desks", all: "All articles" };
+  const body = `<main class="vlv-search"><p class="vlv-kicker">ViaLongeVita</p><h1>${t.title}</h1>
+<form method="get" action="/${lang}/search" role="search"><input type="search" name="q" value="${htmlEscape(q)}" placeholder="${t.ph}" aria-label="${t.title}"/><input type="hidden" name="z" value="vlv"/><button type="submit">${t.btn}</button></form>
+${q ? (results.length ? `<p class="vlv-search-count">${t.found(results.length)}</p><ul class="vlv-search-results">${list}</ul>` : `<p class="vlv-search-count">${t.none}</p>`) : ""}
+<p class="vlv-kicker" style="margin-top:1.75rem">${t.desks}</p><nav class="vlv-search-chips" aria-label="${t.desks}">${chips}</nav>
+<p style="margin-top:1.5rem"><a href="${cs ? "/cs/clanky" : "/en/articles"}">${t.all}</a></p></main>`;
+  const html = `<!doctype html><html lang="${lang}" data-site="vialongevita"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>${t.title} | ViaLongeVita</title><meta name="robots" content="noindex,follow"/><style>${VLV_CHROME_CSS}
+body{margin:0;background:#f6f1e7;color:#1c140c;font:18px/1.55 Georgia,"Times New Roman",serif}
+.vlv-search{max-width:44rem;margin:0 auto;padding:2rem 1.25rem 3rem}
+.vlv-kicker{margin:0 0 .4rem;font:.72rem/1.2 system-ui,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:#5c4a32}
+.vlv-search h1{margin:0 0 1rem;font-size:clamp(1.8rem,4.5vw,2.3rem);line-height:1.15}
+.vlv-search form{display:flex;gap:.5rem;flex-wrap:wrap}
+.vlv-search input[type=search]{flex:1 1 16rem;padding:.8rem .9rem;border:1px solid rgba(28,20,12,.25);border-radius:10px;font:1.05rem system-ui,sans-serif;background:#fff}
+.vlv-search button{padding:.8rem 1.3rem;border:0;border-radius:999px;background:#0B0F17;color:#f6f1e7;font:700 1rem system-ui,sans-serif;cursor:pointer}
+.vlv-search-count{margin:1.25rem 0 .5rem;font:.95rem system-ui,sans-serif;color:#5c4a32}
+.vlv-search-results{list-style:none;margin:0;padding:0;display:grid;gap:.75rem}
+.vlv-search-results a{display:block;padding:1rem 1.1rem;background:#fff;border:1px solid rgba(176,141,62,.35);border-radius:12px;color:inherit;text-decoration:none}
+.vlv-search-results strong{display:block;font-size:1.08rem;line-height:1.3}
+.vlv-search-results span{display:block;margin-top:.35rem;font:.8rem system-ui,sans-serif;letter-spacing:.05em;text-transform:uppercase;color:#8a6a2f}
+.vlv-search-chips{display:flex;flex-wrap:wrap;gap:.5rem}
+.vlv-search-chip{padding:.45rem .9rem;border:1px solid rgba(28,20,12,.2);border-radius:999px;background:#fff;color:#1c140c;text-decoration:none;font:.95rem system-ui,sans-serif}
+.vlv-search a{color:#8a6a2f}.vlv-search .vlv-search-chip,.vlv-search-results a{color:#1c140c}</style></head><body>${vlvChromeHeader(lang)}${body}${vlvChromeFooter(lang)}</body></html>`;
+  const headers = new Headers({
+    "content-type": "text/html; charset=utf-8",
+    "cache-control": "public, max-age=120",
+    "x-vlv-search": String(results.length),
+    "x-vlv-static-overlay": "1",
+  });
+  if (request.method === "HEAD") return new Response(null, { status: 200, headers });
+  return new Response(addVlvDownloadNavLink(html, lang), { status: 200, headers });
+}
+
 // /{lang}/vialongevita/<desk> only ever rendered the thin "Číslo se načítá" fallback on Free.
 function vlvSectionAlias(path) {
   const m = String(path || "").match(
@@ -2988,7 +3081,7 @@ async function serveRubrikaShell(request, env, pathname) {
   return new Response(html, { status: 200, headers });
 }
 
-export default {
+const vlvPayWorker = {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const path = url.pathname.replace(/\/$/, "") || "/";
@@ -3122,6 +3215,10 @@ export default {
       if (rubrika) return rubrika;
     }
 
+    if ((request.method === "GET" || request.method === "HEAD") && isSearchPath(path)) {
+      return serveSearchPage(request, env, path);
+    }
+
     // Article listings — static shells only (MAGAZINE /en/articles returned the magazine home).
     if ((request.method === "GET" || request.method === "HEAD") && isListingPath(path)) {
       const locale = path.startsWith("/en") ? "en" : "cs";
@@ -3150,5 +3247,14 @@ export default {
     } catch {
       /* free cron must never throw the isolate */
     }
+  },
+};
+
+export default {
+  async fetch(request, env, ctx) {
+    return brandVlvResponse(await vlvPayWorker.fetch(request, env, ctx), request);
+  },
+  scheduled(event, env, ctx) {
+    return vlvPayWorker.scheduled(event, env, ctx);
   },
 };

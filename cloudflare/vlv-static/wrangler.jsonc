@@ -111,6 +111,14 @@
     {
       "pattern": "vialongevita.com/protokoly-manifest.json",
       "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "vialongevita.com/favicon.svg*",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "vialongevita.com/favicon.ico*",
+      "zone_name": "vialongevita.com"
     }
   ]
 }

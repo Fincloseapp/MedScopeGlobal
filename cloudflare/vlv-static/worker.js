@@ -6,6 +6,7 @@
  * query-string requests from more specific static routes (CF 1101 / old Flow).
  * Pay routes are now narrowed; protokoly wildcards stay on this worker.
  */
+import { brandVlvHtml, vlvHeaderLogo } from "../vlv-brand.js";
 
 function vlvHeader(lang) {
   const L = lang === "en" ? "en" : "cs";
@@ -30,15 +31,15 @@ function vlvHeader(lang) {
           ["Stáhnout", `/cs/stahnout`],
         ];
   const links = nav.map(([label, href]) => `<a href="${href}">${label}</a>`).join("");
-  return `<header class="vlv-site-header"><div class="vlv-brandbar"><a href="/${L}/vialongevita" class="vlv-wordmark" aria-label="ViaLongeVita"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="14"></circle><path d="M8 17h4l2-5 3 10 2-5h5"></path></svg><span><strong>ViaLongeVita</strong><small>vialongevita.com</small></span></a></div><nav aria-label="ViaLongeVita">${links}</nav></header>`;
+  return `<header class="vlv-site-header"><div class="vlv-brandbar">${vlvHeaderLogo(L, true)}</div><nav aria-label="ViaLongeVita">${links}</nav></header>`;
 }
 
 function vlvFooter(lang) {
   const L = lang === "en" ? "en" : "cs";
   if (L === "en") {
-    return `<footer class="vlv-site-footer" data-vlv-footer="1"><p class="vlv-footer-brand">ViaLongeVita</p><p class="vlv-domain"><a href="https://vialongevita.com/en">vialongevita.com</a></p><p class="vlv-social"><a href="https://www.tiktok.com/tag/vialongevita">TikTok #vialongevita</a> · <a href="https://www.tiktok.com/@vialongevita">@vialongevita</a></p><nav aria-label="Publisher and legal"><a href="/en/vialongevita">Magazine</a><a href="/en/privacy">Privacy</a><a href="/en/terms">Terms</a><a href="/en/inzerce">Advertise</a><a href="/en/partneri">Partner market</a><a href="/en/predplatne">Subscribe</a></nav><p class="vlv-fine">Published by ViaLongeVita on vialongevita.com. Educational content — not a substitute for medical advice.</p><p class="vlv-fine">Al Synaptica Research s.r.o. · <a href="mailto:info@vialongevita.com">info@vialongevita.com</a></p></footer>`;
+    return `<footer class="vlv-site-footer" data-vlv-footer="1"><p class="vlv-footer-brand">ViaLongeVita</p><p class="vlv-domain"><a href="https://vialongevita.com/en">vialongevita.com</a></p><p class="vlv-social"><a href="https://www.tiktok.com/tag/vialongevita">TikTok #vialongevita</a> · <a href="https://www.tiktok.com/@vialongevita">@vialongevita</a></p><nav aria-label="Publisher and legal"><a href="/en/vialongevita">Magazine</a><a href="/en/privacy">Privacy</a><a href="/en/terms">Terms</a><a href="/en/inzerce">Advertise</a><a href="/en/partneri">Partner market</a><a href="/en/predplatne">Subscribe</a></nav><p class="vlv-fine">Published by ViaLongeVita on vialongevita.com. Educational content — not a substitute for medical advice.</p><p class="vlv-fine">Al Synaptica Research Institute s.r.o. · <a href="mailto:info@vialongevita.com">info@vialongevita.com</a></p></footer>`;
   }
-  return `<footer class="vlv-site-footer" data-vlv-footer="1"><p class="vlv-footer-brand">ViaLongeVita</p><p class="vlv-domain"><a href="https://vialongevita.com/cs">vialongevita.com</a></p><p class="vlv-social"><a href="https://www.tiktok.com/tag/vialongevita">TikTok #vialongevita</a> · <a href="https://www.tiktok.com/@vialongevita">@vialongevita</a></p><nav aria-label="Vydavatel a právo"><a href="/cs/vialongevita">Časopis</a><a href="/cs/privacy">Ochrana soukromí</a><a href="/cs/terms">Obchodní podmínky</a><a href="/cs/inzerce">Inzerce</a><a href="/cs/partneri">Tržiště pro firmy</a><a href="/cs/predplatne">Předplatné</a></nav><p class="vlv-fine">Vydává ViaLongeVita na vialongevita.com. Texty jsou vzdělávací a nenahrazují vyšetření lékařem.</p><p class="vlv-fine">Al Synaptica Research s.r.o. · <a href="mailto:info@vialongevita.com">info@vialongevita.com</a></p></footer>`;
+  return `<footer class="vlv-site-footer" data-vlv-footer="1"><p class="vlv-footer-brand">ViaLongeVita</p><p class="vlv-domain"><a href="https://vialongevita.com/cs">vialongevita.com</a></p><p class="vlv-social"><a href="https://www.tiktok.com/tag/vialongevita">TikTok #vialongevita</a> · <a href="https://www.tiktok.com/@vialongevita">@vialongevita</a></p><nav aria-label="Vydavatel a právo"><a href="/cs/vialongevita">Časopis</a><a href="/cs/privacy">Ochrana soukromí</a><a href="/cs/terms">Obchodní podmínky</a><a href="/cs/inzerce">Inzerce</a><a href="/cs/partneri">Tržiště pro firmy</a><a href="/cs/predplatne">Předplatné</a></nav><p class="vlv-fine">Vydává ViaLongeVita na vialongevita.com. Texty jsou vzdělávací a nenahrazují vyšetření lékařem.</p><p class="vlv-fine">Al Synaptica Research Institute s.r.o. · <a href="mailto:info@vialongevita.com">info@vialongevita.com</a></p></footer>`;
 }
 
 const VLV_CHROME_STYLE = `<style id="data-vlv-article-chrome">.vlv-site-header{position:sticky;top:0;z-index:40;display:flex;flex-direction:column;gap:.65rem;padding:.7rem 1.25rem;border-bottom:1px solid rgba(176,141,62,.45);background:#070d18;color:#f6f1e7}.vlv-brandbar{display:flex;align-items:center}.vlv-wordmark{display:inline-flex;align-items:center;gap:.65rem;text-decoration:none;color:inherit}.vlv-wordmark svg{width:1.7rem;height:1.7rem;fill:none;stroke:#d7b45a;stroke-width:1.7}.vlv-wordmark strong{display:block;font-size:1.05rem;letter-spacing:.02em}.vlv-wordmark small{display:block;opacity:.75;font-size:.72rem}.vlv-site-header nav{display:flex;flex-wrap:wrap;gap:.55rem .9rem}.vlv-site-header nav a{color:#f6f1e7;text-decoration:none;font-size:.92rem;opacity:.92}.vlv-site-header nav a:hover{opacity:1;text-decoration:underline}.vlv-site-footer{margin-top:2.5rem;padding:1.4rem 1.25rem 2rem;border-top:1px solid rgba(176,141,62,.35);background:#0b1220;color:#f0ebe3}.vlv-site-footer a{color:#f0ebe3}.vlv-footer-brand{margin:0 0 .35rem;font-size:1.05rem;font-weight:700}.vlv-domain,.vlv-social,.vlv-fine{margin:.35rem 0;font-size:.88rem;opacity:.9}.vlv-site-footer nav{display:flex;flex-wrap:wrap;gap:.45rem .85rem;margin:.65rem 0}.vlv-site-footer nav a{text-decoration:none;font-size:.88rem}.vlv-site-footer nav a:hover{text-decoration:underline}header.site-header,footer.border-t.bg-slate-50{display:none!important}</style>`;
@@ -250,6 +251,7 @@ export default {
       if (!res || !res.ok) return new Response("Not found", { status: 404 });
       const headers = new Headers(res.headers);
       if (url.pathname.endsWith(".html")) {
+        headers.delete("content-length");
         headers.set("content-type", "text/html; charset=utf-8");
         headers.set("cache-control", "public, max-age=60, must-revalidate");
       } else if (url.pathname.endsWith(".webmanifest") || url.pathname.endsWith(".json")) {
@@ -278,7 +280,12 @@ export default {
           headers.set("x-vlv-protocol-unlock", "1");
           headers.set("cache-control", "private, no-store");
         }
-        return new Response(fixed, { status: 200, headers });
+        return new Response(brandVlvHtml(fixed, lang), { status: 200, headers });
+      }
+
+      if (url.pathname.endsWith(".html") && request.method === "GET") {
+        const html = await res.text();
+        return new Response(brandVlvHtml(html, lower.startsWith("/en") ? "en" : "cs"), { status: 200, headers });
       }
 
       return new Response(res.body, { status: 200, headers });
