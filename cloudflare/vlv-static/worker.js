@@ -18,6 +18,7 @@ function vlvHeader(lang) {
           ["Market", `/${L}/partneri`],
           ["Advertise", `/${L}/inzerce`],
           ["Subscribe", `/${L}/predplatne`],
+          ["Download", `/en/download`],
         ]
       : [
           ["Časopis", `/${L}/vialongevita`],
@@ -26,6 +27,7 @@ function vlvHeader(lang) {
           ["Tržiště", `/${L}/partneri`],
           ["Inzerce", `/${L}/inzerce`],
           ["Předplatné", `/${L}/predplatne`],
+          ["Stáhnout", `/cs/stahnout`],
         ];
   const links = nav.map(([label, href]) => `<a href="${href}">${label}</a>`).join("");
   return `<header class="vlv-site-header"><div class="vlv-brandbar"><a href="/${L}/vialongevita" class="vlv-wordmark" aria-label="ViaLongeVita"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="14"></circle><path d="M8 17h4l2-5 3 10 2-5h5"></path></svg><span><strong>ViaLongeVita</strong><small>vialongevita.com</small></span></a></div><nav aria-label="ViaLongeVita">${links}</nav></header>`;
@@ -81,6 +83,55 @@ async function protocolPassValid(request, env) {
   } catch {
     return false;
   }
+}
+
+// Keep in sync with vlvInstallScript in cloudflare/vlv-pay.js.
+function installScript(lang) {
+  const L = lang === "en" ? "en" : "cs";
+  const fallback = L === "en" ? "/en/download" : "/cs/stahnout";
+  return `<script data-vlv-install-js="1">(function(){var deferred=null,FB=${JSON.stringify(fallback)};
+if("serviceWorker" in navigator){navigator.serviceWorker.register("/sw-vlv-flow.js",{scope:"/"}).catch(function(){});}
+window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();deferred=e;document.documentElement.setAttribute("data-vlv-installable","1");});
+window.addEventListener("appinstalled",function(){deferred=null;});
+document.addEventListener("click",function(ev){var b=ev.target&&ev.target.closest?ev.target.closest("[data-vlv-install]"):null;if(!b)return;ev.preventDefault();
+if(deferred){var d=deferred;deferred=null;d.prompt();return;}
+location.href=FB;});
+})();</script>`;
+}
+
+function wireProtokolyInstall(html, lang) {
+  const L = lang === "en" ? "en" : "cs";
+  const page = L === "en" ? "/en/download" : "/cs/stahnout";
+  const manifest = `/vialongevita/${L === "en" ? "manifest-en" : "manifest"}.webmanifest`;
+  let out = String(html);
+  out = out.replace(/<link rel="manifest" href="[^"]*"\s*\/?>/gi, `<link rel="manifest" href="${manifest}"/>`);
+  if (!/rel="manifest"/i.test(out)) out = out.replace("</head>", `<link rel="manifest" href="${manifest}"/></head>`);
+  if (!/rel="apple-touch-icon"/i.test(out)) {
+    out = out.replace(
+      "</head>",
+      `<link rel="apple-touch-icon" href="/assets/vialongevita/apple-touch-icon.png"/><meta name="apple-mobile-web-app-capable" content="yes"/><meta name="apple-mobile-web-app-title" content="ViaLongeVita"/></head>`
+    );
+  }
+  out = out.replace(/<button type="button" class="vlv-app-dl-cta">/g, '<button type="button" class="vlv-app-dl-cta" data-vlv-install="1">');
+  out = out.replace(
+    /<a class="vlv-app-dl-site" href="[^"]*">[^<]*<\/a>/g,
+    L === "en"
+      ? `<a class="vlv-app-dl-site" href="${page}"><img src="/assets/vialongevita/qr-download-en.svg" alt="QR code: vialongevita.com/en/download" width="112" height="112" style="display:block;margin:.5rem 0;background:#fff;border-radius:8px"/>QR code &amp; install steps</a>`
+      : `<a class="vlv-app-dl-site" href="${page}"><img src="/assets/vialongevita/qr-stahnout-cs.svg" alt="QR kód: vialongevita.com/cs/stahnout" width="112" height="112" style="display:block;margin:.5rem 0;background:#fff;border-radius:8px"/>QR kód a postup instalace</a>`
+  );
+  if (L === "en") {
+    out = out.replace(
+      /(<aside class="vlv-app-dl"[\s\S]*?<p class="vlv-kicker">)Aplikace(<\/p>)/,
+      "$1App$2"
+    );
+    out = out.replace(/(<div class="vlv-journal-switch">[\s\S]*?<\/div>)/, (block) =>
+      block.replace(/>Den</, ">Day<").replace(/>Týden</, ">Week<").replace(/>Měsíc</, ">Month<")
+    );
+  }
+  if (!out.includes("data-vlv-install-js")) {
+    out = out.includes("</body>") ? out.replace("</body>", `${installScript(L)}</body>`) : out + installScript(L);
+  }
+  return out;
 }
 
 function unlockProtokolyDays(html) {
@@ -145,6 +196,7 @@ function rewriteProtokolyHtml(html, lang, { unlock = false } = {}) {
       ? out.replace("</body>", `${footer}</body>`)
       : out + footer;
   }
+  out = wireProtokolyInstall(out, L);
   if (unlock) out = unlockProtokolyDays(out);
   return out;
 }

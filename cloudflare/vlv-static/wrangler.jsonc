@@ -105,6 +105,10 @@
       "zone_name": "vialongevita.com"
     },
     {
+      "pattern": "vialongevita.com/vialongevita/manifest-en.webmanifest",
+      "zone_name": "vialongevita.com"
+    },
+    {
       "pattern": "vialongevita.com/protokoly-manifest.json",
       "zone_name": "vialongevita.com"
     }

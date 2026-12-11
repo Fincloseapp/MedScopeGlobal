@@ -151,7 +151,7 @@ function vlvChromeHeader(locale = "cs") {
   const cs = lang === "cs";
   return `<header class="vlv-site-header" data-vlv-chrome="1">
 <div class="vlv-brandbar"><a href="${home}" class="vlv-wordmark" aria-label="ViaLongeVita"><svg viewBox="0 0 32 32" aria-hidden="true" width="32" height="32"><circle cx="16" cy="16" r="14" fill="#c9a227"></circle><path d="M8 17h4l2-5 3 10 2-5h5" fill="none" stroke="#070d18" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg><span><strong>ViaLongeVita</strong><small>vialongevita.com</small></span></a></div>
-<nav aria-label="ViaLongeVita"><a href="${home}">${cs ? "Časopis" : "Magazine"}</a><a href="${home}/protokoly">${cs ? "Návod" : "Guide"}</a><a href="/${lang}/predplatne">${cs ? "Předplatné" : "Subscribe"}</a><a href="/${lang}/inzerce">${cs ? "Inzerce" : "Advertise"}</a><a href="/${lang}">${cs ? "Číslo" : "Issue"}</a></nav>
+<nav aria-label="ViaLongeVita"><a href="${home}">${cs ? "Časopis" : "Magazine"}</a><a href="${home}/protokoly">${cs ? "Návod" : "Guide"}</a><a href="/${lang}/predplatne">${cs ? "Předplatné" : "Subscribe"}</a><a href="/${lang}/inzerce">${cs ? "Inzerce" : "Advertise"}</a><a href="/${lang}">${cs ? "Číslo" : "Issue"}</a><a href="${cs ? "/cs/stahnout" : "/en/download"}">${cs ? "Stáhnout" : "Download"}</a></nav>
 </header>`;
 }
 
@@ -2578,6 +2578,7 @@ async function serveVlvHomeShell(request, env, locale) {
   html = applyLocaleTikTok(html, lang);
   html = stripNextHydration(html);
   html = wireHomeNewsletter(html, lang);
+  html = wireHomeInstall(html, lang);
   const headers = new Headers({
     "content-type": "text/html; charset=utf-8",
     "cache-control": "private, no-store",
@@ -2649,6 +2650,158 @@ async function servePartneriShell(request, env, locale) {
   });
   if (request.method === "HEAD") return new Response(null, { status: 200, headers });
   return new Response(html, { status: 200, headers });
+}
+
+// Root install aliases otherwise fall through to MagAZINE, which bounces them to medscopeglobal.com.
+const INSTALL_REDIRECTS = {
+  "/stahnout": "/cs/stahnout",
+  "/aplikace": "/cs/stahnout",
+  "/app": "/cs/stahnout",
+  "/download": "/en/download",
+  "/install": "/en/download",
+  "/cs/aplikace": "/cs/stahnout",
+  "/cs/app": "/cs/stahnout",
+  "/cs/instalace": "/cs/stahnout",
+  "/cs/download": "/cs/stahnout",
+  "/en/stahnout": "/en/download",
+  "/en/app": "/en/download",
+  "/en/install": "/en/download",
+  "/en-us/download": "/en/download",
+  "/en-us/stahnout": "/en/download",
+};
+
+function installPagePath(path) {
+  if (path === "/cs/stahnout") return "cs";
+  if (path === "/en/download") return "en";
+  return null;
+}
+
+const VLV_INSTALL_HEAD = (lang) =>
+  `<link rel="manifest" href="/vialongevita/${lang === "en" ? "manifest-en" : "manifest"}.webmanifest"/><meta name="theme-color" content="#070d18"/><link rel="apple-touch-icon" href="/assets/vialongevita/apple-touch-icon.png"/><meta name="apple-mobile-web-app-capable" content="yes"/><meta name="mobile-web-app-capable" content="yes"/><meta name="apple-mobile-web-app-title" content="ViaLongeVita"/>`;
+
+// Shared client: registers the Flow SW, keeps the deferred install prompt, and wires every [data-vlv-install].
+function vlvInstallScript(lang) {
+  const L = lang === "en" ? "en" : "cs";
+  const fallback = L === "en" ? "/en/download" : "/cs/stahnout";
+  const msg =
+    L === "en"
+      ? { done: "Installed — open ViaLongeVita from your home screen.", ios: "On iPhone: tap Share, then Add to Home Screen.", other: "Use your browser menu: Install app / Add to Home screen." }
+      : { done: "Nainstalováno — ViaLongeVita otevřete z plochy.", ios: "Na iPhonu: klepněte na Sdílet a pak Přidat na plochu.", other: "V menu prohlížeče zvolte Nainstalovat aplikaci / Přidat na plochu." };
+  return `<script data-vlv-install-js="1">(function(){var deferred=null,M=${JSON.stringify(msg)},FB=${JSON.stringify(fallback)};
+function isIos(){return /iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);}
+function standalone(){return (window.matchMedia&&matchMedia("(display-mode: standalone)").matches)||navigator.standalone===true;}
+function say(t){document.querySelectorAll("[data-vlv-install-status]").forEach(function(n){n.textContent=t;n.hidden=false;});}
+function os(){var o=isIos()?"ios":(/android/i.test(navigator.userAgent)?"android":"desktop");document.documentElement.setAttribute("data-vlv-os",o);return o;}
+if("serviceWorker" in navigator){navigator.serviceWorker.register("/sw-vlv-flow.js",{scope:"/"}).catch(function(){});}
+window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();deferred=e;document.documentElement.setAttribute("data-vlv-installable","1");});
+window.addEventListener("appinstalled",function(){deferred=null;say(M.done);});
+document.addEventListener("DOMContentLoaded",function(){os();if(standalone())say(M.done);});
+document.addEventListener("click",function(ev){var b=ev.target&&ev.target.closest?ev.target.closest("[data-vlv-install]"):null;if(!b)return;ev.preventDefault();
+if(deferred){var d=deferred;deferred=null;d.prompt();if(d.userChoice)d.userChoice.then(function(c){if(c&&c.outcome==="accepted")say(M.done);}).catch(function(){});return;}
+if(standalone()){say(M.done);return;}
+var help=document.getElementById("vlv-install-help");
+if(!help){location.href=FB;return;}
+say(os()==="ios"?M.ios:M.other);help.hidden=false;help.setAttribute("data-open","1");try{help.scrollIntoView({behavior:"smooth",block:"start"});}catch(_){}});
+})();</script>`;
+}
+
+function installPage(locale) {
+  const lang = locale === "en" ? "en" : "cs";
+  const cs = lang === "cs";
+  const url = cs ? "https://vialongevita.com/cs/stahnout" : "https://vialongevita.com/en/download";
+  const qr = cs ? "/assets/vialongevita/qr-stahnout-cs.svg" : "/assets/vialongevita/qr-download-en.svg";
+  const t = cs
+    ? {
+        title: "Stáhnout aplikaci ViaLongeVita",
+        kicker: "Aplikace",
+        lead: "Protokoly a deník ViaLongeVita Flow na ploše telefonu. Instaluje se přímo z vialongevita.com — bez App Store a Google Play.",
+        btn: "Stáhnout",
+        qrTitle: "QR kód pro telefon",
+        qrText: "Naskenujte fotoaparátem telefonu. Otevře se tato stránka a nabídne instalaci.",
+        helpTitle: "Jak nainstalovat",
+        android: "<strong>Android (Chrome):</strong> klepněte na Stáhnout → Nainstalovat. Nebo menu ⋮ → Nainstalovat aplikaci / Přidat na plochu.",
+        ios: "<strong>iPhone a iPad (Safari):</strong> klepněte na Sdílet (čtverec se šipkou) → Přidat na plochu → Přidat.",
+        desktop: "<strong>Počítač (Chrome / Edge):</strong> Stáhnout, nebo ikona instalace vpravo v adresním řádku.",
+        open: "Otevřít protokoly v prohlížeči",
+        alt: "QR kód: vialongevita.com/cs/stahnout",
+      }
+    : {
+        title: "Download the ViaLongeVita app",
+        kicker: "App",
+        lead: "Protocols and the ViaLongeVita Flow journal on your phone’s home screen. Installs straight from vialongevita.com — no App Store or Google Play needed.",
+        btn: "Download",
+        qrTitle: "QR code for your phone",
+        qrText: "Scan with your phone camera. It opens this page and offers to install.",
+        helpTitle: "How to install",
+        android: "<strong>Android (Chrome):</strong> tap Download → Install. Or menu ⋮ → Install app / Add to Home screen.",
+        ios: "<strong>iPhone and iPad (Safari):</strong> tap Share (square with arrow) → Add to Home Screen → Add.",
+        desktop: "<strong>Computer (Chrome / Edge):</strong> Download, or the install icon on the right of the address bar.",
+        open: "Open the protocols in your browser",
+        alt: "QR code: vialongevita.com/en/download",
+      };
+  const html = `<!doctype html><html lang="${lang}" data-site="vialongevita"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>${t.title} | ViaLongeVita</title><meta name="description" content="${t.lead}"/><link rel="canonical" href="${url}"/><link rel="alternate" hreflang="cs" href="https://vialongevita.com/cs/stahnout"/><link rel="alternate" hreflang="en" href="https://vialongevita.com/en/download"/>${VLV_INSTALL_HEAD(lang)}<meta name="vlv-qa" content="app-download-2026-12-11"/>
+<style>body{margin:0;background:#f6f1e7;color:#1c140c;font:18px/1.55 Georgia,serif}
+${VLV_CHROME_CSS}
+.vlv-install{max-width:44rem;margin:0 auto;padding:2rem 1.25rem 3rem}
+.vlv-install .kicker{margin:0;font:600 .75rem/1.2 system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#8a6a2f}
+.vlv-install h1{margin:.35rem 0 .75rem;font-size:clamp(1.7rem,5vw,2.4rem);line-height:1.15}
+.vlv-install-hero{display:flex;gap:1rem;align-items:center;margin:1.25rem 0}
+.vlv-install-hero img{width:72px;height:72px;border-radius:18px;box-shadow:0 4px 14px rgba(7,13,24,.2)}
+.vlv-install-btn{display:inline-flex;align-items:center;justify-content:center;gap:.5rem;min-width:12rem;padding:1rem 1.75rem;border:0;border-radius:999px;background:#070d18;color:#f6f1e7;font:700 1.15rem/1 system-ui,sans-serif;cursor:pointer;text-decoration:none}
+.vlv-install-btn:focus-visible{outline:3px solid #c9a227;outline-offset:3px}
+.vlv-install-status{margin:.75rem 0 0;font:.95rem/1.4 system-ui,sans-serif;color:#2f5d3a}
+.vlv-install-grid{display:grid;gap:1.25rem;margin-top:2rem}
+@media(min-width:720px){.vlv-install-grid{grid-template-columns:240px 1fr}}
+.vlv-install-card{background:#fff;border:1px solid rgba(176,141,62,.35);border-radius:16px;padding:1.25rem}
+.vlv-install-card h2{margin:0 0 .5rem;font-size:1.15rem}
+.vlv-install-qr{display:block;width:100%;max-width:200px;height:auto;margin:0 auto .75rem;image-rendering:pixelated}
+.vlv-install-url{display:block;text-align:center;font:.85rem/1.3 system-ui,sans-serif;color:#5c4a32;word-break:break-all}
+.vlv-install-card ul{margin:0;padding-left:1.1rem}.vlv-install-card li{margin:.45rem 0;font-size:1rem}
+#vlv-install-help[data-open="1"]{border-color:#c9a227;box-shadow:0 0 0 3px rgba(201,162,39,.25)}
+html[data-vlv-os="ios"] li[data-os="ios"],html[data-vlv-os="android"] li[data-os="android"],html[data-vlv-os="desktop"] li[data-os="desktop"]{font-weight:600}
+.vlv-install a{color:#8a6a2f}</style></head>
+<body>${vlvChromeHeader(lang)}<main class="vlv-install" data-vlv-install-page="${lang}">
+<p class="kicker">${t.kicker}</p>
+<h1>${t.title}</h1>
+<p>${t.lead}</p>
+<div class="vlv-install-hero"><img src="/assets/vialongevita/icon-192.png" alt="" width="72" height="72"/><button type="button" class="vlv-install-btn" data-vlv-install="1">${t.btn}</button></div>
+<p class="vlv-install-status" data-vlv-install-status="1" role="status" aria-live="polite" hidden></p>
+<div class="vlv-install-grid">
+<section class="vlv-install-card" id="qr" aria-label="${t.qrTitle}"><h2>${t.qrTitle}</h2><img class="vlv-install-qr" src="${qr}" alt="${t.alt}" width="200" height="200"/><p style="margin:0 0 .5rem;font-size:.95rem">${t.qrText}</p><a class="vlv-install-url" href="${url}">${url.replace("https://", "")}</a></section>
+<section class="vlv-install-card" id="vlv-install-help" aria-label="${t.helpTitle}"><h2>${t.helpTitle}</h2><ul><li data-os="android">${t.android}</li><li data-os="ios">${t.ios}</li><li data-os="desktop">${t.desktop}</li></ul><p style="margin:1rem 0 0"><a href="/${lang}/vialongevita/protokoly">${t.open}</a></p></section>
+</div></main>${vlvChromeFooter(lang)}${vlvInstallScript(lang)}</body></html>`;
+  return new Response(html, {
+    status: 200,
+    headers: {
+      "content-type": "text/html; charset=utf-8",
+      "cache-control": "public, max-age=300, must-revalidate",
+      "x-vlv-install": lang,
+      "x-vlv-static-overlay": "1",
+    },
+  });
+}
+
+/** Home shells: manifest + SW + a visible Stáhnout/Download card under the desk chips. */
+function wireHomeInstall(html, lang) {
+  const L = lang === "en" ? "en" : "cs";
+  let out = String(html || "");
+  if (!/rel="manifest"/i.test(out) && /<\/head>/i.test(out)) out = out.replace(/<\/head>/i, `${VLV_INSTALL_HEAD(L)}</head>`);
+  if (!out.includes("data-vlv-home-install")) {
+    const href = L === "en" ? "/en/download" : "/cs/stahnout";
+    const card =
+      L === "en"
+        ? `<aside data-vlv-home-install="1" style="display:flex;flex-wrap:wrap;align-items:center;gap:.75rem 1rem;margin:1rem auto;max-width:72rem;padding:.9rem 1.25rem;border:1px solid rgba(176,141,62,.4);border-radius:14px;background:#fff;font:1rem/1.4 system-ui,sans-serif"><img src="/assets/vialongevita/icon-192.png" alt="" width="40" height="40" style="border-radius:10px"/><span style="flex:1 1 14rem"><strong>ViaLongeVita app</strong> — protocols and Flow on your home screen.</span><a href="${href}" data-vlv-install="1" style="padding:.6rem 1.2rem;border-radius:999px;background:#070d18;color:#f6f1e7;text-decoration:none;font-weight:700">Download</a><a href="${href}#qr" style="color:#8a6a2f">QR code</a></aside>`
+        : `<aside data-vlv-home-install="1" style="display:flex;flex-wrap:wrap;align-items:center;gap:.75rem 1rem;margin:1rem auto;max-width:72rem;padding:.9rem 1.25rem;border:1px solid rgba(176,141,62,.4);border-radius:14px;background:#fff;font:1rem/1.4 system-ui,sans-serif"><img src="/assets/vialongevita/icon-192.png" alt="" width="40" height="40" style="border-radius:10px"/><span style="flex:1 1 14rem"><strong>Aplikace ViaLongeVita</strong> — protokoly a Flow na ploše telefonu.</span><a href="${href}" data-vlv-install="1" style="padding:.6rem 1.2rem;border-radius:999px;background:#070d18;color:#f6f1e7;text-decoration:none;font-weight:700">Stáhnout</a><a href="${href}#qr" style="color:#8a6a2f">QR kód</a></aside>`;
+    if (/<nav class="vlv-desks"[\s\S]*?<\/nav>/i.test(out)) {
+      out = out.replace(/(<nav class="vlv-desks"[\s\S]*?<\/nav>)/i, `$1${card}`);
+    } else if (/<main\b[^>]*>/i.test(out)) {
+      out = out.replace(/(<main\b[^>]*>)/i, `$1${card}`);
+    }
+  }
+  if (!out.includes("data-vlv-install-js")) {
+    out = /<\/body>/i.test(out) ? out.replace(/<\/body>/i, `${vlvInstallScript(L)}</body>`) : out + vlvInstallScript(L);
+  }
+  return out;
 }
 
 const LEGAL_REDIRECTS = {
@@ -2822,6 +2975,20 @@ export default {
       return Response.redirect(url.toString(), 308);
     }
 
+    const installTarget = INSTALL_REDIRECTS[path];
+    if (installTarget && (request.method === "GET" || request.method === "HEAD")) {
+      const dest = new URL(request.url);
+      dest.hostname = "vialongevita.com";
+      dest.pathname = installTarget;
+      return Response.redirect(dest.toString(), 302);
+    }
+    const installLang = installPagePath(path);
+    if (installLang && (request.method === "GET" || request.method === "HEAD")) {
+      const response = installPage(installLang);
+      if (request.method === "HEAD") return new Response(null, { status: 200, headers: response.headers });
+      return response;
+    }
+
     const legalTarget = LEGAL_REDIRECTS[path];
     if (legalTarget && (request.method === "GET" || request.method === "HEAD")) {
       const dest = new URL(request.url);
@@ -2936,6 +3103,11 @@ export default {
         if (request.method === "HEAD") return new Response(null, { status: gated.status, headers: gated.headers });
         return gated;
       }
+    }
+    // Wildcard install routes (/download*, /install*, …) also catch unrelated paths that MagAZINE used to own.
+    if (!(path === "/cs" || path.startsWith("/cs/") || path === "/en" || path.startsWith("/en/"))) {
+      const passthrough = await fromMagazine(request, env);
+      if (passthrough) return passthrough;
     }
     return new Response("ViaLongeVita", { status: 404 });
   },

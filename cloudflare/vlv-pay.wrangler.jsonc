@@ -283,6 +283,50 @@
     {
       "pattern": "www.vialongevita.com/gdpr",
       "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "vialongevita.com/stahnout",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "vialongevita.com/aplikace",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "vialongevita.com/app",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "vialongevita.com/download",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "vialongevita.com/install",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "www.vialongevita.com/stahnout",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "www.vialongevita.com/download",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "vialongevita.com/stahnout*",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "vialongevita.com/aplikace*",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "vialongevita.com/download*",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "vialongevita.com/install*",
+      "zone_name": "vialongevita.com"
     }
   ],
   "send_email": [
