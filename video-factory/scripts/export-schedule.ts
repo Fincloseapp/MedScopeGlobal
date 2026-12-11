@@ -23,10 +23,12 @@ function videosFromCaptions(dir: string, domain: string): ScheduleVideo[] {
   const commentIndex = header.indexOf("first_comment");
   const tagsIndex = header.indexOf("hashtags");
   if (fileIndex < 0 || captionIndex < 0) throw new Error("captions.csv is missing file or caption columns");
-  return table.slice(1).map((row) => {
+  const byFile = new Map<string, ScheduleVideo>();
+  for (const row of table.slice(1)) {
     const file = row[fileIndex] ?? "";
+    if (!file) continue;
     const caption = row[captionIndex] ?? "";
-    return {
+    byFile.set(file, {
       file,
       videoPath: path.join(dir, file),
       hook: caption.replace(new RegExp(domain.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "ig"), "").trim() || caption,
@@ -34,8 +36,9 @@ function videosFromCaptions(dir: string, domain: string): ScheduleVideo[] {
       payoff: "",
       firstComment: commentIndex >= 0 ? (row[commentIndex] ?? "") : "",
       hashtags: tagsIndex >= 0 ? (row[tagsIndex] ?? "").split(/\s+/).filter(Boolean) : [],
-    };
-  }).filter((video) => video.file.length > 0);
+    });
+  }
+  return [...byFile.values()];
 }
 
 function dayFromDir(dir: string): string {

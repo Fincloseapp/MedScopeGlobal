@@ -65,14 +65,38 @@ export function parseCsv(text: string): string[][] {
   return rows;
 }
 
+function rowsFromCsv(text: string): CaptionRow[] | null {
+  const table = parseCsv(text);
+  if (table.length === 0) return [];
+  const header = table[0]?.map((cell) => cell.trim()) ?? [];
+  const fileIndex = header.indexOf("file");
+  const captionIndex = header.indexOf("caption");
+  const commentIndex = header.indexOf("first_comment");
+  const tagsIndex = header.indexOf("hashtags");
+  if (fileIndex < 0 || captionIndex < 0) return null;
+  return table.slice(1).flatMap((row) => {
+    const file = row[fileIndex] ?? "";
+    if (!file) return [];
+    return [{
+      file,
+      caption: row[captionIndex] ?? "",
+      firstComment: commentIndex >= 0 ? (row[commentIndex] ?? "") : "",
+      hashtags: tagsIndex >= 0 ? (row[tagsIndex] ?? "").split(/\s+/).filter(Boolean) : [],
+    }];
+  });
+}
+
+function lastByFile(rows: CaptionRow[]): CaptionRow[] {
+  const byFile = new Map<string, CaptionRow>();
+  for (const row of rows) byFile.set(row.file, row);
+  return [...byFile.values()];
+}
+
 export function appendCaptions(filePath: string, rows: CaptionRow[]): void {
   if (rows.length === 0) return;
-  if (!fs.existsSync(filePath)) {
-    fs.writeFileSync(filePath, toCsv(rows));
-    return;
-  }
-  const lines = rows.map((row) =>
-    [row.file, row.caption, row.firstComment, row.hashtags.join(" ")].map((value) => csvEscape(value)).join(","),
-  );
-  fs.appendFileSync(filePath, `${lines.join("\n")}\n`);
+  const existingText = fs.existsSync(filePath) ? fs.readFileSync(filePath, "utf8") : "";
+  const existing = existingText ? rowsFromCsv(existingText) ?? [] : [];
+  const incoming = new Set(rows.map((row) => row.file));
+  const kept = existing.filter((row) => !incoming.has(row.file));
+  fs.writeFileSync(filePath, toCsv(lastByFile([...kept, ...rows])));
 }

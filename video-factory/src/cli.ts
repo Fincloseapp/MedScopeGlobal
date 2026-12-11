@@ -21,8 +21,8 @@ export function parseArgs(argv: string[]): CliArgs {
   const help = argv.includes("--help") || argv.includes("-h");
   const brand = readValue(argv, "brand") ?? "";
   const countRaw = readValue(argv, "count") ?? "1";
-  const count = Number.parseInt(countRaw, 10);
-  if (!help && (!Number.isInteger(count) || count < 1 || count > 50)) {
+  const count = Number(countRaw);
+  if (!help && (!/^\d+$/.test(countRaw) || !Number.isInteger(count) || count < 1 || count > 50)) {
     throw new Error(`--count must be an integer from 1 to 50 (got ${countRaw})`);
   }
   const lang = (readValue(argv, "lang") ?? "en").toLowerCase();

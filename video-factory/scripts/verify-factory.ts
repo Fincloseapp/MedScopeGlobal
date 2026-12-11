@@ -6,7 +6,7 @@ import { synthesizeBed } from "../src/audio/bed";
 import { findChrome } from "../src/audio/chrome";
 import { readWavDuration } from "../src/audio/wav";
 import { loadBrand } from "../src/brand/load";
-import { csvEscape, parseCsv, toCsv } from "../src/captions";
+import { appendCaptions, csvEscape, parseCsv, toCsv } from "../src/captions";
 import { classifyComment } from "../src/comments/categories";
 import { createCommentCloserServer } from "../src/comments/http";
 import { respondToComment } from "../src/comments/respond";
@@ -109,13 +109,30 @@ const csv = toCsv([{ file: "video-01.mp4", caption: 'He said "burn"', firstComme
 assert.ok(csv.startsWith("file,caption,first_comment,hashtags\n"));
 assert.ok(csv.includes('"He said ""burn"""'));
 assert.equal(csvEscape("plain"), "plain");
+const quoted = parseCsv(csv);
+assert.equal(quoted[1]?.[1], 'He said "burn"');
+assert.equal(quoted[1]?.[2], "line\n2");
 
 const parsed = parseArgs(["--brand=burnorwish", "--count=7", "--lang=en"]);
 assert.equal(parsed.brand, "burnorwish");
 assert.equal(parsed.count, 7);
 assert.equal(parsed.lang, "en");
+assert.throws(() => parseArgs(["--brand=burnorwish", "--count=0"]), /1 to 50/);
+assert.throws(() => parseArgs(["--brand=burnorwish", "--count=1.9"]), /1 to 50/);
+assert.equal(parseArgs(["--brand=all", "--count=1"]).brand, "all");
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "vf-check-"));
+const captionFile = path.join(tmp, "captions.csv");
+appendCaptions(captionFile, [{ file: "video-01.mp4", caption: "first, take", firstComment: "a", hashtags: ["#a"] }]);
+appendCaptions(captionFile, [
+  { file: "video-01.mp4", caption: 'He said "burn", stay', firstComment: "line\n2", hashtags: ["#a", "#b"] },
+  { file: "video-02.mp4", caption: "Second", firstComment: "c", hashtags: ["#c"] },
+]);
+const rewritten = parseCsv(fs.readFileSync(captionFile, "utf8"));
+assert.equal(rewritten.length, 3);
+assert.equal(rewritten[1]?.[1], 'He said "burn", stay');
+assert.equal(rewritten[1]?.[2], "line\n2");
+assert.equal(rewritten[2]?.[0], "video-02.mp4");
 const pcmPath = path.join(tmp, "pcm.wav");
 const pcmEngine = await synthesizeBed({ duration: 1.2, seed: 99, outPath: pcmPath, prefer: "pcm", chrome: null });
 assert.equal(pcmEngine, "pcm");
