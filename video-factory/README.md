@@ -45,9 +45,43 @@ Files land in:
 ```text
 video-factory/output/<brand>/<YYYY-MM-DD>/video-01.mp4
 video-factory/output/<brand>/<YYYY-MM-DD>/captions.csv
+video-factory/output/<brand>/<YYYY-MM-DD>/metricool-bulk.csv
+video-factory/output/<brand>/<YYYY-MM-DD>/make-payload.json
+video-factory/output/<brand>/<YYYY-MM-DD>/comments-bank.json
 ```
 
 The date is Europe/Prague. `captions.csv` columns are `file`, `caption`, `first_comment`, `hashtags`. `output/` and `node_modules/` are gitignored.
+
+## Schedule export
+
+Each produce batch also writes a Metricool bulk CSV and a Make.com payload. Publish times rotate through 14:00, 19:00, and 01:00 Europe/Prague. The 01:00 slot is the next civil morning. A second produce into the same folder continues the rotation instead of booking 14:00 again.
+
+Platform captions (TikTok, IG Reels, YT Shorts, Pinterest) never include a URL or the brand domain. Put the domain in the bio, or pin the Curiosity Seed Comment, which does name the domain. `captions.csv` can still mention the domain; the platform fields are the publish-safe copy.
+
+Rebuild those three files from an existing `captions.csv` without re-rendering:
+
+```bash
+npm run export-schedule -- --brand=burnorwish --dir=output/burnorwish/2026-12-11
+```
+
+`comments-bank.json` holds three thread variations per video: Skeptical convert, Emotional breakthrough, and Brand official reply with a direct CTA.
+
+## Comment closer
+
+Classify an incoming comment as Skeptic, In Pain / Heartbroken, Seeking Wealth/Success, or Asking for Link. The reply stays under 220 characters: it names the feeling, leaves a curiosity gap, and points at the brand domain for the paid step. It does not give medical advice, doses, or income promises.
+
+```bash
+npm run comment:reply -- --brand=burnorwish --text="this feels like a scam"
+npm run comment:closer
+```
+
+`comment:closer` listens on `127.0.0.1:8787` (`HOST` and `PORT`, or `--port=`). Make.com and n8n can POST JSON to `/api/comment-closer`:
+
+```json
+{ "brand": "burnorwish", "comment": "where is the link" }
+```
+
+`brandId` and `text` are accepted aliases. The response is `{ brand, domain, category, reply, source, characters }`. `source` is `ai` when `AI_API_KEY` (or `GROQ_API_KEY` / `OPENAI_API_KEY`) returns a usable reply, and `offline` otherwise. A missing key or a failed call uses a built-in bank of 48 templates. Unknown brands return 404. An empty comment returns 400.
 
 Preview compositions in Remotion Studio:
 

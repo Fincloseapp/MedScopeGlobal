@@ -53,6 +53,10 @@ export function helpText(): string {
     "",
     "Output",
     "  video-factory/output/<brand>/<YYYY-MM-DD>/video-01.mp4",
-    "  video-factory/output/<brand>/<YYYY-MM-DD>/captions.csv",
+    "  captions.csv, metricool-bulk.csv, make-payload.json, comments-bank.json",
+    "",
+    "Comment closer",
+    "  npm run comment:reply -- --brand=burnorwish --text=\"this feels fake\"",
+    "  npm run comment:closer    # POST /api/comment-closer",
   ].join("\n");
 }

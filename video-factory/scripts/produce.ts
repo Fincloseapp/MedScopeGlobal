@@ -9,6 +9,7 @@ import { findChrome } from "../src/audio/chrome";
 import { muxAudio } from "../src/audio/mux";
 import { factoryRoot, loadAllBrands, loadBrand } from "../src/brand/load";
 import { appendCaptions, type CaptionRow } from "../src/captions";
+import { writeScheduleFiles, type ScheduleVideo } from "../src/schedule/write";
 import { helpText, parseArgs } from "../src/cli";
 import { FPS, padVideoIndex, pragueDay } from "../src/format";
 import { maybeAiHooks } from "../src/hooks/ai";
@@ -69,6 +70,7 @@ async function main(): Promise<void> {
     fs.mkdirSync(dir, { recursive: true });
     let index = nextVideoIndex(dir);
     const rows: CaptionRow[] = [];
+    const scheduled: ScheduleVideo[] = [];
 
     for (const card of picked) {
       const variation = rollVariation(random);
@@ -139,6 +141,15 @@ async function main(): Promise<void> {
           firstComment: card.firstComment,
           hashtags: card.hashtags,
         });
+        scheduled.push({
+          file: filename,
+          videoPath: finalPath,
+          hook: card.hook,
+          tension: card.tension,
+          payoff: card.payoff,
+          firstComment: card.firstComment,
+          hashtags: card.hashtags,
+        });
         console.log(`  wrote ${finalPath} (${engine})`);
       } finally {
         fs.rmSync(tmp, { recursive: true, force: true });
@@ -148,6 +159,12 @@ async function main(): Promise<void> {
     const captionsPath = path.join(dir, "captions.csv");
     appendCaptions(captionsPath, rows);
     console.log(`captions ${captionsPath}`);
+    if (scheduled.length > 0) {
+      writeScheduleFiles(dir, brand, scheduled, day);
+      console.log(`schedule ${path.join(dir, "metricool-bulk.csv")}`);
+      console.log(`schedule ${path.join(dir, "make-payload.json")}`);
+      console.log(`comments ${path.join(dir, "comments-bank.json")}`);
+    }
   }
 }
 

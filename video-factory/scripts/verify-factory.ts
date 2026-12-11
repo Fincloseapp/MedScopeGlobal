@@ -6,8 +6,15 @@ import { synthesizeBed } from "../src/audio/bed";
 import { findChrome } from "../src/audio/chrome";
 import { readWavDuration } from "../src/audio/wav";
 import { loadBrand } from "../src/brand/load";
-import { csvEscape, toCsv } from "../src/captions";
+import { csvEscape, parseCsv, toCsv } from "../src/captions";
+import { classifyComment } from "../src/comments/categories";
+import { createCommentCloserServer } from "../src/comments/http";
+import { respondToComment } from "../src/comments/respond";
+import { offlineReply, templateCount } from "../src/comments/templates";
 import { parseArgs } from "../src/cli";
+import { containsLink } from "../src/schedule/copy";
+import { publishSlot } from "../src/schedule/time";
+import { writeScheduleFiles } from "../src/schedule/write";
 import { buildCadence } from "../src/motion/cadence";
 import { BURNORWISH_EN } from "../src/hooks/bank-burnorwish";
 import { VIALONGEVITA_EN } from "../src/hooks/bank-vialongevita";
@@ -132,6 +139,136 @@ if (chrome) {
   console.log(`webaudio bed ${webDuration?.toFixed(2)}s via ${chrome}`);
 } else {
   console.warn("Chrome not found; Web Audio check skipped");
+}
+
+const expectedSlots = [
+  "2026-12-11 14:00",
+  "2026-12-11 19:00",
+  "2026-12-12 01:00",
+  "2026-12-12 14:00",
+  "2026-12-12 19:00",
+  "2026-12-13 01:00",
+  "2026-12-13 14:00",
+];
+const winter = expectedSlots.map((_, index) => publishSlot("2026-12-11", index));
+assert.deepEqual(winter.map((slot) => `${slot.date} ${slot.time}`), expectedSlots);
+assert.ok(winter[0]?.publishAt.endsWith("+01:00"), winter[0]?.publishAt);
+assert.ok(winter[2]?.publishAt.endsWith("+01:00"), winter[2]?.publishAt);
+const summer = publishSlot("2026-07-11", 0);
+assert.equal(summer.time, "14:00");
+assert.ok(summer.publishAt.endsWith("+02:00"), summer.publishAt);
+
+assert.ok(templateCount() >= 40, `templates ${templateCount()}`);
+const classified = [
+  ["this is a scam", "Skeptic"],
+  ["I am heartbroken and crying", "In Pain / Heartbroken"],
+  ["how do I get rich", "Seeking Wealth/Success"],
+  ["where is the link", "Asking for Link"],
+  ["link to get rich", "Asking for Link"],
+] as const;
+for (const [text, category] of classified) {
+  assert.equal(classifyComment(text), category, text);
+  const reply = await respondToComment("burnorwish", text, { offline: true });
+  assert.equal(reply.category, category);
+  assert.equal(reply.source, "offline");
+  assert.ok(reply.characters <= 220 && reply.reply.length <= 220, reply.reply);
+  assert.ok(reply.reply.includes("burnorwish.com"), reply.reply);
+}
+for (const brand of [burn, vita]) {
+  for (const category of ["Skeptic", "In Pain / Heartbroken", "Seeking Wealth/Success", "Asking for Link"] as const) {
+    for (let index = 0; index < 12; index += 1) {
+      const reply = offlineReply(category, `${category} ${index} ${brand.id}`, brand.domain);
+      assert.ok(reply.length <= 220, reply);
+      assert.ok(reply.includes(brand.domain), reply);
+    }
+  }
+}
+
+const schedDir = path.join(tmp, "sched");
+const batch = expectedSlots.map((_, index) => ({
+  file: `video-${String(index + 1).padStart(2, "0")}.mp4`,
+  videoPath: `/videos/burnorwish/video-${String(index + 1).padStart(2, "0")}.mp4`,
+  hook: "A quiet ritual https://evil.example/x burnorwish.com",
+  tension: "The part the caption cannot hold www.spam.net",
+  payoff: "Leave the proof off the video.",
+  firstComment: "The rest is not in the caption https://burnorwish.com/go",
+  hashtags: ["#ritual", "#tree"],
+}));
+writeScheduleFiles(schedDir, burn, batch.slice(0, 1), "2026-12-11");
+const merged = writeScheduleFiles(schedDir, burn, batch.slice(1), "2026-12-11");
+assert.equal(merged.posts.length, 7);
+assert.deepEqual(merged.posts.map((post) => `${post.date} ${post.time}`), expectedSlots);
+assert.equal(merged.posts[0]?.videoPath, batch[0]?.videoPath);
+for (const post of merged.posts) {
+  for (const caption of Object.values(post.captions)) {
+    assert.equal(containsLink(caption, burn.domain), false, caption);
+  }
+  assert.ok(post.curiositySeedComment.includes("burnorwish.com"), post.curiositySeedComment);
+  assert.equal(containsLink(post.curiositySeedComment.replaceAll("burnorwish.com", "")), false);
+  assert.equal(post.threads.length, 3);
+  assert.deepEqual(
+    post.threads.map((thread) => thread.label),
+    ["Skeptical convert", "Emotional breakthrough", "Brand official reply"],
+  );
+  assert.ok(post.threads[2]?.comments.some((comment) => comment.text.includes("Direct CTA") && comment.text.includes("burnorwish.com")));
+}
+const table = parseCsv(fs.readFileSync(path.join(schedDir, "metricool-bulk.csv"), "utf8"));
+assert.equal(table.length, 1 + 7 * 4);
+assert.deepEqual(table[0]?.slice(0, 6), ["date", "time", "timezone", "platform", "caption", "video_path"]);
+const platforms = new Set(table.slice(1).map((row) => row[3]));
+for (const name of ["TikTok", "IG Reels", "YT Shorts", "Pinterest"]) assert.ok(platforms.has(name), name);
+const bank = JSON.parse(fs.readFileSync(path.join(schedDir, "comments-bank.json"), "utf8")) as { videos: Array<{ threads: unknown[] }> };
+assert.equal(bank.videos.length, 7);
+assert.ok(bank.videos.every((video) => video.threads.length === 3));
+
+const savedKeys = {
+  AI_API_KEY: process.env.AI_API_KEY,
+  GROQ_API_KEY: process.env.GROQ_API_KEY,
+  OPENAI_API_KEY: process.env.OPENAI_API_KEY,
+};
+delete process.env.AI_API_KEY;
+delete process.env.GROQ_API_KEY;
+delete process.env.OPENAI_API_KEY;
+const server = createCommentCloserServer();
+await new Promise<void>((resolve) => {
+  server.listen(0, "127.0.0.1", () => resolve());
+});
+try {
+  const address = server.address();
+  const port = address && typeof address === "object" ? address.port : 0;
+  const base = `http://127.0.0.1:${port}/api/comment-closer`;
+  const posted = await fetch(base, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ brandId: "vialongevita", text: "where is the link" }),
+  });
+  assert.equal(posted.status, 200);
+  const body = await posted.json() as { category: string; reply: string; source: string; characters: number; domain: string };
+  assert.equal(body.category, "Asking for Link");
+  assert.equal(body.source, "offline");
+  assert.equal(body.domain, "vialongevita.com");
+  assert.ok(body.reply.includes("vialongevita.com"));
+  assert.ok(body.characters <= 220);
+  const unknown = await fetch(base, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ brand: "missing-brand", comment: "hello" }),
+  });
+  assert.equal(unknown.status, 404);
+  const empty = await fetch(base, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ brand: "burnorwish", comment: "   " }),
+  });
+  assert.equal(empty.status, 400);
+} finally {
+  await new Promise<void>((resolve, reject) => {
+    server.close((error) => (error ? reject(error) : resolve()));
+  });
+  for (const [key, value] of Object.entries(savedKeys)) {
+    if (value === undefined) delete process.env[key];
+    else process.env[key] = value;
+  }
 }
 
 fs.rmSync(tmp, { recursive: true, force: true });
