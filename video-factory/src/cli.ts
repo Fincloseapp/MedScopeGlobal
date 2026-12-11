@@ -19,7 +19,7 @@ function readValue(argv: string[], name: string): string | undefined {
 
 export function parseArgs(argv: string[]): CliArgs {
   const help = argv.includes("--help") || argv.includes("-h");
-  const brand = readValue(argv, "brand") ?? "";
+  const brand = (readValue(argv, "brand") ?? "").trim().toLowerCase();
   const countRaw = readValue(argv, "count") ?? "1";
   const count = Number(countRaw);
   if (!help && (!/^\d+$/.test(countRaw) || !Number.isInteger(count) || count < 1 || count > 50)) {

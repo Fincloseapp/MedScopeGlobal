@@ -140,6 +140,9 @@ async function main(): Promise<void> {
           caption: card.caption,
           firstComment: card.firstComment,
           hashtags: card.hashtags,
+          hook: card.hook,
+          tension: card.tension,
+          payoff: card.payoff,
         };
         const video: ScheduleVideo = {
           file: filename,

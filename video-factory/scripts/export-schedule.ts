@@ -13,7 +13,13 @@ function arg(name: string): string | undefined {
   return undefined;
 }
 
-function videosFromCaptions(dir: string, domain: string): ScheduleVideo[] {
+function hookFromCaption(caption: string, domain: string): string {
+  const escaped = domain.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const stripped = caption.replace(new RegExp(escaped, "ig"), "").trim();
+  return stripped || caption;
+}
+
+export function videosFromCaptions(dir: string, domain: string): ScheduleVideo[] {
   const csvPath = path.join(dir, "captions.csv");
   if (!fs.existsSync(csvPath)) throw new Error(`No captions.csv in ${dir}`);
   const table = parseCsv(fs.readFileSync(csvPath, "utf8"));
@@ -22,18 +28,23 @@ function videosFromCaptions(dir: string, domain: string): ScheduleVideo[] {
   const captionIndex = header.indexOf("caption");
   const commentIndex = header.indexOf("first_comment");
   const tagsIndex = header.indexOf("hashtags");
+  const hookIndex = header.indexOf("hook");
+  const tensionIndex = header.indexOf("tension");
+  const payoffIndex = header.indexOf("payoff");
   if (fileIndex < 0 || captionIndex < 0) throw new Error("captions.csv is missing file or caption columns");
   const byFile = new Map<string, ScheduleVideo>();
   for (const row of table.slice(1)) {
     const file = row[fileIndex] ?? "";
     if (!file) continue;
     const caption = row[captionIndex] ?? "";
+    const storedHook = hookIndex >= 0 ? (row[hookIndex] ?? "") : "";
+    const hasSplit = storedHook.trim().length > 0;
     byFile.set(file, {
       file,
       videoPath: path.join(dir, file),
-      hook: caption.replace(new RegExp(domain.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "ig"), "").trim() || caption,
-      tension: "",
-      payoff: "",
+      hook: hasSplit ? storedHook : hookFromCaption(caption, domain),
+      tension: hasSplit && tensionIndex >= 0 ? (row[tensionIndex] ?? "") : "",
+      payoff: hasSplit && payoffIndex >= 0 ? (row[payoffIndex] ?? "") : "",
       firstComment: commentIndex >= 0 ? (row[commentIndex] ?? "") : "",
       hashtags: tagsIndex >= 0 ? (row[tagsIndex] ?? "").split(/\s+/).filter(Boolean) : [],
     });

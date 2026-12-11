@@ -5,6 +5,9 @@ export type CaptionRow = {
   caption: string;
   firstComment: string;
   hashtags: string[];
+  hook?: string;
+  tension?: string;
+  payoff?: string;
 };
 
 export function csvEscape(value: string): string {
@@ -14,21 +17,24 @@ export function csvEscape(value: string): string {
 
 export function toCsv(rows: CaptionRow[]): string {
   const lines = rows.map((row) =>
-    [row.file, row.caption, row.firstComment, row.hashtags.join(" ")].map((value) => csvEscape(value)).join(","),
+    [row.file, row.caption, row.firstComment, row.hashtags.join(" "), row.hook ?? "", row.tension ?? "", row.payoff ?? ""]
+      .map((value) => csvEscape(value))
+      .join(","),
   );
-  return ["file,caption,first_comment,hashtags", ...lines].join("\n") + "\n";
+  return ["file,caption,first_comment,hashtags,hook,tension,payoff", ...lines].join("\n") + "\n";
 }
 
 export function parseCsv(text: string): string[][] {
+  const source = text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
   const rows: string[][] = [];
   let row: string[] = [];
   let cell = "";
   let quoted = false;
-  for (let index = 0; index < text.length; index += 1) {
-    const char = text[index];
+  for (let index = 0; index < source.length; index += 1) {
+    const char = source[index];
     if (quoted) {
       if (char === "\"") {
-        if (text[index + 1] === "\"") {
+        if (source[index + 1] === "\"") {
           cell += "\"";
           index += 1;
         } else {
@@ -49,7 +55,7 @@ export function parseCsv(text: string): string[][] {
       continue;
     }
     if (char === "\n" || char === "\r") {
-      if (char === "\r" && text[index + 1] === "\n") index += 1;
+      if (char === "\r" && source[index + 1] === "\n") index += 1;
       row.push(cell);
       if (row.some((value) => value.length > 0)) rows.push(row);
       row = [];
@@ -73,16 +79,25 @@ function rowsFromCsv(text: string): CaptionRow[] | null {
   const captionIndex = header.indexOf("caption");
   const commentIndex = header.indexOf("first_comment");
   const tagsIndex = header.indexOf("hashtags");
+  const hookIndex = header.indexOf("hook");
+  const tensionIndex = header.indexOf("tension");
+  const payoffIndex = header.indexOf("payoff");
   if (fileIndex < 0 || captionIndex < 0) return null;
   return table.slice(1).flatMap((row) => {
     const file = row[fileIndex] ?? "";
     if (!file) return [];
-    return [{
+    const parsed: CaptionRow = {
       file,
       caption: row[captionIndex] ?? "",
       firstComment: commentIndex >= 0 ? (row[commentIndex] ?? "") : "",
       hashtags: tagsIndex >= 0 ? (row[tagsIndex] ?? "").split(/\s+/).filter(Boolean) : [],
-    }];
+    };
+    if (hookIndex >= 0) {
+      parsed.hook = row[hookIndex] ?? "";
+      parsed.tension = tensionIndex >= 0 ? (row[tensionIndex] ?? "") : "";
+      parsed.payoff = payoffIndex >= 0 ? (row[payoffIndex] ?? "") : "";
+    }
+    return [parsed];
   });
 }
 

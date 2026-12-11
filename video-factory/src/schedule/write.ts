@@ -53,9 +53,25 @@ function payloadPath(dir: string): string {
 function readPayload(dir: string): MakePayload | null {
   const file = payloadPath(dir);
   if (!fs.existsSync(file)) return null;
-  const parsed: unknown = JSON.parse(fs.readFileSync(file, "utf8"));
-  if (!parsed || typeof parsed !== "object" || !Array.isArray((parsed as { posts?: unknown }).posts)) return null;
-  return parsed as MakePayload;
+  try {
+    const parsed: unknown = JSON.parse(fs.readFileSync(file, "utf8"));
+    if (!parsed || typeof parsed !== "object" || !Array.isArray((parsed as { posts?: unknown }).posts)) return null;
+    return parsed as MakePayload;
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "invalid JSON";
+    console.warn(`Ignoring unreadable ${file} (${message}).`);
+    return null;
+  }
+}
+
+function keptSlot(post: ScheduledPost): PublishSlot | null {
+  if (!post.date || !post.time || !post.publishAt) return null;
+  return {
+    date: post.date,
+    time: post.time,
+    publishAt: post.publishAt,
+    timezone: "Europe/Prague",
+  };
 }
 
 export function scheduleVideo(brand: BrandConfig, video: ScheduleVideo, slot: PublishSlot): ScheduledPost {
@@ -153,10 +169,28 @@ export function writeScheduleFiles(
   options?: { replace?: boolean },
 ): MakePayload {
   fs.mkdirSync(dir, { recursive: true });
-  const existing = options?.replace ? null : readPayload(dir);
-  const kept = (existing?.posts ?? []).filter((post) => !videos.some((video) => video.file === post.file));
-  const fresh = videos.map((video, index) => scheduleVideo(brand, video, publishSlot(startDay, kept.length + index)));
-  const posts = [...kept, ...fresh];
+  const existingPosts = options?.replace ? [] : (readPayload(dir)?.posts ?? []);
+  const incoming = new Map<string, ScheduleVideo>();
+  for (const video of videos) incoming.set(video.file, video);
+  const reused = new Set<string>();
+  const posts: ScheduledPost[] = [];
+  for (const post of existingPosts) {
+    const video = incoming.get(post.file);
+    if (!video) {
+      posts.push(post);
+      continue;
+    }
+    const slot = keptSlot(post);
+    if (!slot) continue;
+    reused.add(post.file);
+    posts.push(scheduleVideo(brand, video, slot));
+  }
+  let cursor = existingPosts.length;
+  for (const video of incoming.values()) {
+    if (reused.has(video.file)) continue;
+    posts.push(scheduleVideo(brand, video, publishSlot(startDay, cursor)));
+    cursor += 1;
+  }
   const payload: MakePayload = {
     brand: brand.id,
     domain: brand.domain,

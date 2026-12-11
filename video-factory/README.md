@@ -50,11 +50,11 @@ video-factory/output/<brand>/<YYYY-MM-DD>/make-payload.json
 video-factory/output/<brand>/<YYYY-MM-DD>/comments-bank.json
 ```
 
-The date is Europe/Prague. `captions.csv` columns are `file`, `caption`, `first_comment`, `hashtags`. `output/` and `node_modules/` are gitignored.
+The date is Europe/Prague. `captions.csv` columns are `file`, `caption`, `first_comment`, `hashtags`, `hook`, `tension`, and `payoff`. The last three let a rebuild restore each platform caption. Older files that only have the first four columns still load. `output/` and `node_modules/` are gitignored.
 
 ## Schedule export
 
-Each produce batch also writes a Metricool bulk CSV and a Make.com payload. Publish times rotate through 14:00, 19:00, and 01:00 Europe/Prague. The 01:00 slot is the next civil morning. A second produce into the same folder continues the rotation instead of booking 14:00 again.
+Each produce batch also writes a Metricool bulk CSV and a Make.com payload. Publish times rotate through 14:00, 19:00, and 01:00 Europe/Prague. The 01:00 slot is the next civil morning. A second produce into the same folder continues the rotation instead of booking 14:00 again. Rendering a filename that is already on the schedule keeps that file's slot.
 
 Platform captions (TikTok, IG Reels, YT Shorts, Pinterest) never include a URL or the brand domain. Put the domain in the bio, or pin the Curiosity Seed Comment, which does name the domain. `captions.csv` can still mention the domain; the platform fields are the publish-safe copy.
 

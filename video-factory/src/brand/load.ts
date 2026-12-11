@@ -19,15 +19,16 @@ export function listBrandIds(): string[] {
 }
 
 export function loadBrand(id: string): BrandConfig {
-  const file = path.join(brandsDir, `${id}.json`);
-  if (!fs.existsSync(file)) {
-    const known = listBrandIds();
-    throw new Error(`Unknown brand "${id}". JSON plugins in brands/: ${known.join(", ") || "(none)"}`);
-  }
+  const slug = id.trim().toLowerCase();
+  const known = listBrandIds();
+  const unknown = `Unknown brand "${id}". JSON plugins in brands/: ${known.join(", ") || "(none)"}`;
+  if (!/^[a-z0-9-]+$/.test(slug)) throw new Error(unknown);
+  const file = path.join(brandsDir, `${slug}.json`);
+  if (!fs.existsSync(file)) throw new Error(unknown);
   const raw: unknown = JSON.parse(fs.readFileSync(file, "utf8"));
   const brand = parseBrand(raw, file);
-  if (brand.id !== id) {
-    throw new Error(`${file} id is "${brand.id}" but the filename is ${id}.json`);
+  if (brand.id !== slug) {
+    throw new Error(`${file} id is "${brand.id}" but the filename is ${slug}.json`);
   }
   return brand;
 }

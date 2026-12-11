@@ -7,6 +7,7 @@ import { findChrome } from "../src/audio/chrome";
 import { readWavDuration } from "../src/audio/wav";
 import { loadBrand } from "../src/brand/load";
 import { appendCaptions, csvEscape, parseCsv, toCsv } from "../src/captions";
+import { videosFromCaptions } from "./export-schedule";
 import { classifyComment } from "../src/comments/categories";
 import { createCommentCloserServer } from "../src/comments/http";
 import { respondToComment } from "../src/comments/respond";
@@ -106,7 +107,7 @@ for (let index = 1; index < sample.length; index += 1) {
 assert.ok(punctGap / punct > letterGap / letters, `punctuation cadence ${punctGap / punct} vs ${letterGap / letters}`);
 
 const csv = toCsv([{ file: "video-01.mp4", caption: 'He said "burn"', firstComment: "line\n2", hashtags: ["#a", "#b"] }]);
-assert.ok(csv.startsWith("file,caption,first_comment,hashtags\n"));
+assert.ok(csv.startsWith("file,caption,first_comment,hashtags,hook,tension,payoff\n"));
 assert.ok(csv.includes('"He said ""burn"""'));
 assert.equal(csvEscape("plain"), "plain");
 const quoted = parseCsv(csv);
@@ -119,7 +120,9 @@ assert.equal(parsed.count, 7);
 assert.equal(parsed.lang, "en");
 assert.throws(() => parseArgs(["--brand=burnorwish", "--count=0"]), /1 to 50/);
 assert.throws(() => parseArgs(["--brand=burnorwish", "--count=1.9"]), /1 to 50/);
-assert.equal(parseArgs(["--brand=all", "--count=1"]).brand, "all");
+assert.equal(parseArgs(["--brand=ALL", "--count=1"]).brand, "all");
+assert.equal(loadBrand("Burnorwish").id, "burnorwish");
+assert.throws(() => loadBrand("../package"), /Unknown brand/);
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "vf-check-"));
 const captionFile = path.join(tmp, "captions.csv");
@@ -133,6 +136,55 @@ assert.equal(rewritten.length, 3);
 assert.equal(rewritten[1]?.[1], 'He said "burn", stay');
 assert.equal(rewritten[1]?.[2], "line\n2");
 assert.equal(rewritten[2]?.[0], "video-02.mp4");
+const bomFile = path.join(tmp, "bom.csv");
+fs.writeFileSync(bomFile, "\uFEFFfile,caption,first_comment,hashtags\nvideo-01.mp4,Keep me,hi,#a\n");
+appendCaptions(bomFile, [{ file: "video-02.mp4", caption: "New", firstComment: "n", hashtags: ["#b"] }]);
+const bomRows = parseCsv(fs.readFileSync(bomFile, "utf8"));
+assert.equal(bomRows[1]?.[0], "video-01.mp4");
+assert.equal(bomRows[1]?.[1], "Keep me");
+assert.equal(bomRows[2]?.[0], "video-02.mp4");
+const card = BURNORWISH_EN[0];
+if (!card) throw new Error("burnorwish bank is empty");
+const roundDir = path.join(tmp, "round");
+fs.mkdirSync(roundDir);
+appendCaptions(path.join(roundDir, "captions.csv"), [{
+  file: "video-01.mp4",
+  caption: card.caption,
+  firstComment: card.firstComment,
+  hashtags: card.hashtags,
+  hook: card.hook,
+  tension: card.tension,
+  payoff: card.payoff,
+}]);
+const [roundVideo] = videosFromCaptions(roundDir, burn.domain);
+if (!roundVideo) throw new Error("export did not read the caption row");
+const fromCard = platformCaptions({
+  hook: card.hook,
+  tension: card.tension,
+  payoff: card.payoff,
+  hashtags: card.hashtags,
+  firstComment: card.firstComment,
+  domain: burn.domain,
+});
+const fromExport = platformCaptions({
+  hook: roundVideo.hook,
+  tension: roundVideo.tension,
+  payoff: roundVideo.payoff,
+  hashtags: roundVideo.hashtags,
+  firstComment: roundVideo.firstComment,
+  domain: burn.domain,
+});
+assert.deepEqual(fromExport, fromCard);
+const legacyDir = path.join(tmp, "legacy");
+fs.mkdirSync(legacyDir);
+fs.writeFileSync(
+  path.join(legacyDir, "captions.csv"),
+  "file,caption,first_comment,hashtags\nvideo-01.mp4,Hello burnorwish.com,Question?,#a\n",
+);
+const [legacyVideo] = videosFromCaptions(legacyDir, burn.domain);
+assert.equal(legacyVideo?.hook, "Hello");
+assert.equal(legacyVideo?.tension, "");
+assert.equal(legacyVideo?.payoff, "");
 const pcmPath = path.join(tmp, "pcm.wav");
 const pcmEngine = await synthesizeBed({ duration: 1.2, seed: 99, outPath: pcmPath, prefer: "pcm", chrome: null });
 assert.equal(pcmEngine, "pcm");
@@ -274,6 +326,23 @@ const replaced = writeScheduleFiles(replaceDir, burn, [one], "2026-12-11", { rep
 assert.equal(replaced.posts.length, 1);
 assert.equal(replaced.posts[0]?.file, one.file);
 assert.equal(replaced.posts[0]?.time, "14:00");
+
+const slotDir = path.join(tmp, "slots");
+writeScheduleFiles(slotDir, burn, [one], "2026-12-11");
+writeScheduleFiles(slotDir, burn, [two], "2026-12-11");
+const revised = writeScheduleFiles(slotDir, burn, [{ ...one, hook: "revised hook" }], "2026-12-11");
+assert.deepEqual(
+  revised.posts.map((post) => `${post.file} ${post.time}`),
+  ["video-01.mp4 14:00", "video-02.mp4 19:00"],
+);
+assert.ok(revised.posts[0]?.captions.tiktok.includes("revised hook"), revised.posts[0]?.captions.tiktok);
+assert.equal(new Set(revised.posts.map((post) => post.publishAt)).size, 2);
+const badDir = path.join(tmp, "bad-json");
+fs.mkdirSync(badDir);
+fs.writeFileSync(path.join(badDir, "make-payload.json"), "{");
+const recovered = writeScheduleFiles(badDir, burn, [one], "2026-12-11");
+assert.equal(recovered.posts.length, 1);
+assert.equal(recovered.posts[0]?.time, "14:00");
 
 const savedKeys = {
   AI_API_KEY: process.env.AI_API_KEY,
