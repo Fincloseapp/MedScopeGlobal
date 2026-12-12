@@ -19,7 +19,7 @@ export function synthesizePcm(duration: number, seed: number, sampleRate = 44100
       amp: 0.15 + rng() * 0.45,
     });
   }
-  const whooshes = [0.1, 0.34, 0.62, 0.84].map((spot) => spot + (rng() - 0.5) * 0.05);
+  const whooshes = whooshTimes(duration, rng);
 
   for (let index = 0; index < frames; index += 1) {
     const time = index / sampleRate;
@@ -71,4 +71,19 @@ export function synthesizePcm(duration: number, seed: number, sampleRate = 44100
 
 export function writePcmBed(duration: number, seed: number, outPath: string): void {
   fs.writeFileSync(outPath, synthesizePcm(duration, seed));
+}
+
+function whooshTimes(duration: number, rng: () => number): number[] {
+  return [0.1, 0.34, 0.62, 0.84].map((spot) => Math.max(0, spot + (rng() - 0.5) * 0.05) * duration);
+}
+
+export function pcmWhooshTimes(duration: number, seed: number): number[] {
+  const rng = mulberry32(seed);
+  const crackleCount = Math.floor(duration * (14 + (seed % 6)));
+  for (let index = 0; index < crackleCount; index += 1) {
+    rng();
+    rng();
+    rng();
+  }
+  return whooshTimes(duration, rng);
 }

@@ -74,7 +74,7 @@ export function parseCsv(text: string): string[][] {
 function rowsFromCsv(text: string): CaptionRow[] | null {
   const table = parseCsv(text);
   if (table.length === 0) return [];
-  const header = table[0]?.map((cell) => cell.trim()) ?? [];
+  const header = table[0]?.map((cell) => cell.trim().toLowerCase()) ?? [];
   const fileIndex = header.indexOf("file");
   const captionIndex = header.indexOf("caption");
   const commentIndex = header.indexOf("first_comment");
@@ -110,7 +110,8 @@ function lastByFile(rows: CaptionRow[]): CaptionRow[] {
 export function appendCaptions(filePath: string, rows: CaptionRow[]): void {
   if (rows.length === 0) return;
   const existingText = fs.existsSync(filePath) ? fs.readFileSync(filePath, "utf8") : "";
-  const existing = existingText ? rowsFromCsv(existingText) ?? [] : [];
+  const existing = existingText ? rowsFromCsv(existingText) : [];
+  if (!existing) throw new Error(`captions.csv is missing file or caption columns: ${filePath}`);
   const incoming = new Set(rows.map((row) => row.file));
   const kept = existing.filter((row) => !incoming.has(row.file));
   fs.writeFileSync(filePath, toCsv(lastByFile([...kept, ...rows])));

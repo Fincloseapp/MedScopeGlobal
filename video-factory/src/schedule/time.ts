@@ -9,6 +9,11 @@ export type PublishSlot = {
   timezone: typeof TIME_ZONE;
 };
 
+export function isCivilDay(isoDay: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(isoDay)) return false;
+  return addCivilDays(isoDay, 0) === isoDay;
+}
+
 export function addCivilDays(isoDay: string, days: number): string {
   const [year, month, day] = isoDay.split("-").map(Number);
   const utc = new Date(Date.UTC(year ?? 1970, (month ?? 1) - 1, (day ?? 1) + days));
@@ -68,6 +73,7 @@ export function formatPragueIso(day: string, hour: number, minute = 0): string {
 }
 
 export function publishSlot(startDay: string, index: number): PublishSlot {
+  if (!isCivilDay(startDay)) throw new Error(`Schedule day must be a real YYYY-MM-DD (got ${startDay})`);
   const cycle = Math.floor(index / SLOT_HOURS.length);
   const hour = SLOT_HOURS[index % SLOT_HOURS.length] ?? 14;
   const date = addCivilDays(startDay, cycle + (hour === 1 ? 1 : 0));

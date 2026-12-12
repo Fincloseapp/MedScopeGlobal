@@ -23,7 +23,7 @@ export function videosFromCaptions(dir: string, domain: string): ScheduleVideo[]
   const csvPath = path.join(dir, "captions.csv");
   if (!fs.existsSync(csvPath)) throw new Error(`No captions.csv in ${dir}`);
   const table = parseCsv(fs.readFileSync(csvPath, "utf8"));
-  const header = table[0]?.map((cell) => cell.trim()) ?? [];
+  const header = table[0]?.map((cell) => cell.trim().toLowerCase()) ?? [];
   const fileIndex = header.indexOf("file");
   const captionIndex = header.indexOf("caption");
   const commentIndex = header.indexOf("first_comment");

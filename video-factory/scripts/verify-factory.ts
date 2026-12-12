@@ -3,6 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { synthesizeBed } from "../src/audio/bed";
+import { pcmWhooshTimes } from "../src/audio/pcm";
 import { findChrome } from "../src/audio/chrome";
 import { readWavDuration } from "../src/audio/wav";
 import { loadBrand } from "../src/brand/load";
@@ -143,6 +144,17 @@ const bomRows = parseCsv(fs.readFileSync(bomFile, "utf8"));
 assert.equal(bomRows[1]?.[0], "video-01.mp4");
 assert.equal(bomRows[1]?.[1], "Keep me");
 assert.equal(bomRows[2]?.[0], "video-02.mp4");
+const caseFile = path.join(tmp, "case.csv");
+fs.writeFileSync(caseFile, "File,Caption,First_Comment,Hashtags\nvideo-01.mp4,Keep me,hi,#a\n");
+appendCaptions(caseFile, [{ file: "video-02.mp4", caption: "New", firstComment: "n", hashtags: ["#b"] }]);
+const caseRows = parseCsv(fs.readFileSync(caseFile, "utf8"));
+assert.equal(caseRows[1]?.[0], "video-01.mp4");
+assert.equal(caseRows[1]?.[1], "Keep me");
+assert.equal(caseRows[2]?.[0], "video-02.mp4");
+const junkFile = path.join(tmp, "junk.csv");
+fs.writeFileSync(junkFile, "hello\nworld\n");
+assert.throws(() => appendCaptions(junkFile, [{ file: "video-02.mp4", caption: "New", firstComment: "n", hashtags: ["#b"] }]), /file or caption/);
+assert.equal(fs.readFileSync(junkFile, "utf8"), "hello\nworld\n");
 const card = BURNORWISH_EN[0];
 if (!card) throw new Error("burnorwish bank is empty");
 const roundDir = path.join(tmp, "round");
@@ -235,6 +247,18 @@ assert.ok(winter[2]?.publishAt.endsWith("+01:00"), winter[2]?.publishAt);
 const summer = publishSlot("2026-07-11", 0);
 assert.equal(summer.time, "14:00");
 assert.ok(summer.publishAt.endsWith("+02:00"), summer.publishAt);
+assert.equal(publishSlot("2024-02-29", 2).publishAt, "2024-03-01T01:00:00+01:00");
+assert.throws(() => publishSlot("2026-02-30", 0), /real YYYY-MM-DD/);
+assert.throws(() => publishSlot("2026-02-29", 0), /real YYYY-MM-DD/);
+for (let seed = 1; seed <= 20; seed += 1) {
+  const whooshes = pcmWhooshTimes(13, seed);
+  assert.equal(whooshes.length, 4);
+  assert.ok(whooshes[0]! > 0.8 && whooshes[0]! < 2, whooshes.join(","));
+  assert.ok(whooshes[3]! > 9 && whooshes[3]! < 13, whooshes.join(","));
+  for (let index = 1; index < whooshes.length; index += 1) {
+    assert.ok(whooshes[index]! > whooshes[index - 1]!, whooshes.join(","));
+  }
+}
 
 assert.ok(templateCount() >= 40, `templates ${templateCount()}`);
 const classified = [
