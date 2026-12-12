@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import type { CommentAim } from "./types";
 
 export type CaptionRow = {
   file: string;
@@ -8,7 +9,16 @@ export type CaptionRow = {
   hook?: string;
   tension?: string;
   payoff?: string;
+  aim?: CommentAim;
+  lang?: string;
 };
+
+const CSV_HEADER = "file,caption,first_comment,hashtags,hook,tension,payoff,aim,lang";
+
+export function knownAim(value: string): CommentAim | undefined {
+  const aim = value.trim().toLowerCase();
+  return aim === "checkout" || aim === "magazine" ? aim : undefined;
+}
 
 export function csvEscape(value: string): string {
   if (/[",\n\r]/.test(value)) return `"${value.replace(/"/g, '""')}"`;
@@ -17,11 +27,11 @@ export function csvEscape(value: string): string {
 
 export function toCsv(rows: CaptionRow[]): string {
   const lines = rows.map((row) =>
-    [row.file, row.caption, row.firstComment, row.hashtags.join(" "), row.hook ?? "", row.tension ?? "", row.payoff ?? ""]
+    [row.file, row.caption, row.firstComment, row.hashtags.join(" "), row.hook ?? "", row.tension ?? "", row.payoff ?? "", row.aim ?? "", row.lang ?? ""]
       .map((value) => csvEscape(value))
       .join(","),
   );
-  return ["file,caption,first_comment,hashtags,hook,tension,payoff", ...lines].join("\n") + "\n";
+  return [CSV_HEADER, ...lines].join("\n") + "\n";
 }
 
 export function parseCsv(text: string): string[][] {
@@ -82,6 +92,8 @@ function rowsFromCsv(text: string): CaptionRow[] | null {
   const hookIndex = header.indexOf("hook");
   const tensionIndex = header.indexOf("tension");
   const payoffIndex = header.indexOf("payoff");
+  const aimIndex = header.indexOf("aim");
+  const langIndex = header.indexOf("lang");
   if (fileIndex < 0 || captionIndex < 0) return null;
   return table.slice(1).flatMap((row) => {
     const file = row[fileIndex] ?? "";
@@ -97,6 +109,10 @@ function rowsFromCsv(text: string): CaptionRow[] | null {
       parsed.tension = tensionIndex >= 0 ? (row[tensionIndex] ?? "") : "";
       parsed.payoff = payoffIndex >= 0 ? (row[payoffIndex] ?? "") : "";
     }
+    const aim = aimIndex >= 0 ? knownAim(row[aimIndex] ?? "") : undefined;
+    const lang = langIndex >= 0 ? (row[langIndex] ?? "").trim().toLowerCase() : "";
+    if (aim) parsed.aim = aim;
+    if (lang) parsed.lang = lang;
     return [parsed];
   });
 }

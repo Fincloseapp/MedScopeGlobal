@@ -50,7 +50,7 @@ video-factory/output/<brand>/<YYYY-MM-DD>/make-payload.json
 video-factory/output/<brand>/<YYYY-MM-DD>/comments-bank.json
 ```
 
-The date is Europe/Prague. `captions.csv` columns are `file`, `caption`, `first_comment`, `hashtags`, `hook`, `tension`, and `payoff`. The last three let a rebuild restore each platform caption. Older files that only have the first four columns still load. `output/` and `node_modules/` are gitignored.
+The date is Europe/Prague. `captions.csv` columns are `file`, `caption`, `first_comment`, `hashtags`, `hook`, `tension`, `payoff`, `aim`, and `lang`. The hook columns let a rebuild restore each platform caption. `aim` and `lang` let that rebuild keep a checkout or magazine comment bank, including the Czech subscription line. Older files that only have the first four columns still load. `output/` and `node_modules/` are gitignored.
 
 ## Scripted batches
 

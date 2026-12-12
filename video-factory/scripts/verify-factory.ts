@@ -109,7 +109,7 @@ for (let index = 1; index < sample.length; index += 1) {
 assert.ok(punctGap / punct > letterGap / letters, `punctuation cadence ${punctGap / punct} vs ${letterGap / letters}`);
 
 const csv = toCsv([{ file: "video-01.mp4", caption: 'He said "burn"', firstComment: "line\n2", hashtags: ["#a", "#b"] }]);
-assert.ok(csv.startsWith("file,caption,first_comment,hashtags,hook,tension,payoff\n"));
+assert.ok(csv.startsWith("file,caption,first_comment,hashtags,hook,tension,payoff,aim,lang\n"));
 assert.ok(csv.includes('"He said ""burn"""'));
 assert.equal(csvEscape("plain"), "plain");
 const quoted = parseCsv(csv);
@@ -198,6 +198,87 @@ const [legacyVideo] = videosFromCaptions(legacyDir, burn.domain);
 assert.equal(legacyVideo?.hook, "Hello");
 assert.equal(legacyVideo?.tension, "");
 assert.equal(legacyVideo?.payoff, "");
+assert.equal(legacyVideo?.aim, undefined);
+assert.equal(legacyVideo?.lang, undefined);
+const aimedDir = path.join(tmp, "aimed");
+fs.mkdirSync(aimedDir);
+const aimedCsv = path.join(aimedDir, "captions.csv");
+appendCaptions(aimedCsv, [{
+  file: "video-01.mp4",
+  caption: "7 hodin spánku a tma místo melatoninu.",
+  firstComment: "Chcete celé čtení?",
+  hashtags: ["#vialongevita"],
+  hook: "7 hodin spánku a tma místo melatoninu.",
+  tension: "Rytmus a tma dřív než další lahvička.",
+  payoff: "Není to pokyn vysadit melatonin. Je to čtení.",
+  aim: "magazine",
+  lang: "cs",
+}]);
+appendCaptions(aimedCsv, [{
+  file: "video-02.mp4",
+  caption: "Burn the secret. That is the release.",
+  firstComment: "Curious what a secret release feels like. The ritual checkout is the quiet next step.",
+  hashtags: ["#burnorwish"],
+  hook: "Burn the secret. That is the release.",
+  tension: "A secret release is not a caption.",
+  payoff: "Hold. Release. Leave the archive.",
+  aim: "checkout",
+  lang: "en",
+}]);
+const aimedVideos = videosFromCaptions(aimedDir, vita.domain);
+assert.equal(aimedVideos[0]?.aim, "magazine");
+assert.equal(aimedVideos[0]?.lang, "cs");
+assert.equal(aimedVideos[1]?.aim, "checkout");
+const aimedPayload = writeScheduleFiles(aimedDir, vita, aimedVideos, "2026-12-12", { replace: true });
+assert.ok(aimedPayload.posts[0]?.curiositySeedComment.includes("25 Kč"));
+assert.ok(aimedPayload.posts[0]?.curiositySeedComment.startsWith("Chcete celé čtení?"));
+assert.equal(aimedPayload.posts[0]?.threads[0]?.label, "Zvědavá pochybnost");
+assert.match(aimedPayload.posts[1]?.curiositySeedComment ?? "", /checkout/i);
+assert.match(aimedPayload.posts[1]?.threads[2]?.comments.map((comment) => comment.text).join(" ") ?? "", /ritual checkout/i);
+const looseBatch = path.join(tmp, "loose-batch.json");
+fs.writeFileSync(looseBatch, JSON.stringify({
+  id: "loose",
+  brand: "vialongevita",
+  lang: "CS",
+  template: "editorial-shock",
+  aim: "Magazine",
+  minSeconds: 12,
+  maxSeconds: 14,
+  videos: [{
+    hook: "GLP-1 a odměna v mozku.",
+    tension: "Bez dávky.",
+    payoff: "Čtení.",
+    typed: "Bez dávky.",
+    highlights: ["odměna"],
+    caption: "GLP-1 a odměna v mozku.",
+    firstComment: "Zajímá vás odměna?",
+    hashtags: ["#vialongevita"],
+  }],
+}));
+const loose = loadBatch(looseBatch);
+assert.equal(loose.aim, "magazine");
+assert.equal(loose.lang, "cs");
+const bareBatch = path.join(tmp, "bare-batch.json");
+fs.writeFileSync(bareBatch, JSON.stringify({
+  id: "bare",
+  brand: "burnorwish",
+  lang: "en",
+  template: "ritual-split",
+  aim: "checkout",
+  minSeconds: 12,
+  maxSeconds: 14,
+  videos: [{
+    mode: "confession",
+    hook: "Burn the secret. That is the release.",
+    tension: "A secret release is not a caption.",
+    payoff: "Hold.",
+    typed: "I release this secret.",
+    highlights: ["secret"],
+    caption: "Burn the secret.",
+    firstComment: "Curious.",
+  }],
+}));
+assert.throws(() => loadBatch(bareBatch), /hashtags/);
 const pcmPath = path.join(tmp, "pcm.wav");
 const pcmEngine = await synthesizeBed({ duration: 1.2, seed: 99, outPath: pcmPath, prefer: "pcm", chrome: null });
 assert.equal(pcmEngine, "pcm");

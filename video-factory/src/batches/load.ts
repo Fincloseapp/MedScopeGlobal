@@ -30,6 +30,14 @@ export function loadBatch(file: string): BatchSpec {
   if (!batch.brand || !batch.template || !Array.isArray(batch.videos) || batch.videos.length === 0) {
     throw new Error(`Batch ${file} is missing brand, template, or videos`);
   }
+  const aim = typeof batch.aim === "string" ? batch.aim.trim().toLowerCase() : "";
+  if (aim !== "checkout" && aim !== "magazine") {
+    throw new Error(`Batch ${file} aim must be checkout or magazine`);
+  }
+  const lang = typeof batch.lang === "string" ? batch.lang.trim().toLowerCase() : "";
+  if (!/^[a-z]{2}(?:-[a-z0-9]{1,8})?$/.test(lang)) {
+    throw new Error(`Batch ${file} lang must be a language code`);
+  }
   if (!(batch.minSeconds >= 12) || !(batch.maxSeconds <= 15) || batch.minSeconds > batch.maxSeconds) {
     throw new Error(`Batch ${file} duration range must sit inside 12–15 seconds`);
   }
@@ -40,6 +48,9 @@ export function loadBatch(file: string): BatchSpec {
       }
     }
     if (video.typed.length > 110) throw new Error(`Typed line is over 110 characters in ${file}: ${video.hook}`);
+    if (!Array.isArray(video.hashtags) || video.hashtags.some((tag) => typeof tag !== "string")) {
+      throw new Error(`Batch ${file} video is missing hashtags: ${video.hook}`);
+    }
     if (!Array.isArray(video.highlights) || video.highlights.length === 0) {
       throw new Error(`Batch ${file} video is missing highlights: ${video.hook}`);
     }
@@ -49,5 +60,5 @@ export function loadBatch(file: string): BatchSpec {
       throw new Error(`Ritual batch video needs confession or wish: ${video.hook}`);
     }
   }
-  return batch;
+  return { ...batch, aim, lang };
 }

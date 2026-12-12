@@ -149,6 +149,8 @@ async function renderBatch(
         hook: card.hook,
         tension: card.tension,
         payoff: card.payoff,
+        aim: spec.aim,
+        lang: spec.lang,
       };
       const video: ScheduleVideo = {
         file: filename,

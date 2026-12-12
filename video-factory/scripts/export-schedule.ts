@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { parseCsv } from "../src/captions";
+import { knownAim, parseCsv } from "../src/captions";
 import { loadBrand } from "../src/brand/load";
 import { writeScheduleFiles, type ScheduleVideo } from "../src/schedule/write";
 
@@ -31,6 +31,8 @@ export function videosFromCaptions(dir: string, domain: string): ScheduleVideo[]
   const hookIndex = header.indexOf("hook");
   const tensionIndex = header.indexOf("tension");
   const payoffIndex = header.indexOf("payoff");
+  const aimIndex = header.indexOf("aim");
+  const langIndex = header.indexOf("lang");
   if (fileIndex < 0 || captionIndex < 0) throw new Error("captions.csv is missing file or caption columns");
   const byFile = new Map<string, ScheduleVideo>();
   for (const row of table.slice(1)) {
@@ -47,6 +49,8 @@ export function videosFromCaptions(dir: string, domain: string): ScheduleVideo[]
       payoff: hasSplit && payoffIndex >= 0 ? (row[payoffIndex] ?? "") : "",
       firstComment: commentIndex >= 0 ? (row[commentIndex] ?? "") : "",
       hashtags: tagsIndex >= 0 ? (row[tagsIndex] ?? "").split(/\s+/).filter(Boolean) : [],
+      aim: aimIndex >= 0 ? knownAim(row[aimIndex] ?? "") : undefined,
+      lang: langIndex >= 0 ? (row[langIndex] ?? "").trim().toLowerCase() || undefined : undefined,
     });
   }
   return [...byFile.values()];
