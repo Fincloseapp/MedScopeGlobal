@@ -62,3 +62,19 @@ export function loadBatch(file: string): BatchSpec {
   }
   return { ...batch, aim, lang };
 }
+
+export function findBatchFor(brandId: string, lang: string): BatchSpec | null {
+  const dir = path.join(factoryRoot, "batches");
+  if (!fs.existsSync(dir)) return null;
+  const wanted = lang.trim().toLowerCase();
+  for (const name of fs.readdirSync(dir).sort()) {
+    if (!name.endsWith(".json")) continue;
+    try {
+      const batch = loadBatch(path.join(dir, name));
+      if (batch.brand === brandId && batch.lang === wanted) return batch;
+    } catch {
+      continue;
+    }
+  }
+  return null;
+}

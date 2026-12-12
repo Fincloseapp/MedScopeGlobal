@@ -41,11 +41,15 @@ export type CaptionSource = {
   lang?: string;
 };
 
-function tags(hashtags: string[]): string {
+export function hashtagLine(hashtags: string[]): string {
   return hashtags
     .map((tag) => (tag.startsWith("#") ? tag : `#${tag}`))
     .filter((tag) => !containsLink(tag))
     .join(" ");
+}
+
+function tags(hashtags: string[]): string {
+  return hashtagLine(hashtags);
 }
 
 function clean(text: string, domain: string): string {

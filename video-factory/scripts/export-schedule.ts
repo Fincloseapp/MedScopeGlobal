@@ -59,7 +59,7 @@ export function videosFromCaptions(dir: string, domain: string): ScheduleVideo[]
 function dayFromDir(dir: string): string {
   const base = path.basename(dir);
   if (/^\d{4}-\d{2}-\d{2}$/.test(base)) return base;
-  throw new Error(`Pass --day=YYYY-MM-DD or use a dated output folder (got ${base})`);
+  throw new Error(`Pass --day=YYYY-MM-DD. ${base} is a brand folder, not a date.`);
 }
 
 async function main(): Promise<void> {

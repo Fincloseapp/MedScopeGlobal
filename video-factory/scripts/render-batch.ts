@@ -8,10 +8,13 @@ import { findChrome } from "../src/audio/chrome";
 import { muxAudio } from "../src/audio/mux";
 import { loadBatch, type BatchSpec } from "../src/batches/load";
 import { factoryRoot, loadBrand } from "../src/brand/load";
+import { brandProjectDir } from "../src/output/desktop";
+import { writeProjectNotes } from "../src/output/notes";
 import { hashText } from "../src/comments/templates";
 import { appendCaptions, type CaptionRow } from "../src/captions";
 import { FPS, padVideoIndex, pragueDay } from "../src/format";
 import { writeScheduleFiles, type ScheduleVideo } from "../src/schedule/write";
+import { videosFromCaptions } from "./export-schedule";
 import { compositionForTemplate } from "../src/templates/registry";
 import type { AudioEngine, FactoryProps, RitualMode } from "../src/types";
 import { makeRng, rollVariation } from "../src/variation";
@@ -66,8 +69,9 @@ async function renderBatch(
   };
   const compositionId = compositionForTemplate(branded.template);
   const day = pragueDay();
-  const dir = path.join(factoryRoot, "output", branded.id, day);
+  const dir = brandProjectDir(brand);
   fs.mkdirSync(dir, { recursive: true });
+  console.log(`project ${dir}`);
   let index = nextVideoIndex(dir);
   const captionsPath = path.join(dir, "captions.csv");
 
@@ -165,6 +169,18 @@ async function renderBatch(
       };
       appendCaptions(captionsPath, [row]);
       writeScheduleFiles(dir, branded, [video], day);
+      const noted = videosFromCaptions(dir, brand.domain).map((item) => ({
+        file: item.file,
+        caption: "",
+        firstComment: item.firstComment,
+        hashtags: item.hashtags,
+        hook: item.hook,
+        tension: item.tension,
+        payoff: item.payoff,
+        aim: item.aim,
+        lang: item.lang,
+      }));
+      writeProjectNotes(dir, brand, noted);
       console.log(`  wrote ${finalPath} (${engine})`);
     } finally {
       fs.rmSync(tmp, { recursive: true, force: true });

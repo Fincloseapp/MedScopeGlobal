@@ -7,10 +7,14 @@ import { renderMedia, selectComposition } from "@remotion/renderer";
 import { synthesizeBed } from "../src/audio/bed";
 import { findChrome } from "../src/audio/chrome";
 import { muxAudio } from "../src/audio/mux";
+import { findBatchFor } from "../src/batches/load";
 import { factoryRoot, loadAllBrands, loadBrand } from "../src/brand/load";
 import { appendCaptions, type CaptionRow } from "../src/captions";
+import { brandProjectDir } from "../src/output/desktop";
+import { writeProjectNotes } from "../src/output/notes";
 import { writeScheduleFiles, type ScheduleVideo } from "../src/schedule/write";
 import { helpText, parseArgs } from "../src/cli";
+import { videosFromCaptions } from "./export-schedule";
 import { FPS, padVideoIndex, pragueDay } from "../src/format";
 import { maybeAiHooks } from "../src/hooks/ai";
 import { pickHooks, resolveOfflineHooks } from "../src/hooks/select";
@@ -51,23 +55,34 @@ async function main(): Promise<void> {
   console.log("Bundle ready.");
 
   for (const brand of brands) {
-    const compositionId = compositionForTemplate(brand.template);
     const offline = resolveOfflineHooks(brand, args.lang);
-    if (offline.hooks.length < 30 && offline.source !== "generic") {
+    const scripted = offline.source.endsWith("-fallback") ? findBatchFor(brand.id, args.lang) : null;
+    const branded = scripted
+      ? { ...brand, template: scripted.template, endCard: scripted.endCard ?? brand.endCard }
+      : brand;
+    const compositionId = compositionForTemplate(branded.template);
+    if (scripted) {
+      console.log(`${brand.id}: no ${args.lang} bank, using batch ${scripted.id}`);
+    } else if (offline.hooks.length < 30 && offline.source !== "generic") {
       console.warn(`${brand.id}: offline bank has ${offline.hooks.length} hooks via ${offline.source}`);
     }
-    if (offline.source === "generic") {
+    if (!scripted && offline.source === "generic") {
       console.warn(`${brand.id}: no 30-hook bank for ${args.lang}. Using generic lines. Add hooks to the JSON or src/hooks.`);
-    } else if (offline.source.endsWith("-fallback")) {
+    } else if (!scripted && offline.source.endsWith("-fallback")) {
       console.warn(`${brand.id}: no ${args.lang} bank, using ${offline.source}`);
     }
-    const ai = await maybeAiHooks(brand, args.lang, args.count);
-    const hooks = ai && ai.length > 0 ? (ai.length >= args.count ? ai : [...ai, ...offline.hooks]) : offline.hooks;
+    const ai = scripted ? null : await maybeAiHooks(brand, args.lang, args.count);
+    const hooks = scripted
+      ? scripted.videos
+      : ai && ai.length > 0
+        ? (ai.length >= args.count ? ai : [...ai, ...offline.hooks])
+        : offline.hooks;
     const random = () => randomInt(0, 0x7fffffff) / 0x7fffffff;
     const picked = pickHooks(hooks, args.count, random);
     const day = pragueDay();
-    const dir = path.join(factoryRoot, "output", brand.id, day);
+    const dir = brandProjectDir(brand);
     fs.mkdirSync(dir, { recursive: true });
+    console.log(`project ${dir}`);
     let index = nextVideoIndex(dir);
     const captionsPath = path.join(dir, "captions.csv");
     const scheduled: ScheduleVideo[] = [];
@@ -77,7 +92,7 @@ async function main(): Promise<void> {
       const ritualMode: RitualMode = card.mode ?? rollMode(random);
       const audioSeconds = variation.durationInFrames / FPS;
       const props: FactoryProps = {
-        brand,
+        brand: branded,
         hook: card.hook,
         tension: card.tension,
         payoff: card.payoff,
@@ -88,6 +103,8 @@ async function main(): Promise<void> {
         easing: variation.easing,
         grade: variation.grade,
         ritualMode,
+        kicker: scripted?.kicker,
+        eyebrow: scripted?.eyebrow,
       };
       const filename = `video-${padVideoIndex(index)}.mp4`;
       const finalPath = path.join(dir, filename);
@@ -143,6 +160,8 @@ async function main(): Promise<void> {
           hook: card.hook,
           tension: card.tension,
           payoff: card.payoff,
+          aim: scripted?.aim,
+          lang: scripted?.lang ?? args.lang,
         };
         const video: ScheduleVideo = {
           file: filename,
@@ -152,9 +171,23 @@ async function main(): Promise<void> {
           payoff: card.payoff,
           firstComment: card.firstComment,
           hashtags: card.hashtags,
+          aim: scripted?.aim,
+          lang: scripted?.lang ?? args.lang,
         };
         appendCaptions(captionsPath, [row]);
-        writeScheduleFiles(dir, brand, [video], day);
+        writeScheduleFiles(dir, branded, [video], day);
+        const noted = videosFromCaptions(dir, brand.domain).map((item) => ({
+          file: item.file,
+          caption: "",
+          firstComment: item.firstComment,
+          hashtags: item.hashtags,
+          hook: item.hook,
+          tension: item.tension,
+          payoff: item.payoff,
+          aim: item.aim,
+          lang: item.lang,
+        }));
+        writeProjectNotes(dir, brand, noted);
         scheduled.push(video);
         console.log(`  wrote ${finalPath} (${engine})`);
       } finally {

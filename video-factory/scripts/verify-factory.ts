@@ -6,7 +6,9 @@ import { synthesizeBed } from "../src/audio/bed";
 import { pcmWhooshTimes } from "../src/audio/pcm";
 import { findChrome } from "../src/audio/chrome";
 import { readWavDuration } from "../src/audio/wav";
-import { loadBatch } from "../src/batches/load";
+import { findBatchFor, loadBatch } from "../src/batches/load";
+import { brandFolderName, brandProjectDir } from "../src/output/desktop";
+import { formatOverview, formatVideoNotes } from "../src/output/notes";
 import { loadBrand } from "../src/brand/load";
 import { appendCaptions, csvEscape, parseCsv, toCsv } from "../src/captions";
 import { videosFromCaptions } from "./export-schedule";
@@ -37,6 +39,26 @@ function includesPhrase(card: { hook: string; tension: string; payoff: string },
 const burn = loadBrand("burnorwish");
 const vita = loadBrand("vialongevita");
 
+assert.equal(brandFolderName(burn.name), "BurnOrWish");
+assert.equal(brandFolderName(vita.name), "ViaLongeVita");
+assert.equal(brandFolderName("hello world"), "HelloWorld");
+assert.ok(brandProjectDir(burn, "/home/example").endsWith("/Desktop/Synaptica-Tovarna-Videa/BurnOrWish"));
+const czechBatch = findBatchFor("vialongevita", "cs");
+assert.equal(czechBatch?.videos.length, 7);
+assert.ok(czechBatch?.videos.some((video) => video.hook.includes("melatoninu")));
+assert.equal(findBatchFor("burnorwish", "cs"), null);
+const note = formatVideoNotes({
+  hook: "Burn the secret. That is the release.",
+  tension: "A secret release is not a caption.",
+  payoff: "Hold.",
+  hashtags: ["#burnorwish", "#ritual"],
+  firstComment: "Curious what a secret release feels like when nothing is saved. The ritual checkout is the quiet next step.",
+  domain: "burnorwish.com",
+  lang: "en",
+});
+assert.match(note, /^Caption\nBurn the secret\. That is the release\.\n\nHashtags\n#burnorwish #ritual\n\nPinned first comment\n/);
+assert.ok(note.includes("The rest is pinned for a reason: burnorwish.com"));
+assert.ok(formatOverview(burn, [{ file: "video-01.mp4", text: note }]).startsWith("Burn or Wish\nburnorwish.com\n"));
 assert.equal(burn.domain, "burnorwish.com");
 assert.equal(burn.colors.bg, "#070709");
 assert.equal(burn.colors.ember, "#EF4444");

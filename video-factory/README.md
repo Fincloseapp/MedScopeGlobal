@@ -40,17 +40,18 @@ npm run produce -- --brand=all --count=7 --lang=en
 2. **ffmpeg lavfi** — the same bed from `sine` + `anoisesrc` if Chrome audio fails
 3. **PCM** — the same arrangement written in-process if ffmpeg is missing
 
-Files land in:
+Finished files land in one folder per brand, with no date subfolder:
 
 ```text
-video-factory/output/<brand>/<YYYY-MM-DD>/video-01.mp4
-video-factory/output/<brand>/<YYYY-MM-DD>/captions.csv
-video-factory/output/<brand>/<YYYY-MM-DD>/metricool-bulk.csv
-video-factory/output/<brand>/<YYYY-MM-DD>/make-payload.json
-video-factory/output/<brand>/<YYYY-MM-DD>/comments-bank.json
+~/Desktop/Synaptica-Tovarna-Videa/BurnOrWish/video-01.mp4
+~/Desktop/Synaptica-Tovarna-Videa/BurnOrWish/video-01.txt
+~/Desktop/Synaptica-Tovarna-Videa/BurnOrWish/PREHLAD-TEXTU.txt
+~/Desktop/Synaptica-Tovarna-Videa/ViaLongeVita/video-01.mp4
 ```
 
-The date is Europe/Prague. `captions.csv` columns are `file`, `caption`, `first_comment`, `hashtags`, `hook`, `tension`, `payoff`, `aim`, and `lang`. The hook columns let a rebuild restore each platform caption. `aim` and `lang` let that rebuild keep a checkout or magazine comment bank, including the Czech subscription line. Older files that only have the first four columns still load. `output/` and `node_modules/` are gitignored.
+The folder name is the brand name with each word capitalized and spaces removed, so a future `brands/*.json` name becomes its own folder. Each `video-NN.txt` holds the paste caption, the hashtags, and the pinned first comment. `PREHLAD-TEXTU.txt` lists those texts for that brand only. `captions.csv`, `metricool-bulk.csv`, `make-payload.json`, and `comments-bank.json` sit in the same folder. The schedule day is still Europe/Prague, stored in the payload. Rebuild a brand folder with `--day=YYYY-MM-DD`.
+
+`captions.csv` columns are `file`, `caption`, `first_comment`, `hashtags`, `hook`, `tension`, `payoff`, `aim`, and `lang`. The hook columns let a rebuild restore each platform caption. `aim` and `lang` let that rebuild keep a checkout or magazine comment bank, including the Czech subscription line. Older files that only have the first four columns still load. `output/` and `node_modules/` are gitignored. MP4s on the Desktop are outside the repo and are not committed. A language with no offline bank uses a matching file in `batches/` before it falls back to English.
 
 ## Scripted batches
 
