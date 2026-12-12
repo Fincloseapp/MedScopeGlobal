@@ -1,5 +1,8 @@
 # dependencies
 /node_modules
+/video-factory/node_modules/
+/video-factory/output/
+/video-factory/.remotion/
 /.pnp
 .pnp.js
 .yarn/install-state.gz

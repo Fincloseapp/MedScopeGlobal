@@ -1,0 +1,26 @@
+{
+  "id": "vialongevita",
+  "name": "Via Longe Vita",
+  "domain": "vialongevita.com",
+  "url": "https://vialongevita.com",
+  "template": "editorial-reveal",
+  "colors": {
+    "bg": "#071512",
+    "deep": "#04110E",
+    "emerald": "#0E3B32",
+    "slate": "#1A2E2A",
+    "surface": "#102421",
+    "glow": "#34D399",
+    "highlight": "#FDE047",
+    "text": "#E8F7F2",
+    "muted": "#8FB3A8",
+    "ink": "#D1FAE5"
+  },
+  "fonts": {
+    "display": "Fraunces",
+    "body": "Inter",
+    "mono": "JetBrains Mono"
+  },
+  "endCard": "Read the full protocol at vialongevita.com",
+  "watermark": "vialongevita.com"
+}
