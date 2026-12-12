@@ -1,0 +1,84 @@
+{
+  "id": "vialongevita-issue",
+  "brand": "vialongevita",
+  "lang": "cs",
+  "template": "editorial-shock",
+  "aim": "magazine",
+  "endCard": "Celý článek na vialongevita.com",
+  "eyebrow": "ČÍSLO",
+  "kicker": "CO ČLÁNEK ŘÍKÁ",
+  "minSeconds": 12,
+  "maxSeconds": 14,
+  "videos": [
+    {
+      "hook": "7 hodin spánku a tma místo melatoninu.",
+      "tension": "Rytmus a tma dřív než další lahvička.",
+      "payoff": "Není to pokyn vysadit melatonin. Je to čtení.",
+      "typed": "Sedm hodin, tma, stejný čas vstávání.",
+      "highlights": ["tma", "melatoninu"],
+      "caption": "7 hodin spánku a tma místo melatoninu. Není to pokyn vysadit melatonin. Je to čtení.",
+      "firstComment": "Chcete celé čtení: 7 hodin spánku a tma místo dalšího melatoninu?",
+      "hashtags": ["#vialongevita", "#spanek", "#magazin", "#dlouhovekost"]
+    },
+    {
+      "hook": "GLP-1 a odměna v mozku.",
+      "tension": "Méně chuti na alkohol. Někdy i méně radosti.",
+      "payoff": "Žádná dávka. Rozhovor patří lékaři.",
+      "typed": "Odměna, alkohol a radost. Bez dávky.",
+      "highlights": ["odměna"],
+      "caption": "GLP-1 a odměna v mozku. Žádná dávka. Rozhovor patří lékaři.",
+      "firstComment": "Zajímá vás GLP-1 a odměna v mozku, bez dávky a bez slibu hubnutí?",
+      "hashtags": ["#vialongevita", "#glp1", "#magazin", "#odmena"]
+    },
+    {
+      "hook": "150 minut pohybu podle WHO.",
+      "tension": "Chůze a síla, ne jednorázový výkon.",
+      "payoff": "Veřejné číslo. Magazín říká, co z toho vydržet.",
+      "typed": "Sto padesát minut. Chůze, která zůstane.",
+      "highlights": ["150", "WHO"],
+      "caption": "150 minut pohybu podle WHO. Veřejné číslo. Magazín říká, co z toho vydržet.",
+      "firstComment": "Chcete vědět, jak magazín čte 150 minut pohybu podle WHO?",
+      "hashtags": ["#vialongevita", "#pohyb", "#WHO", "#magazin"]
+    },
+    {
+      "hook": "Noční chrápání a spánková apnoe.",
+      "tension": "Hlasité chrápání je důvod číst, ne soudit.",
+      "payoff": "Chrápání z videa není diagnóza apnoe.",
+      "typed": "Přečíst si o chrápání. Diagnózu nechat lékaři.",
+      "highlights": ["chrápání", "apnoe"],
+      "caption": "Noční chrápání a spánková apnoe. Chrápání z videa není diagnóza apnoe.",
+      "firstComment": "Noční chrápání a spánková apnoe: chcete výklad, ne diagnózu z videa?",
+      "hashtags": ["#vialongevita", "#spanek", "#chrapani", "#magazin"]
+    },
+    {
+      "hook": "Noční astma. Možnosti, ne zázraky.",
+      "tension": "Nové cesty existují. Reel je nevyléčí.",
+      "payoff": "Článek nechává rozhodnutí v ordinaci.",
+      "typed": "Noční astma. Žádný zázrak z patnácti vteřin.",
+      "highlights": ["astma", "zázraky"],
+      "caption": "Noční astma. Možnosti, ne zázraky. Článek nechává rozhodnutí v ordinaci.",
+      "firstComment": "Noční astma: chcete nové možnosti, a taky vědět, kde zázrak končí?",
+      "hashtags": ["#vialongevita", "#astma", "#magazin", "#zdravi"]
+    },
+    {
+      "hook": "Sezónní únava: světlo a pohyb.",
+      "tension": "Průvodce podzimem, ne diagnóza nálady.",
+      "payoff": "Světlo a chůze. Žádná rychlá nálepka.",
+      "typed": "Světlo, pohyb a klidnější čtení.",
+      "highlights": ["únava", "světlo"],
+      "caption": "Sezónní únava: světlo a pohyb. Světlo a chůze. Žádná rychlá nálepka.",
+      "firstComment": "Sezónní únava: chcete světlo a pohyb, bez rychlé nálepky?",
+      "hashtags": ["#vialongevita", "#unava", "#pohyb", "#magazin"]
+    },
+    {
+      "hook": "Pád není jistota. Síla a rovnováha.",
+      "tension": "Senioři a návyk, který drží rovnováhu.",
+      "payoff": "Prevence síly. Žádný slib, že pád zmizí.",
+      "typed": "Síla a rovnováha. Pád není předem daný.",
+      "highlights": ["rovnováha"],
+      "caption": "Pád není jistota. Síla a rovnováha. Prevence síly. Žádný slib, že pád zmizí.",
+      "firstComment": "Pád není jistota. Chcete článek o síle a rovnováze?",
+      "hashtags": ["#vialongevita", "#rovnovaha", "#pohyb", "#magazin"]
+    }
+  ]
+}

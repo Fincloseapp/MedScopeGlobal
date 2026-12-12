@@ -38,6 +38,7 @@ export type CaptionSource = {
   hashtags: string[];
   firstComment: string;
   domain: string;
+  lang?: string;
 };
 
 function tags(hashtags: string[]): string {
@@ -71,6 +72,10 @@ export function platformCaptions(source: CaptionSource): PlatformCaptions {
 
 export function curiositySeedComment(source: CaptionSource): string {
   const prompt = stripLinks(source.firstComment, source.domain);
+  if (source.lang === "cs") {
+    const lead = prompt.length > 0 ? (/[.?!…]$/.test(prompt) ? prompt : `${prompt}.`) : "Titulek končí schválně.";
+    return `${lead} Předplatné magazínu je 25 Kč měsíčně: ${source.domain}`;
+  }
   const lead = prompt.length > 0 ? prompt.replace(/[.?!]?$/, ".") : "The caption stops on purpose.";
   return `${lead} The rest is pinned for a reason: ${source.domain}`;
 }

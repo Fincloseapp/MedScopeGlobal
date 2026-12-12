@@ -6,6 +6,7 @@ import { synthesizeBed } from "../src/audio/bed";
 import { pcmWhooshTimes } from "../src/audio/pcm";
 import { findChrome } from "../src/audio/chrome";
 import { readWavDuration } from "../src/audio/wav";
+import { loadBatch } from "../src/batches/load";
 import { loadBrand } from "../src/brand/load";
 import { appendCaptions, csvEscape, parseCsv, toCsv } from "../src/captions";
 import { videosFromCaptions } from "./export-schedule";
@@ -14,7 +15,7 @@ import { createCommentCloserServer } from "../src/comments/http";
 import { respondToComment } from "../src/comments/respond";
 import { fitReply, offlineReply, templateCount } from "../src/comments/templates";
 import { parseArgs } from "../src/cli";
-import { containsLink, platformCaptions, stripLinks } from "../src/schedule/copy";
+import { containsLink, curiositySeedComment, platformCaptions, stripLinks } from "../src/schedule/copy";
 import { publishSlot } from "../src/schedule/time";
 import { writeScheduleFiles } from "../src/schedule/write";
 import { buildCadence } from "../src/motion/cadence";
@@ -26,7 +27,7 @@ import { EditorialRevealTemplate } from "../src/templates/EditorialRevealTemplat
 import { EditorialShockTemplate } from "../src/templates/EditorialShockTemplate";
 import { compositionForTemplate } from "../src/templates/registry";
 import { unitAt } from "../src/prng";
-import { makeRng, rollDurationSeconds } from "../src/variation";
+import { makeRng, rollDurationSeconds, rollVariation } from "../src/variation";
 
 function includesPhrase(card: { hook: string; tension: string; payoff: string }, phrase: string): boolean {
   const haystack = `${card.hook} ${card.tension} ${card.payoff}`.toLowerCase();
@@ -416,6 +417,115 @@ try {
     if (value === undefined) delete process.env[key];
     else process.env[key] = value;
   }
+}
+
+const burnBatch = loadBatch("batches/burnorwish-secret-ras.json");
+const vitaBatch = loadBatch("batches/vialongevita-issue.json");
+assert.equal(burnBatch.videos.length, 7);
+assert.equal(vitaBatch.videos.length, 7);
+assert.equal(burnBatch.template, "ritual-split");
+assert.equal(vitaBatch.template, "editorial-shock");
+assert.equal(compositionForTemplate(vitaBatch.template), "EditorialShock");
+assert.ok(burnBatch.endCard?.includes("burnorwish.com"));
+assert.ok(vitaBatch.endCard?.includes("vialongevita.com"));
+assert.equal(burnBatch.videos.filter((video) => video.mode === "confession").length, 4);
+assert.equal(burnBatch.videos.filter((video) => video.mode === "wish").length, 3);
+for (const video of burnBatch.videos.slice(0, 4)) {
+  assert.ok(includesPhrase(video, "secret"));
+  assert.ok(includesPhrase(video, "release"));
+}
+for (const video of burnBatch.videos.slice(4)) {
+  assert.ok(video.hook.includes("21-day RAS manifestation"), video.hook);
+}
+assert.ok(burnBatch.videos.some((video) => /no income|not an income/i.test(`${video.tension} ${video.payoff}`)));
+for (const video of [...burnBatch.videos, ...vitaBatch.videos]) {
+  const text = `${video.hook} ${video.tension} ${video.payoff} ${video.typed}`.toLowerCase();
+  assert.equal(/\d+\s*mg|stop your meds|guaranteed income|you will earn/.test(text), false, video.hook);
+}
+for (const phrase of ["7 hodin spánku", "tma", "melatoninu", "GLP-1", "odměna", "150 minut", "WHO", "chrápání", "apnoe", "astma", "únava", "rovnováha"]) {
+  assert.ok(vitaBatch.videos.some((video) => includesPhrase(video, phrase)), phrase);
+}
+assert.ok(vitaBatch.videos[0]?.payoff.includes("Není to pokyn vysadit melatonin"));
+const batchDir = path.join(tmp, "scripted");
+writeScheduleFiles(
+  batchDir,
+  burn,
+  burnBatch.videos.map((video, index) => ({
+    file: `video-0${index + 1}.mp4`,
+    videoPath: `/videos/burnorwish/video-0${index + 1}.mp4`,
+    hook: video.hook,
+    tension: video.tension,
+    payoff: video.payoff,
+    firstComment: video.firstComment,
+    hashtags: video.hashtags,
+    aim: burnBatch.aim,
+    lang: burnBatch.lang,
+  })),
+  "2026-12-12",
+  { replace: true },
+);
+writeScheduleFiles(
+  path.join(batchDir, "cs"),
+  vita,
+  vitaBatch.videos.map((video, index) => ({
+    file: `video-0${index + 1}.mp4`,
+    videoPath: `/videos/vialongevita/video-0${index + 1}.mp4`,
+    hook: video.hook,
+    tension: video.tension,
+    payoff: video.payoff,
+    firstComment: video.firstComment,
+    hashtags: video.hashtags,
+    aim: vitaBatch.aim,
+    lang: vitaBatch.lang,
+  })),
+  "2026-12-12",
+  { replace: true },
+);
+const burnPayload = JSON.parse(fs.readFileSync(path.join(batchDir, "make-payload.json"), "utf8")) as {
+  posts: Array<{ captions: Record<string, string>; curiositySeedComment: string; threads: Array<{ comments: Array<{ text: string }> }> }>;
+};
+for (const post of burnPayload.posts) {
+  for (const caption of Object.values(post.captions)) assert.equal(containsLink(caption, burn.domain), false, caption);
+  assert.match(post.curiositySeedComment, /curio/i);
+  assert.match(post.curiositySeedComment, /checkout/i);
+  assert.ok(post.curiositySeedComment.includes("burnorwish.com"));
+  const bankText = post.threads.flatMap((thread) => thread.comments.map((comment) => comment.text)).join("\n");
+  assert.match(bankText, /[Cc]uriosity/);
+  assert.match(bankText, /checkout/i);
+  assert.ok(bankText.includes("burnorwish.com"));
+}
+const vitaPayload = JSON.parse(fs.readFileSync(path.join(batchDir, "cs", "make-payload.json"), "utf8")) as {
+  posts: Array<{ captions: Record<string, string>; curiositySeedComment: string; threads: Array<{ comments: Array<{ text: string }> }> }>;
+};
+for (const post of vitaPayload.posts) {
+  for (const caption of Object.values(post.captions)) assert.equal(containsLink(caption, vita.domain), false, caption);
+  assert.ok(post.curiositySeedComment.includes("25 Kč"));
+  assert.ok(post.curiositySeedComment.includes("vialongevita.com"));
+  assert.ok(post.curiositySeedComment.includes("magazínu"));
+  const bankText = post.threads.flatMap((thread) => thread.comments.map((comment) => comment.text)).join("\n");
+  assert.ok(bankText.includes("25 Kč"));
+  assert.ok(bankText.includes("vialongevita.com"));
+  assert.match(bankText, /[Mm]agazín/);
+}
+assert.ok(fs.existsSync(path.join(batchDir, "metricool-bulk.csv")));
+assert.ok(fs.existsSync(path.join(batchDir, "comments-bank.json")));
+assert.ok(fs.existsSync(path.join(batchDir, "cs", "metricool-bulk.csv")));
+assert.ok(fs.existsSync(path.join(batchDir, "cs", "comments-bank.json")));
+const czechSeed = curiositySeedComment({
+  hook: "7 hodin spánku a tma místo melatoninu.",
+  tension: "Rytmus.",
+  payoff: "Je to čtení.",
+  hashtags: [],
+  firstComment: "Chcete celé čtení?",
+  domain: "vialongevita.com",
+  lang: "cs",
+});
+assert.ok(czechSeed.startsWith("Chcete celé čtení?"));
+assert.ok(czechSeed.includes("25 Kč měsíčně"));
+for (let seed = 1; seed <= 40; seed += 1) {
+  const rolled = rollVariation(makeRng(seed), { minSeconds: 12, maxSeconds: 14 });
+  assert.ok(rolled.seconds >= 12 && rolled.seconds <= 14, String(rolled.seconds));
+  assert.ok(rolled.durationInFrames >= 360 && rolled.durationInFrames <= 420);
 }
 
 fs.rmSync(tmp, { recursive: true, force: true });

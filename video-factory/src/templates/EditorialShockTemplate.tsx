@@ -39,7 +39,7 @@ export const EditorialShockTemplate: React.FC<FactoryProps> = (props) => {
         <Watermark domain={brand.domain} fontFamily={mono} opacity={contentOut * 0.8} />
         <div style={{ position: "absolute", left: 80, right: 80, top: 168, opacity: contentOut }}>
           <div style={{ display: "flex", justifyContent: "space-between", fontFamily: mono, color: glow, letterSpacing: 3, fontSize: 20 }}>
-            <span>01  /  BRIEF</span>
+            <span>{props.eyebrow ?? "01  /  BRIEF"}</span>
             <span>{brand.name.toUpperCase()}</span>
           </div>
           <div style={{ marginTop: 28, height: 3, width: "100%", background: withAlpha(slate, 0.8) }}>
@@ -72,7 +72,7 @@ export const EditorialShockTemplate: React.FC<FactoryProps> = (props) => {
             <div style={{ fontFamily: body, fontSize: 34, lineHeight: 1.35, color: text }}>{props.tension}</div>
           </div>
           <div style={{ marginTop: 56, opacity: gap, transform: `translateY(${(1 - gap) * 20}px)` }}>
-            <div style={{ fontFamily: mono, color: highlight, letterSpacing: 3, fontSize: 18, marginBottom: 12 }}>THE PART THEY SKIP</div>
+            <div style={{ fontFamily: mono, color: highlight, letterSpacing: 3, fontSize: 18, marginBottom: 12 }}>{props.kicker ?? "THE PART THEY SKIP"}</div>
             <div style={{ fontFamily: display, fontSize: 42, lineHeight: 1.2, color: text }}>{props.payoff}</div>
           </div>
         </div>

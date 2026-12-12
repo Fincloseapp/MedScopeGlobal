@@ -52,6 +52,17 @@ video-factory/output/<brand>/<YYYY-MM-DD>/comments-bank.json
 
 The date is Europe/Prague. `captions.csv` columns are `file`, `caption`, `first_comment`, `hashtags`, `hook`, `tension`, and `payoff`. The last three let a rebuild restore each platform caption. Older files that only have the first four columns still load. `output/` and `node_modules/` are gitignored.
 
+## Scripted batches
+
+`npm run render:batch` renders the JSON in `batches/` instead of a random hook bank. The default pair is Burn or Wish (English, Ritual Split, 12–14s) and Via Longe Vita (Czech, Editorial Shock, 12–14s). Audio defaults to PCM. Pass a batch path to render one file, or `--audio=auto` to prefer Chrome audio.
+
+```bash
+npm run render:batch
+npm run render:batch -- batches/vialongevita-issue.json --audio=pcm
+```
+
+Platform captions stay free of links. The Burn or Wish seed and comment bank point at curiosity and the ritual checkout. The Czech seed and comment bank point at the magazine and the 25 Kč monthly subscription. The MP4s stay in gitignored `output/`.
+
 ## Schedule export
 
 Each produce batch also writes a Metricool bulk CSV and a Make.com payload. Publish times rotate through 14:00, 19:00, and 01:00 Europe/Prague. The 01:00 slot is the next civil morning. A second produce into the same folder continues the rotation instead of booking 14:00 again. Rendering a filename that is already on the schedule keeps that file's slot.

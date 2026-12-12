@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { csvEscape } from "../captions";
 import { threadsForVideo, type CommentThread } from "../comments/threads";
-import type { BrandConfig } from "../types";
+import type { BrandConfig, CommentAim } from "../types";
 import { containsLink, curiositySeedComment, platformCaptions, type PlatformCaptions } from "./copy";
 import { publishSlot, type PublishSlot } from "./time";
 
@@ -14,6 +14,8 @@ export type ScheduleVideo = {
   payoff: string;
   firstComment: string;
   hashtags: string[];
+  aim?: CommentAim;
+  lang?: string;
 };
 
 export type ScheduledPost = {
@@ -103,6 +105,7 @@ export function scheduleVideo(brand: BrandConfig, video: ScheduleVideo, slot: Pu
       hashtags: video.hashtags,
       firstComment: video.firstComment,
       domain: brand.domain,
+      lang: video.lang,
     }),
     threads: threadsForVideo(brand, video),
   };

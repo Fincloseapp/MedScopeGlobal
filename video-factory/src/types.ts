@@ -1,5 +1,7 @@
 export type RitualMode = "confession" | "wish";
 
+export type CommentAim = "checkout" | "magazine";
+
 export type EasingName = "smooth" | "snap" | "drift" | "punch";
 
 export type AudioEngine = "webaudio" | "lavfi" | "pcm";
@@ -55,5 +57,9 @@ export type FactoryProps = {
   easing: EasingName;
   grade: Grade;
   ritualMode: RitualMode;
+  /** Editorial label above the payoff. Defaults to the English kicker. */
+  kicker?: string;
+  /** Editorial label above the hook. Defaults to the English brief mark. */
+  eyebrow?: string;
   [key: string]: unknown;
 };

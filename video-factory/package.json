@@ -6,6 +6,7 @@
   "description": "Local multi-brand Remotion factory for 12–15s vertical videos. No cloud render.",
   "scripts": {
     "produce": "tsx scripts/produce.ts",
+    "render:batch": "tsx scripts/render-batch.ts",
     "export-schedule": "tsx scripts/export-schedule.ts",
     "comment:reply": "tsx scripts/comment-responder.ts",
     "comment:closer": "tsx scripts/comment-closer.ts",

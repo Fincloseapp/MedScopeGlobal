@@ -46,9 +46,12 @@ export type Variation = {
   grade: Grade;
 };
 
-export function rollVariation(rng: () => number): Variation {
+export function rollVariation(rng: () => number, range?: { minSeconds: number; maxSeconds: number }): Variation {
   const seed = 1 + Math.floor(rng() * 0x7ffffffe);
-  const seconds = rollDurationSeconds(rng);
+  const raw = rollDurationSeconds(rng);
+  const seconds = range
+    ? Math.round(Math.min(range.maxSeconds, Math.max(range.minSeconds, raw)) * 1000) / 1000
+    : raw;
   return {
     seed,
     seconds,
