@@ -1,145 +1,214 @@
 import { AbsoluteFill, interpolate, useCurrentFrame } from "remotion";
 import { fontStack, withAlpha } from "../brand/color";
-import { EndCard } from "../components/EndCard";
 import { GridBackdrop } from "../components/GridBackdrop";
 import { KineticLine } from "../components/KineticLine";
 import { Stage } from "../components/Stage";
-import { Watermark } from "../components/Watermark";
-import { curve } from "../motion/easing";
+import { FPS } from "../format";
 import type { FactoryProps } from "../types";
 
-const YELLOW = "#FDE047";
+const BG = "#050A09";
 const EMERALD = "#10B981";
+const GOLD = "#F59E0B";
+const CRIMSON = "#8E4548";
+const TEXT = "#E7F6F1";
+
+const at = (seconds: number) => Math.round(seconds * FPS);
 
 export const EditorialShockTemplate: React.FC<FactoryProps> = (props) => {
   const frame = useCurrentFrame();
-  const { brand, seed, easing, grade, durationInFrames } = props;
-  const at = (ratio: number) => Math.round(ratio * (durationInFrames - 1));
-  const ruleStart = at(0.12);
-  const tensionStart = at(0.28);
-  const gapStart = at(0.5);
-  const endStart = at(0.78);
-  const ease = curve(easing);
-  const bg = "#071512";
-  const deep = "#04110E";
-  const slate = "#1A2E2A";
-  const text = "#E8F7F2";
+  const { brand, seed, easing, grade } = props;
   const display = fontStack(brand.fonts.display, "display");
   const body = fontStack(brand.fonts.body, "body");
   const mono = fontStack(brand.fonts.mono, "mono");
-  const rule = interpolate(frame, [ruleStart, ruleStart + 14], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: ease });
-  const panel = interpolate(frame, [tensionStart, tensionStart + 12], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
-  const gap = interpolate(frame, [gapStart, gapStart + 12], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: ease });
-  const contentOut = interpolate(frame, [endStart - 4, endStart + 8], [1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
-  const size = props.hook.length > 78 ? 58 : props.hook.length > 52 ? 68 : 76;
-  const callouts = (props.highlightPhrases.length > 0 ? props.highlightPhrases : [props.payoff]).slice(0, 3);
+  const zoom = 1 + Math.min(frame, at(13)) / at(13) * 0.045;
+  const pulse = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(frame / 5));
+  const chart = interpolate(frame, [at(2), at(2.6)], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  const chartOut = interpolate(frame, [at(9.1), at(9.5)], [1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  const finale = interpolate(frame, [at(9.5), at(10.1)], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  const withoutBar = interpolate(frame, [at(2.2), at(6.2)], [0.08, 0.42], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  const withBar = interpolate(frame, [at(2.8), at(8.2)], [0.08, 0.86], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  const pill = brand.endCard.trim() || "Celý protokol najdeš na vialongevita.com →";
 
   if (props.textFree) {
     return (
-      <Stage bg={deep} grade={grade} seed={seed}>
-        <AbsoluteFill style={{ background: `linear-gradient(180deg, ${deep} 0%, ${bg} 46%, ${deep} 100%)` }}>
-          <GridBackdrop slate={slate} glow={EMERALD} seed={seed} />
+      <Stage bg={BG} grade={grade} seed={seed}>
+        <AbsoluteFill style={{ background: BG, transform: `scale(${zoom})` }}>
+          <GridBackdrop slate="#16332C" glow={EMERALD} seed={seed} />
+          <Bokeh frame={frame} seed={seed} />
         </AbsoluteFill>
       </Stage>
     );
   }
 
   return (
-    <Stage bg={deep} grade={grade} seed={seed}>
-      <AbsoluteFill style={{ background: `linear-gradient(180deg, ${deep} 0%, ${bg} 46%, ${deep} 100%)` }}>
-        <GridBackdrop slate={slate} glow={EMERALD} seed={seed} />
-        <Watermark domain={brand.domain} fontFamily={mono} opacity={contentOut * 0.8} />
-        <div style={{ position: "absolute", left: 80, right: 80, top: 150, opacity: contentOut }}>
-          <div style={{ display: "flex", justifyContent: "space-between", fontFamily: mono, color: EMERALD, letterSpacing: 3, fontSize: 20 }}>
-            <span>{props.eyebrow ?? "01  /  STUDY"}</span>
-            <span>{brand.name.toUpperCase()}</span>
-          </div>
-          <div style={{ marginTop: 28, height: 3, width: "100%", background: withAlpha(slate, 0.8) }}>
-            <div style={{ height: "100%", width: `${rule * 100}%`, background: YELLOW }} />
-          </div>
-          <div style={{ marginTop: 40 }}>
+    <Stage bg={BG} grade={grade} seed={seed}>
+      <AbsoluteFill style={{ background: BG }}>
+        <AbsoluteFill style={{ transform: `scale(${zoom})` }}>
+          <GridBackdrop slate="#16332C" glow={EMERALD} seed={seed} />
+          <Bokeh frame={frame} seed={seed} />
+          <div style={{ position: "absolute", left: 72, right: 72, top: 250, opacity: 1 - finale }}>
             <KineticLine
               text={props.hook}
-              startFrame={0}
+              startFrame={at(0.35)}
               punch
               fontFamily={display}
-              fontSize={size}
-              color={text}
+              fontSize={64}
+              color={TEXT}
               highlights={props.highlightPhrases}
-              highlightColor={YELLOW}
+              highlightColor={GOLD}
               easing={easing}
               weight={700}
-              lineHeight={1.2}
+              align="center"
+              lineHeight={1.15}
+            />
+          </div>
+          <div style={{ position: "absolute", left: 80, right: 80, top: 520, opacity: (1 - finale) * interpolate(frame, [at(2), at(2.4)], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }) }}>
+            <KineticLine
+              text={props.tension}
+              startFrame={at(2)}
+              punch
+              fontFamily={body}
+              fontSize={40}
+              color={TEXT}
+              highlights={props.highlightPhrases}
+              highlightColor={EMERALD}
+              easing={easing}
+              weight={560}
+              align="center"
+              lineHeight={1.25}
             />
           </div>
           <div
             style={{
-              marginTop: 36,
-              padding: "28px 32px",
-              borderLeft: `6px solid ${EMERALD}`,
-              background: withAlpha(slate, 0.72),
-              opacity: panel,
-              transform: `translateY(${(1 - panel) * 18}px)`,
+              position: "absolute",
+              left: 70,
+              right: 70,
+              bottom: 280,
+              height: 620,
+              opacity: chart * chartOut,
+              display: "flex",
+              alignItems: "flex-end",
+              justifyContent: "center",
+              gap: 48,
             }}
           >
-            <div style={{ fontFamily: body, fontSize: 34, lineHeight: 1.35, color: text }}>{props.tension}</div>
+            <Bar label="Bez protokolu" amount={withoutBar} color={CRIMSON} accent={CRIMSON} font={mono} />
+            <Bar label="S protokolem ViaLongeVita" amount={withBar} color={EMERALD} accent={GOLD} font={mono} />
           </div>
-          <div style={{ marginTop: 36, opacity: gap, transform: `translateY(${(1 - gap) * 16}px)` }}>
-            <div style={{ fontFamily: mono, color: YELLOW, letterSpacing: 3, fontSize: 18, marginBottom: 12 }}>{props.kicker ?? "CLINICAL STUDY"}</div>
-            <div style={{ fontFamily: display, fontSize: 42, lineHeight: 1.2, color: text }}>{props.payoff}</div>
+        </AbsoluteFill>
+        <div
+          style={{
+            position: "absolute",
+            left: 48,
+            right: 48,
+            top: 72,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: 14,
+            fontFamily: mono,
+            fontSize: 26,
+            letterSpacing: 1.5,
+            color: TEXT,
+            fontWeight: 650,
+          }}
+        >
+          <span
+            style={{
+              width: 18,
+              height: 18,
+              borderRadius: "50%",
+              background: EMERALD,
+              opacity: pulse,
+              boxShadow: `0 0 16px ${EMERALD}`,
+            }}
+          />
+          <span>KLINICKÝ PROTOKOL • VIALONGEVITA.COM</span>
+        </div>
+        <div
+          style={{
+            position: "absolute",
+            left: 64,
+            right: 64,
+            top: 280,
+            opacity: finale,
+            padding: "42px 40px 36px",
+            borderRadius: 28,
+            background: "rgba(8,16,14,0.88)",
+            border: `1px solid ${withAlpha(GOLD, 0.55)}`,
+            boxShadow: "0 24px 60px rgba(0,0,0,0.45)",
+          }}
+        >
+          <div style={{ fontFamily: mono, color: GOLD, letterSpacing: 3, fontSize: 20 }}>{props.kicker ?? "ČLÁNEK"}</div>
+          <div style={{ marginTop: 22, fontFamily: display, fontSize: 48, lineHeight: 1.2, color: TEXT, fontWeight: 700 }}>{props.payoff}</div>
+        </div>
+        <div style={{ position: "absolute", left: 48, right: 48, bottom: 120, display: "flex", justifyContent: "center", opacity: finale }}>
+          <div
+            style={{
+              padding: "22px 36px",
+              borderRadius: 999,
+              background: EMERALD,
+              color: "#04281C",
+              fontFamily: body,
+              fontWeight: 750,
+              fontSize: 30,
+              lineHeight: 1.25,
+              textAlign: "center",
+            }}
+          >
+            {pill}
           </div>
         </div>
-        {callouts.map((phrase, index) => {
-          const start = tensionStart + index * 16;
-          const zoom = interpolate(frame, [start, start + 8, start + 22], [0.62, 1.22, 1], {
-            extrapolateLeft: "clamp",
-            extrapolateRight: "clamp",
-          });
-          const opacity = interpolate(frame, [start, start + 6, endStart - 6, endStart], [0, 1, 1, 0], {
-            extrapolateLeft: "clamp",
-            extrapolateRight: "clamp",
-          });
-          const tone = index % 2 === 0 ? YELLOW : EMERALD;
-          const ink = index % 2 === 0 ? "#1A1402" : "#04281C";
-          return (
-            <div
-              key={`${phrase}-${index}`}
-              style={{
-                position: "absolute",
-                right: 72,
-                top: 980 + index * 150,
-                maxWidth: 520,
-                opacity,
-                transform: `scale(${zoom})`,
-                transformOrigin: "right center",
-                background: tone,
-                color: ink,
-                fontFamily: display,
-                fontWeight: 750,
-                fontSize: 32,
-                lineHeight: 1.15,
-                padding: "16px 22px",
-                borderRadius: 18,
-                boxShadow: `0 18px 40px ${withAlpha("#000000", 0.35)}`,
-              }}
-            >
-              {phrase}
-            </div>
-          );
-        })}
-        <EndCard
-          text="The study, without the scroll"
-          domain={brand.domain}
-          cta={brand.domain}
-          pill
-          frame={frame}
-          start={endStart}
-          accent={YELLOW}
-          color={text}
-          fontFamily={display}
-          monoFamily={mono}
-        />
       </AbsoluteFill>
     </Stage>
   );
 };
+
+function Bar({
+  label,
+  amount,
+  color,
+  accent,
+  font,
+}: {
+  label: string;
+  amount: number;
+  color: string;
+  accent: string;
+  font: string;
+}) {
+  return (
+    <div style={{ width: 360, height: "100%", display: "flex", flexDirection: "column", justifyContent: "flex-end", alignItems: "center" }}>
+      <div style={{ width: 168, height: `${amount * 100}%`, borderRadius: 24, background: `linear-gradient(180deg, ${accent} 0%, ${color} 42%)`, boxShadow: `0 0 28px ${withAlpha(accent, 0.35)}` }} />
+      <div style={{ marginTop: 18, minHeight: 84, fontFamily: font, fontSize: 26, lineHeight: 1.25, color: TEXT, textAlign: "center" }}>{label}</div>
+    </div>
+  );
+}
+
+function Bokeh({ frame, seed }: { frame: number; seed: number }) {
+  return (
+    <>
+      {Array.from({ length: 9 }, (_, index) => {
+        const drift = Math.sin(frame / (28 + index * 3) + seed) * 24;
+        const left = ((seed * 17 + index * 97) % 860) + 40;
+        const top = ((seed * 13 + index * 140) % 1400) + 80;
+        const size = 90 + (index % 4) * 46;
+        return (
+          <div
+            key={index}
+            style={{
+              position: "absolute",
+              left,
+              top: top + drift,
+              width: size,
+              height: size,
+              borderRadius: "50%",
+              background: index % 2 === 0 ? withAlpha(EMERALD, 0.16) : withAlpha(GOLD, 0.12),
+              filter: "blur(18px)",
+            }}
+          />
+        );
+      })}
+    </>
+  );
+}

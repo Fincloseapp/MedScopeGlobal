@@ -5,14 +5,16 @@
   "url": "https://vialongevita.com",
   "template": "editorial-reveal",
   "colors": {
-    "bg": "#071512",
-    "deep": "#04110E",
-    "emerald": "#0E3B32",
-    "slate": "#1A2E2A",
-    "surface": "#102421",
-    "glow": "#34D399",
-    "highlight": "#FDE047",
-    "text": "#E8F7F2",
+    "bg": "#050A09",
+    "deep": "#050A09",
+    "emerald": "#10B981",
+    "gold": "#F59E0B",
+    "crimson": "#8E4548",
+    "slate": "#16332C",
+    "surface": "#0C1614",
+    "glow": "#10B981",
+    "highlight": "#F59E0B",
+    "text": "#E7F6F1",
     "muted": "#8FB3A8",
     "ink": "#D1FAE5"
   },
@@ -21,6 +23,6 @@
     "body": "Inter",
     "mono": "JetBrains Mono"
   },
-  "endCard": "Read the full protocol at vialongevita.com",
+  "endCard": "Celý protokol najdeš na vialongevita.com →",
   "watermark": "vialongevita.com"
 }

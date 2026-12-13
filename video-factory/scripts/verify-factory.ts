@@ -76,8 +76,10 @@ assert.equal(burn.fonts.display, "Inter");
 
 assert.equal(vita.domain, "vialongevita.com");
 assert.equal(vita.template, "editorial-reveal");
-assert.equal(vita.endCard, "Read the full protocol at vialongevita.com");
-assert.ok(vita.colors.bg);
+assert.equal(vita.endCard, "Celý protokol najdeš na vialongevita.com →");
+assert.equal(vita.colors.bg, "#050A09");
+assert.equal(vita.colors.emerald, "#10B981");
+assert.equal(vita.colors.gold, "#F59E0B");
 assert.ok(vita.colors.emerald);
 assert.ok(vita.colors.slate);
 assert.equal(vita.fonts.display, "Fraunces");
@@ -545,7 +547,15 @@ for (const video of [...burnBatch.videos, ...vitaBatch.videos]) {
   const text = `${video.hook} ${video.tension} ${video.payoff} ${video.typed}`.toLowerCase();
   assert.equal(/\d+\s*mg|stop your meds|guaranteed income|you will earn/.test(text), false, video.hook);
 }
-for (const phrase of ["7 hodin spánku", "tma", "melatoninu", "GLP-1", "odměna", "150 minut", "WHO", "chrápání", "apnoe", "astma", "únava", "rovnováha"]) {
+assert.equal(vitaBatch.minSeconds, 13);
+assert.equal(vitaBatch.maxSeconds, 13);
+for (const video of vitaBatch.videos) {
+  for (const beat of [video.hook, video.tension, video.payoff]) {
+    const words = beat.replace(/[.]/g, "").split(/\s+/).filter(Boolean);
+    assert.ok(words.length >= 6 && words.length <= 8, `${beat} (${words.length})`);
+  }
+}
+for (const phrase of ["tma", "melatoninu", "metabolický", "chrápání", "apnoe", "světlo", "mlze", "srdce", "dlouhověkost"]) {
   assert.ok(vitaBatch.videos.some((video) => includesPhrase(video, phrase)), phrase);
 }
 assert.ok(vitaBatch.videos[0]?.payoff.includes("Není to pokyn vysadit melatonin"));

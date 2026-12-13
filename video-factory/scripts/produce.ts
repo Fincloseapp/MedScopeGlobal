@@ -91,7 +91,10 @@ async function main(): Promise<void> {
     const scheduled: ScheduleVideo[] = [];
 
     for (const card of picked) {
-      const variation = rollVariation(random);
+      const variation = rollVariation(
+        random,
+        scripted ? { minSeconds: scripted.minSeconds, maxSeconds: scripted.maxSeconds } : undefined,
+      );
       const ritualMode: RitualMode = card.mode ?? rollMode(random);
       const audioSeconds = variation.durationInFrames / FPS;
       const props: FactoryProps = {
