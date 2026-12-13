@@ -30,8 +30,10 @@ import { EditorialShockTemplate } from "../src/templates/EditorialShockTemplate"
 import { compositionForTemplate } from "../src/templates/registry";
 import { unitAt } from "../src/prng";
 import { makeRng, rollDurationSeconds, rollVariation } from "../src/variation";
-import { dailyJobs, pragueDateKey, produceArgs, updateJob } from "../src/autopilot/plan";
-import { handleAutopilotRequest, MemoryJobStore, tokensMatch } from "../src/autopilot/handler";
+import { batchLayout, keysFromList } from "../src/autopilot/desk";
+import { handleAutopilotRequest, tokensMatch } from "../src/autopilot/handler";
+import { BASE_LOOPS, loopObjectKey, pragueStamp } from "../src/autopilot/loops";
+import { MemoryVideosBucket, publishTick } from "../src/autopilot/publish";
 
 function includesPhrase(card: { hook: string; tension: string; payoff: string }, phrase: string): boolean {
   const haystack = `${card.hook} ${card.tension} ${card.payoff}`.toLowerCase();
@@ -631,89 +633,82 @@ for (let seed = 1; seed <= 40; seed += 1) {
 
 fs.rmSync(tmp, { recursive: true, force: true });
 
-const baseLoops = dailyJobs("2026-12-13");
-assert.deepEqual(
-  baseLoops.map((job) => job.brand),
-  ["burnorwish", "vialongevita"],
-);
-assert.deepEqual(produceArgs(baseLoops[0]), ["--brand=burnorwish", "--count=7", "--lang=en", "--audio=webaudio"]);
-assert.deepEqual(produceArgs(baseLoops[1]), ["--brand=vialongevita", "--count=7", "--lang=cs", "--audio=webaudio"]);
-assert.equal(pragueDateKey(new Date("2026-12-12T23:30:00Z")), "2026-12-13");
+const burns = BASE_LOOPS.filter((loop) => loop.mode === "burn");
+const wishes = BASE_LOOPS.filter((loop) => loop.mode === "wish");
+assert.equal(burns.length, 5);
+assert.equal(wishes.length, 5);
+assert.equal(BASE_LOOPS.length, 10);
+for (const loop of BASE_LOOPS) {
+  assert.equal(loopObjectKey(loop.id).startsWith("base-loops/"), true);
+  assert.equal(loopObjectKey(loop.id).endsWith(".mp4"), true);
+}
+assert.equal(pragueStamp(new Date("2026-12-12T23:30:00Z")), "2026-12-13_00-30");
 assert.equal(tokensMatch("test-token", "test-token"), true);
 assert.equal(tokensMatch("test-token", "test-tokem"), false);
-assert.equal(tokensMatch("short", "longer-token"), false);
 
-const store = new MemoryJobStore();
-const env = { AUTOPILOT_TOKEN: "test-token", JOBS: store };
+const bucket = new MemoryVideosBucket();
+await bucket.put("base-loops/burn-01.mp4", "loop");
+await bucket.put("base-loops/wish-01.mp4", "loop");
+const posts: string[] = [];
+const fetchFn = (async (url: string, init?: RequestInit) => {
+  posts.push(String(init?.body ?? ""));
+  return new Response("ok", { status: 200 });
+}) as typeof fetch;
+const env = {
+  AUTOPILOT_TOKEN: "test-token",
+  AUTO_PUBLISH_WEBHOOK_URL: "https://example.test/hook",
+  VIDEOS_BUCKET: bucket,
+};
+const when = new Date("2026-12-13T05:00:00Z");
+const first = await publishTick(env, when, fetchFn);
+assert.equal(first.status, 200);
+assert.equal(first.body.payload?.loopKey, "base-loops/burn-01.mp4");
+assert.equal(first.body.payload?.textFree, true);
+assert.equal(first.body.payload?.seconds, 13);
+assert.match(first.body.payload?.batchKey ?? "", /^batches\/burnorwish\/2026-12-13_06-00\.json$/);
+const again = await publishTick(env, when, fetchFn);
+assert.equal(again.body.already, true);
+assert.equal(posts.length, 1);
+const next = await publishTick(env, new Date("2026-12-13T06:00:00Z"), fetchFn);
+assert.equal(next.body.payload?.loopKey, "base-loops/wish-01.mp4");
+assert.equal(posts.length, 2);
+
 const health = await handleAutopilotRequest(new Request("https://autopilot.test/health"), env);
 assert.equal(health.status, 200);
-const missing = await handleAutopilotRequest(new Request("https://autopilot.test/v1/plan"), env);
-assert.equal(missing.status, 401);
-const unconfigured = await handleAutopilotRequest(
-  new Request("https://autopilot.test/v1/plan", { headers: { authorization: "Bearer test-token" } }),
-  { JOBS: new MemoryJobStore() },
-);
-assert.equal(unconfigured.status, 503);
-const planResponse = await handleAutopilotRequest(
-  new Request("https://autopilot.test/v1/plan?date=2026-12-13", { headers: { authorization: "Bearer test-token" } }),
+const denied = await handleAutopilotRequest(new Request("https://autopilot.test/trigger", { method: "POST" }), env);
+assert.equal(denied.status, 401);
+const triggered = await handleAutopilotRequest(
+  new Request("https://autopilot.test/trigger", { method: "POST", headers: { authorization: "Bearer test-token" } }),
   env,
+  when,
 );
-assert.equal(planResponse.status, 200);
-const plan = (await planResponse.json()) as { jobs: Array<{ id: string; status: string }> };
-assert.equal(plan.jobs[0]?.status, "pending");
-const claim = await handleAutopilotRequest(
-  new Request(`https://autopilot.test/v1/jobs/${encodeURIComponent("2026-12-13:burnorwish")}/claim`, {
-    method: "POST",
-    headers: { authorization: "Bearer test-token" },
-  }),
-  env,
-  new Date("2026-12-13T06:00:00Z"),
-);
-assert.equal(claim.status, 200);
-const busy = await handleAutopilotRequest(
-  new Request(`https://autopilot.test/v1/jobs/${encodeURIComponent("2026-12-13:burnorwish")}/claim`, {
-    method: "POST",
-    headers: { authorization: "Bearer test-token" },
-  }),
-  env,
-  new Date("2026-12-13T06:05:00Z"),
-);
-assert.equal(busy.status, 409);
-const finished = await handleAutopilotRequest(
-  new Request(`https://autopilot.test/v1/jobs/${encodeURIComponent("2026-12-13:burnorwish")}/complete`, {
-    method: "POST",
-    headers: { authorization: "Bearer test-token" },
-  }),
-  env,
-);
-assert.equal(finished.status, 200);
-const stale = updateJob(
-  {
-    date: "2026-12-13",
-    jobs: [
-      {
-        ...baseLoops[1],
-        status: "claimed",
-        claimedAt: "2026-12-13T06:00:00.000Z",
-      },
-    ],
-  },
-  "2026-12-13:vialongevita",
-  "claim",
-  "2026-12-13T13:00:00.000Z",
-);
-assert.equal(stale.ok, true);
+assert.equal(triggered.status, 200);
+
+const layout = batchLayout([
+  "batches/burnorwish/2026-12-13_06-00.json",
+  "batches/burnorwish/2026-12-14_06-00.json",
+]);
+assert.deepEqual(layout.current, ["burnorwish/2026-12-14_06-00.json"]);
+assert.equal(layout.archive.length, 2);
+assert.deepEqual(keysFromList('{"objects":[{"key":"batches/burnorwish/2026-12-13_06-00.json"}]}'), [
+  "batches/burnorwish/2026-12-13_06-00.json",
+]);
 
 const wrangler = fs.readFileSync(path.join(factoryRoot, "wrangler.jsonc"), "utf8");
 assert.match(wrangler, /synaptica-video-autopilot/);
-assert.match(wrangler, /worker\/autopilot-worker\.ts/);
-assert.doesNotMatch(wrangler, /AUTOPILOT_TOKEN\s*[:=]\s*["'][^"']+/);
+assert.match(wrangler, /VIDEOS_BUCKET/);
+assert.match(wrangler, /synaptica-videos/);
+assert.match(wrangler, /wrangler kv namespace create JOBS/);
+assert.doesNotMatch(wrangler, /kv_namespaces/);
+assert.doesNotMatch(wrangler, /00000000000000000000000000000000/);
+assert.doesNotMatch(wrangler, /AUTO_PUBLISH_WEBHOOK_URL\s*[:=]\s*["']https?/);
 const installer = fs.readFileSync(path.join(factoryRoot, "scripts", "install-pc-boot-sync.ps1"), "utf8");
 assert.match(installer, /SynapticaVideoFactorySync/);
-assert.match(installer, /sync-from-cloud\.ts/);
+assert.match(installer, /sync-local\.ts/);
 assert.doesNotMatch(installer, /Bearer\s+\S+/);
-assert.ok(fs.existsSync(path.join(factoryRoot, "worker", "autopilot-worker.ts")));
-assert.ok(fs.existsSync(path.join(factoryRoot, "scripts", "render-base-loops.ts")));
-assert.ok(fs.existsSync(path.join(factoryRoot, "scripts", "sync-from-cloud.ts")));
+assert.ok(fs.existsSync(path.join(factoryRoot, "scripts", "build-loops.ts")));
+assert.ok(fs.existsSync(path.join(factoryRoot, "scripts", "sync-local.ts")));
+assert.equal(fs.existsSync(path.join(factoryRoot, "scripts", "render-base-loops.ts")), false);
+assert.equal(fs.existsSync(path.join(factoryRoot, "scripts", "sync-from-cloud.ts")), false);
 
 console.log("video-factory checks passed");

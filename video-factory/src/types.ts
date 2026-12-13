@@ -61,5 +61,7 @@ export type FactoryProps = {
   kicker?: string;
   /** Editorial label above the hook. Defaults to the English brief mark. */
   eyebrow?: string;
+  /** Base loop: organic fire or sprout only, with no on-screen words. */
+  textFree?: boolean;
   [key: string]: unknown;
 };

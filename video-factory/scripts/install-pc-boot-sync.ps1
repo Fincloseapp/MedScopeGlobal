@@ -1,7 +1,7 @@
 # Registers SynapticaVideoFactorySync at user logon and every day at 07:05 local.
-# The task runs scripts/sync-from-cloud.ts. That script reads AUTOPILOT_URL and
-# AUTOPILOT_TOKEN from the user environment. This installer never accepts, prints,
-# or stores those values.
+# The task downloads R2 batches into AKTUALNI-DAVKA and BACKUP-ARCHIV.
+# It does not render. Publishing happens in Cloudflare while this PC is off.
+# This installer never accepts, prints, or stores secrets. wrangler must already be logged in.
 param(
   [switch]$Unregister
 )
@@ -9,7 +9,7 @@ param(
 $ErrorActionPreference = "Stop"
 $taskName = "SynapticaVideoFactorySync"
 $factory = Split-Path -Parent $PSScriptRoot
-$sync = Join-Path $PSScriptRoot "sync-from-cloud.ts"
+$sync = Join-Path $PSScriptRoot "sync-local.ts"
 $tsx = Join-Path $factory "node_modules\tsx\dist\cli.mjs"
 
 if ($Unregister) {
@@ -34,4 +34,4 @@ $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoi
 Register-ScheduledTask -TaskName $taskName -Action $action -Trigger @($logon, $daily) -Settings $settings -Force | Out-Null
 Write-Output "Registered $taskName"
 Write-Output "Factory: $factory"
-Write-Output "Set AUTOPILOT_URL and AUTOPILOT_TOKEN as user environment variables, then sign in again. This installer does not set them."
+Write-Output "Downloads land in AKTUALNI-DAVKA and BACKUP-ARCHIV on the Desktop. wrangler must already be logged in."

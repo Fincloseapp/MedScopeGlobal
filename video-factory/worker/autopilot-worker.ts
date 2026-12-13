@@ -1,19 +1,28 @@
-import { ensureDailyPlan, handleAutopilotRequest, type AutopilotEnv } from "../src/autopilot/handler";
+import { handleAutopilotRequest } from "../src/autopilot/handler";
+import { publishTick, type PublishEnv } from "../src/autopilot/publish";
 
 type ScheduledController = {
   cron: string;
   scheduledTime: number;
 };
 
+export type WorkerEnv = PublishEnv & {
+  AUTOPILOT_TOKEN?: string;
+};
+
 /**
- * Schedules the daily render pair. The PC renders; this worker never receives video bytes.
- * Set AUTOPILOT_TOKEN with `wrangler secret put AUTOPILOT_TOKEN`. Do not write it into the repo.
+ * Publishes from base loops already in R2. A cron tick does not render and does not need the PC.
+ * Secrets, set with wrangler and never written here:
+ *   npx wrangler secret put AUTOPILOT_TOKEN
+ *   npx wrangler secret put AUTO_PUBLISH_WEBHOOK_URL
  */
 export default {
-  async fetch(request: Request, env: AutopilotEnv): Promise<Response> {
+  async fetch(request: Request, env: WorkerEnv): Promise<Response> {
     return handleAutopilotRequest(request, env);
   },
-  async scheduled(_controller: ScheduledController, env: AutopilotEnv): Promise<void> {
-    await ensureDailyPlan(env, new Date());
+  async scheduled(controller: ScheduledController, env: WorkerEnv): Promise<void> {
+    const now = controller.scheduledTime > 0 ? new Date(controller.scheduledTime) : new Date();
+    const result = await publishTick(env, now);
+    if (!result.body.ok) throw new Error(result.body.error ?? "publish failed");
   },
 };

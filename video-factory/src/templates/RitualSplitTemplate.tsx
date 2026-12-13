@@ -68,6 +68,28 @@ export const RitualSplitTemplate: React.FC<FactoryProps> = (props) => {
     : "Neuro-Somatic Release • 0 Bytes Saved • +1 Real Tree Planted";
   const hudLabel = calm > 0.55 ? "Nervous System Reset • RAS Locked" : "Mental Loop Active";
   const label = ritual > 0.92 ? (wish ? "Planted" : "Released") : wish ? "Hold to plant" : "Hold to release";
+  if (props.textFree) {
+    const span = Math.max(1, props.durationInFrames);
+    const cycle = frame / span;
+    const progress = 0.2 + 0.8 * (0.5 - 0.5 * Math.cos(cycle * Math.PI * 2));
+    return (
+      <Stage bg={BG} grade={grade} seed={seed}>
+        <AbsoluteFill>
+          <RitualCanvas
+            mode={ritualMode}
+            frame={frame}
+            seed={seed}
+            progress={progress}
+            ember={CRIMSON}
+            gold={GOLD}
+            leaf={EMERALD}
+            width={1080}
+            height={1920}
+          />
+        </AbsoluteFill>
+      </Stage>
+    );
+  }
   const minute = String(seed % 60).padStart(2, "0");
   const hour = 18 + (seed % 5);
   const hero = staticFile("hero-split.png");

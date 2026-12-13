@@ -10,7 +10,9 @@ export const RitualCanvas: React.FC<{
   ember: string;
   gold: string;
   leaf: string;
-}> = ({ mode, frame, seed, progress, ember, gold, leaf }) => {
+  width?: number;
+  height?: number;
+}> = ({ mode, frame, seed, progress, ember, gold, leaf, width = 820, height = 860 }) => {
   const paint = useCallback(
     (node: HTMLCanvasElement | null) => {
       if (!node) return;
@@ -21,5 +23,5 @@ export const RitualCanvas: React.FC<{
     },
     [ember, frame, gold, leaf, mode, progress, seed],
   );
-  return <canvas ref={paint} width={820} height={860} style={{ width: "100%", height: "100%", display: "block" }} />;
+  return <canvas ref={paint} width={width} height={height} style={{ width: "100%", height: "100%", display: "block" }} />;
 };
