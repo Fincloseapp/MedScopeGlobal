@@ -16,7 +16,7 @@
       "bucket_name": "synaptica-videos"
     }
   ],
-  // 05:00 UTC. The tick reads base-loops/, writes batches/burnorwish/<stamp>.json, and posts the webhook.
+  // 05:00 UTC. The tick writes batches/burnorwish/<stamp>.json and batches/vialongevita/<stamp>.json, then posts both.
   "triggers": {
     "crons": ["0 5 * * *"]
   }

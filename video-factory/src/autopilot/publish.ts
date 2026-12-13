@@ -1,14 +1,17 @@
+import { FPS, HEIGHT, WIDTH } from "../format";
 import {
   CURSOR_KEY,
-  PUBLISH_BRAND,
+  LOOP_SECONDS,
+  PUBLISH_BRANDS,
   batchObjectKey,
+  brandOfLoopKey,
+  catalogLoopKeys,
   modeFromLoopKey,
   pickLoopKey,
   pragueStamp,
+  type PublishBrand,
   type PublishPayload,
-  LOOP_SECONDS,
 } from "./loops";
-import { FPS, HEIGHT, WIDTH } from "../format";
 
 export interface VideosBucket {
   get(key: string): Promise<{ text(): Promise<string> } | null>;
@@ -54,12 +57,16 @@ export type PublishResult = {
     ok: boolean;
     already?: boolean;
     error?: string;
-    payload?: PublishPayload;
+    payloads?: PublishPayload[];
   };
 };
 
 function jsonHeaders(): { httpMetadata: { contentType: string } } {
   return { httpMetadata: { contentType: "application/json; charset=utf-8" } };
+}
+
+function isBrand(value: unknown): value is PublishBrand {
+  return value === "burnorwish" || value === "vialongevita";
 }
 
 async function listLoopKeys(bucket: VideosBucket): Promise<string[]> {
@@ -76,21 +83,30 @@ async function listLoopKeys(bucket: VideosBucket): Promise<string[]> {
   return keys.sort();
 }
 
-async function readCursor(bucket: VideosBucket): Promise<number> {
+async function readIndexes(bucket: VideosBucket): Promise<Record<PublishBrand, number>> {
+  const indexes: Record<PublishBrand, number> = { burnorwish: 0, vialongevita: 0 };
   const stored = await bucket.get(CURSOR_KEY);
-  if (!stored) return 0;
+  if (!stored) return indexes;
   try {
-    const parsed = JSON.parse(await stored.text()) as { index?: unknown };
-    return typeof parsed.index === "number" && Number.isFinite(parsed.index) && parsed.index >= 0 ? Math.floor(parsed.index) : 0;
+    const parsed = JSON.parse(await stored.text()) as {
+      index?: unknown;
+      indexes?: Partial<Record<PublishBrand, unknown>>;
+    };
+    if (typeof parsed.index === "number" && parsed.index >= 0) indexes.burnorwish = Math.floor(parsed.index);
+    for (const brand of PUBLISH_BRANDS) {
+      const value = parsed.indexes?.[brand];
+      if (typeof value === "number" && value >= 0) indexes[brand] = Math.floor(value);
+    }
   } catch {
-    return 0;
+    return indexes;
   }
+  return indexes;
 }
 
 function asStored(raw: string): StoredBatch | null {
   try {
     const value = JSON.parse(raw) as StoredBatch;
-    if (!value || value.brand !== PUBLISH_BRAND || typeof value.loopKey !== "string" || typeof value.batchKey !== "string") return null;
+    if (!value || !isBrand(value.brand) || typeof value.loopKey !== "string" || typeof value.batchKey !== "string") return null;
     return value;
   } catch {
     return null;
@@ -129,51 +145,64 @@ async function save(bucket: VideosBucket, key: string, stored: StoredBatch): Pro
   await bucket.put(key, JSON.stringify(stored), jsonHeaders());
 }
 
+function poolFor(brand: PublishBrand, loops: readonly string[]): string[] {
+  const matched = loops.filter((key) => brandOfLoopKey(key) === brand);
+  return matched.length > 0 ? matched : catalogLoopKeys(brand);
+}
+
 export async function publishTick(env: PublishEnv, now = new Date(), fetchFn: typeof fetch = fetch): Promise<PublishResult> {
   const bucket = env.VIDEOS_BUCKET;
   const stamp = pragueStamp(now);
-  const batchKey = batchObjectKey(stamp);
-  const existing = await bucket.get(batchKey);
-  if (existing) {
-    const stored = asStored(await existing.text());
-    if (!stored) return { status: 500, body: { ok: false, error: "batch in R2 is unreadable" } };
-    const payload = publicPayload(stored);
-    if (stored.webhookPosted) return { status: 200, body: { ok: true, already: true, payload } };
-    const posted = await postWebhook(env, payload, fetchFn).catch(() => false);
-    if (!posted) {
-      return { status: 502, body: { ok: false, error: "webhook was not accepted", payload } };
+  const loops = await listLoopKeys(bucket);
+  const indexes = await readIndexes(bucket);
+  const payloads: PublishPayload[] = [];
+  const pending: PublishPayload[] = [];
+  let created = false;
+
+  for (const brand of PUBLISH_BRANDS) {
+    const batchKey = batchObjectKey(brand, stamp);
+    const existing = await bucket.get(batchKey);
+    if (existing) {
+      const stored = asStored(await existing.text());
+      if (!stored || stored.brand !== brand) return { status: 500, body: { ok: false, error: "batch in R2 is unreadable" } };
+      const payload = publicPayload(stored);
+      payloads.push(payload);
+      if (!stored.webhookPosted) pending.push(payload);
+      continue;
     }
-    await save(bucket, batchKey, { ...stored, webhookPosted: true });
-    return { status: 200, body: { ok: true, already: false, payload } };
+
+    const loopKey = pickLoopKey(poolFor(brand, loops), indexes[brand]);
+    if (!loopKey) return { status: 409, body: { ok: false, error: `no base loops for ${brand}` } };
+    const payload: PublishPayload = {
+      brand,
+      mode: modeFromLoopKey(loopKey),
+      loopKey,
+      batchKey,
+      stamp,
+      createdAt: now.toISOString(),
+      textFree: true,
+      seconds: LOOP_SECONDS,
+      width: WIDTH,
+      height: HEIGHT,
+      fps: FPS,
+    };
+    await save(bucket, batchKey, { ...payload, webhookPosted: false });
+    indexes[brand] += 1;
+    created = true;
+    payloads.push(payload);
+    pending.push(payload);
   }
 
-  const loops = await listLoopKeys(bucket);
-  const index = await readCursor(bucket);
-  const loopKey = pickLoopKey(loops, index);
-  if (!loopKey) return { status: 409, body: { ok: false, error: "no base loops in R2" } };
-
-  const payload: PublishPayload = {
-    brand: PUBLISH_BRAND,
-    mode: modeFromLoopKey(loopKey),
-    loopKey,
-    batchKey,
-    stamp,
-    createdAt: now.toISOString(),
-    textFree: true,
-    seconds: LOOP_SECONDS,
-    width: WIDTH,
-    height: HEIGHT,
-    fps: FPS,
-  };
-  await save(bucket, batchKey, { ...payload, webhookPosted: false });
-  await bucket.put(CURSOR_KEY, JSON.stringify({ index: index + 1 }), jsonHeaders());
+  if (created) await bucket.put(CURSOR_KEY, JSON.stringify({ indexes }), jsonHeaders());
+  if (pending.length === 0) return { status: 200, body: { ok: true, already: true, payloads } };
 
   const webhookUrl = env.AUTO_PUBLISH_WEBHOOK_URL?.trim() ?? "";
-  if (!webhookUrl) {
-    return { status: 503, body: { ok: false, error: "AUTO_PUBLISH_WEBHOOK_URL is not configured", payload } };
+  if (!webhookUrl) return { status: 503, body: { ok: false, error: "AUTO_PUBLISH_WEBHOOK_URL is not configured", payloads } };
+
+  for (const payload of pending) {
+    const posted = await postWebhook(env, payload, fetchFn).catch(() => false);
+    if (!posted) return { status: 502, body: { ok: false, error: "webhook was not accepted", payloads } };
+    await save(bucket, payload.batchKey, { ...payload, webhookPosted: true });
   }
-  const posted = await postWebhook(env, payload, fetchFn).catch(() => false);
-  if (!posted) return { status: 502, body: { ok: false, error: "webhook was not accepted", payload } };
-  await save(bucket, batchKey, { ...payload, webhookPosted: true });
-  return { status: 200, body: { ok: true, already: false, payload } };
+  return { status: 200, body: { ok: true, already: false, payloads } };
 }

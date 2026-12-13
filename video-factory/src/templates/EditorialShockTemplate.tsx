@@ -34,6 +34,16 @@ export const EditorialShockTemplate: React.FC<FactoryProps> = (props) => {
   const size = props.hook.length > 78 ? 58 : props.hook.length > 52 ? 68 : 76;
   const callouts = (props.highlightPhrases.length > 0 ? props.highlightPhrases : [props.payoff]).slice(0, 3);
 
+  if (props.textFree) {
+    return (
+      <Stage bg={deep} grade={grade} seed={seed}>
+        <AbsoluteFill style={{ background: `linear-gradient(180deg, ${deep} 0%, ${bg} 46%, ${deep} 100%)` }}>
+          <GridBackdrop slate={slate} glow={EMERALD} seed={seed} />
+        </AbsoluteFill>
+      </Stage>
+    );
+  }
+
   return (
     <Stage bg={deep} grade={grade} seed={seed}>
       <AbsoluteFill style={{ background: `linear-gradient(180deg, ${deep} 0%, ${bg} 46%, ${deep} 100%)` }}>

@@ -4,10 +4,11 @@ export const LOOP_SECONDS = 13;
 export const LOOP_FRAMES = LOOP_SECONDS * FPS;
 export const LOOP_PREFIX = "base-loops/";
 export const CURSOR_KEY = "autopilot/cursor.json";
-export const PUBLISH_BRAND = "burnorwish";
+export const PUBLISH_BRANDS = ["burnorwish", "vialongevita"] as const;
+export type PublishBrand = (typeof PUBLISH_BRANDS)[number];
 export const VIDEOS_BUCKET_NAME = "synaptica-videos";
 
-export type LoopMode = "burn" | "wish";
+export type LoopMode = "burn" | "wish" | "editorial";
 
 export type BaseLoop = {
   id: string;
@@ -31,8 +32,17 @@ export const BASE_LOOPS: readonly BaseLoop[] = [
   { id: "wish-05", mode: "wish", ritual: "wish", seed: 2505 },
 ];
 
+/** Text-free editorial plates for Via Longe Vita. */
+export const VITA_LOOPS: readonly BaseLoop[] = [
+  { id: "vita-01", mode: "editorial", ritual: "wish", seed: 3101 },
+  { id: "vita-02", mode: "editorial", ritual: "wish", seed: 3202 },
+  { id: "vita-03", mode: "editorial", ritual: "wish", seed: 3303 },
+  { id: "vita-04", mode: "editorial", ritual: "wish", seed: 3404 },
+  { id: "vita-05", mode: "editorial", ritual: "wish", seed: 3505 },
+];
+
 export type PublishPayload = {
-  brand: typeof PUBLISH_BRAND;
+  brand: PublishBrand;
   mode: LoopMode;
   loopKey: string;
   batchKey: string;
@@ -51,7 +61,17 @@ export function loopObjectKey(id: string): string {
 
 export function modeFromLoopKey(key: string): LoopMode {
   const name = key.split("/").pop() ?? key;
+  if (name.startsWith("vita")) return "editorial";
   return name.startsWith("wish") ? "wish" : "burn";
+}
+
+export function brandOfLoopKey(key: string): PublishBrand {
+  return modeFromLoopKey(key) === "editorial" ? "vialongevita" : "burnorwish";
+}
+
+export function catalogLoopKeys(brand: PublishBrand): string[] {
+  const loops = brand === "vialongevita" ? VITA_LOOPS : BASE_LOOPS;
+  return loops.map((loop) => loopObjectKey(loop.id));
 }
 
 export function pragueStamp(now = new Date()): string {
@@ -68,8 +88,8 @@ export function pragueStamp(now = new Date()): string {
   return `${read("year")}-${read("month")}-${read("day")}_${read("hour")}-${read("minute")}`;
 }
 
-export function batchObjectKey(stamp: string): string {
-  return `batches/${PUBLISH_BRAND}/${stamp}.json`;
+export function batchObjectKey(brand: PublishBrand, stamp: string): string {
+  return `batches/${brand}/${stamp}.json`;
 }
 
 export function pickLoopKey(keys: readonly string[], index: number): string | null {

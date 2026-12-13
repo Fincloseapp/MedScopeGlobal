@@ -32,7 +32,7 @@ import { unitAt } from "../src/prng";
 import { makeRng, rollDurationSeconds, rollVariation } from "../src/variation";
 import { batchLayout, keysFromList } from "../src/autopilot/desk";
 import { handleAutopilotRequest, tokensMatch } from "../src/autopilot/handler";
-import { BASE_LOOPS, loopObjectKey, pragueStamp } from "../src/autopilot/loops";
+import { BASE_LOOPS, VITA_LOOPS, loopObjectKey, pragueStamp } from "../src/autopilot/loops";
 import { MemoryVideosBucket, publishTick } from "../src/autopilot/publish";
 
 function includesPhrase(card: { hook: string; tension: string; payoff: string }, phrase: string): boolean {
@@ -638,6 +638,8 @@ const wishes = BASE_LOOPS.filter((loop) => loop.mode === "wish");
 assert.equal(burns.length, 5);
 assert.equal(wishes.length, 5);
 assert.equal(BASE_LOOPS.length, 10);
+assert.equal(VITA_LOOPS.length, 5);
+assert.equal(VITA_LOOPS.every((loop) => loop.mode === "editorial"), true);
 for (const loop of BASE_LOOPS) {
   assert.equal(loopObjectKey(loop.id).startsWith("base-loops/"), true);
   assert.equal(loopObjectKey(loop.id).endsWith(".mp4"), true);
@@ -662,16 +664,24 @@ const env = {
 const when = new Date("2026-12-13T05:00:00Z");
 const first = await publishTick(env, when, fetchFn);
 assert.equal(first.status, 200);
-assert.equal(first.body.payload?.loopKey, "base-loops/burn-01.mp4");
-assert.equal(first.body.payload?.textFree, true);
-assert.equal(first.body.payload?.seconds, 13);
-assert.match(first.body.payload?.batchKey ?? "", /^batches\/burnorwish\/2026-12-13_06-00\.json$/);
+const firstPayloads = first.body.payloads ?? [];
+assert.deepEqual(
+  firstPayloads.map((item) => item.brand),
+  ["burnorwish", "vialongevita"],
+);
+assert.equal(firstPayloads[0]?.loopKey, "base-loops/burn-01.mp4");
+assert.equal(firstPayloads[1]?.loopKey, "base-loops/vita-01.mp4");
+assert.equal(firstPayloads[1]?.mode, "editorial");
+assert.equal(firstPayloads.every((item) => item.textFree && item.seconds === 13), true);
+assert.match(firstPayloads[0]?.batchKey ?? "", /^batches\/burnorwish\/2026-12-13_06-00\.json$/);
+assert.match(firstPayloads[1]?.batchKey ?? "", /^batches\/vialongevita\/2026-12-13_06-00\.json$/);
 const again = await publishTick(env, when, fetchFn);
 assert.equal(again.body.already, true);
-assert.equal(posts.length, 1);
-const next = await publishTick(env, new Date("2026-12-13T06:00:00Z"), fetchFn);
-assert.equal(next.body.payload?.loopKey, "base-loops/wish-01.mp4");
 assert.equal(posts.length, 2);
+const next = await publishTick(env, new Date("2026-12-13T06:00:00Z"), fetchFn);
+assert.equal(next.body.payloads?.[0]?.loopKey, "base-loops/wish-01.mp4");
+assert.equal(next.body.payloads?.[1]?.loopKey, "base-loops/vita-02.mp4");
+assert.equal(posts.length, 4);
 
 const health = await handleAutopilotRequest(new Request("https://autopilot.test/health"), env);
 assert.equal(health.status, 200);
