@@ -7,6 +7,7 @@ import { pcmWhooshTimes } from "../src/audio/pcm";
 import { findChrome } from "../src/audio/chrome";
 import { readWavDuration } from "../src/audio/wav";
 import { findBatchFor, loadBatch } from "../src/batches/load";
+import { kineticSubtitle } from "../src/footage/subtitle";
 import { brandFolderName, brandProjectDir, userDesktopDir } from "../src/project/desktop";
 import { formatOverview, formatVideoNotes } from "../src/project/notes";
 import { factoryRoot, loadBrand } from "../src/brand/load";
@@ -50,6 +51,12 @@ assert.equal(
   brandProjectDir(burn, "/home/example"),
   path.join("/home/example", "Desktop", "Synaptica-Tovarna-Videa", "BurnOrWish"),
 );
+const subtitle = kineticSubtitle("The text you reread is the one to burn.", ["reread"]);
+assert.ok(subtitle.line.split(/\s+/).length >= 5 && subtitle.line.split(/\s+/).length <= 7, subtitle.line);
+assert.deepEqual(subtitle.highlights, ["reread"]);
+const czechLine = kineticSubtitle("Jeden dřep denně ještě není dlouhověkost.", ["dřep"]);
+assert.equal(czechLine.line.split(/\s+/).length, 6);
+assert.deepEqual(czechLine.highlights, ["dřep"]);
 if (process.platform === "win32" && process.env.OneDrive) {
   const oneDriveDesktop = path.join(process.env.OneDrive, "Desktop");
   if (fs.existsSync(oneDriveDesktop)) assert.equal(userDesktopDir(), oneDriveDesktop);

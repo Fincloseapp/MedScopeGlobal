@@ -6,6 +6,7 @@
   "description": "Local multi-brand Remotion factory. Cloudflare publishes text-free loops from R2 while the PC is off.",
   "scripts": {
     "produce": "tsx scripts/produce.ts",
+    "fetch-footage": "tsx scripts/auto-download-footage.ts",
     "build-loops": "tsx scripts/build-loops.ts",
     "sync:local": "tsx scripts/sync-local.ts",
     "render:batch": "tsx scripts/render-batch.ts",

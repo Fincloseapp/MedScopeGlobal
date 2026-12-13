@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -26,6 +27,37 @@ const chromiumOptions = {
   gl: "swiftshader" as const,
   enableMultiProcessOnLinux: true,
 };
+
+function footageClips(brandId: string): string[] {
+  const dir = path.join(factoryRoot, "public", "assets", "real-footage", brandId);
+  if (!fs.existsSync(dir)) return [];
+  return fs
+    .readdirSync(dir)
+    .filter((name) => name.toLowerCase().endsWith(".mp4"))
+    .sort();
+}
+
+function sourceStartFrame(file: string, reelFrames: number, rng: () => number): { start: number; zoomOut: boolean } {
+  let seconds = 0;
+  let fps = FPS;
+  try {
+    const raw = execFileSync(
+      "ffprobe",
+      ["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=avg_frame_rate,duration", "-of", "json", file],
+      { encoding: "utf8" },
+    );
+    const stream = (JSON.parse(raw) as { streams?: Array<{ avg_frame_rate?: string; duration?: string }> }).streams?.[0];
+    const [num, den] = String(stream?.avg_frame_rate ?? "30/1").split("/").map(Number);
+    if (num && den) fps = num / den;
+    seconds = Number(stream?.duration ?? 0);
+  } catch {
+    seconds = 0;
+  }
+  const reelSeconds = reelFrames / FPS;
+  const room = Math.max(0, seconds - reelSeconds - 0.25);
+  const offsetSeconds = room > 0 ? rng() * room : 0;
+  return { start: Math.max(0, Math.floor(offsetSeconds * fps)), zoomOut: rng() < 0.5 };
+}
 
 function nextVideoIndex(dir: string): number {
   if (!fs.existsSync(dir)) return 1;
@@ -86,7 +118,12 @@ async function main(): Promise<void> {
     const dir = path.join(brandProjectDir(brand), "AKTUALNI-DAVKA");
     fs.mkdirSync(dir, { recursive: true });
     console.log(`project ${dir}`);
+    const clips = footageClips(brand.id);
+    if (clips.length === 0) {
+      throw new Error(`No real footage for ${brand.id}. Run npm run fetch-footage. Refusing to render a drawn placeholder.`);
+    }
     let index = nextVideoIndex(dir);
+    let clipCursor = 0;
     const captionsPath = path.join(dir, "captions.csv");
     const scheduled: ScheduleVideo[] = [];
 
@@ -97,6 +134,11 @@ async function main(): Promise<void> {
       );
       const ritualMode: RitualMode = card.mode ?? rollMode(random);
       const audioSeconds = variation.durationInFrames / FPS;
+      const clipName = clips[clipCursor % clips.length] ?? clips[0];
+      clipCursor += 1;
+      if (!clipName) throw new Error(`No real footage for ${brand.id}`);
+      const clipPath = path.join(factoryRoot, "public", "assets", "real-footage", brand.id, clipName);
+      const footage = sourceStartFrame(clipPath, variation.durationInFrames, random);
       const props: FactoryProps = {
         brand: branded,
         hook: card.hook,
@@ -112,6 +154,9 @@ async function main(): Promise<void> {
         kicker: scripted?.kicker,
         eyebrow: scripted?.eyebrow,
         visual: card.visual,
+        footageSrc: `assets/real-footage/${brand.id}/${clipName}`,
+        footageStart: footage.start,
+        zoomOut: footage.zoomOut,
       };
       const filename = `video-${padVideoIndex(index)}.mp4`;
       const finalPath = path.join(dir, filename);
@@ -119,6 +164,7 @@ async function main(): Promise<void> {
       const silent = path.join(tmp, "silent.mp4");
       const wav = path.join(tmp, "bed.wav");
       console.log(`\n${brand.id} ${filename} · ${compositionId} · ${audioSeconds.toFixed(2)}s · seed ${variation.seed} · ${variation.easing} · ${ritualMode}`);
+      console.log(`  clip ${clipName} start ${footage.start} zoom ${footage.zoomOut ? "out" : "in"}`);
       try {
         const composition = await selectComposition({
           serveUrl,
