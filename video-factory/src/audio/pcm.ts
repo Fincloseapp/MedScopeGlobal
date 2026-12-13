@@ -1,8 +1,9 @@
 import fs from "node:fs";
 import { mulberry32 } from "../prng";
+import type { RitualMode } from "../types";
 import { encodeWavStereo } from "./wav";
 
-export function synthesizePcm(duration: number, seed: number, sampleRate = 44100): Buffer {
+export function synthesizePcm(duration: number, seed: number, sampleRate = 44100, ritual?: RitualMode): Buffer {
   const frames = Math.max(1, Math.floor(duration * sampleRate));
   const left = new Float32Array(frames);
   const right = new Float32Array(frames);
@@ -38,7 +39,8 @@ export function synthesizePcm(duration: number, seed: number, sampleRate = 44100
       const index = crackle.at + step;
       if (index < 0 || index >= frames) continue;
       const time = index / sampleRate;
-      const swell = time > duration * 0.55 && time < duration * 0.86 ? 1.6 : 1;
+      const window = ritual === "confession" && time >= 5.5 && time <= 10.5 ? 2.4 : 1;
+      const swell = (time > duration * 0.55 && time < duration * 0.86 ? 1.6 : 1) * window;
       const burst = Math.exp(-step / 28) * (rng() * 2 - 1) * crackle.amp * 0.35 * swell;
       left[index] = (left[index] ?? 0) + burst;
       right[index] = (right[index] ?? 0) + burst * 0.85;
@@ -62,6 +64,26 @@ export function synthesizePcm(duration: number, seed: number, sampleRate = 44100
     }
   }
 
+  const hit = Math.min(frames, Math.floor(sampleRate * 0.08));
+  for (let step = 0; step < hit; step += 1) {
+    const time = step / sampleRate;
+    const env = Math.exp(-time * 55);
+    const sub = Math.sin(2 * Math.PI * 46 * time) * env * 0.95;
+    const spark = Math.sin(2 * Math.PI * 2800 * time) * Math.exp(-time * 140) * 0.45;
+    left[step] = (left[step] ?? 0) + sub + spark;
+    right[step] = (right[step] ?? 0) + sub * 0.92 + spark;
+  }
+  if (ritual === "wish") {
+    for (let index = 0; index < frames; index += 1) {
+      const time = index / sampleRate;
+      if (time < 5.5 || time > 10.5) continue;
+      const swell = Math.sin(Math.PI * ((time - 5.5) / 5)) ** 1.15;
+      const tone = Math.sin(2 * Math.PI * 528 * time) * 0.32 * swell;
+      left[index] = (left[index] ?? 0) + tone;
+      right[index] = (right[index] ?? 0) + tone * 0.94;
+    }
+  }
+
   for (let index = 0; index < frames; index += 1) {
     left[index] = Math.tanh((left[index] ?? 0) * 1.3);
     right[index] = Math.tanh((right[index] ?? 0) * 1.3);
@@ -69,8 +91,8 @@ export function synthesizePcm(duration: number, seed: number, sampleRate = 44100
   return encodeWavStereo(left, right, sampleRate);
 }
 
-export function writePcmBed(duration: number, seed: number, outPath: string): void {
-  fs.writeFileSync(outPath, synthesizePcm(duration, seed));
+export function writePcmBed(duration: number, seed: number, outPath: string, ritual?: RitualMode): void {
+  fs.writeFileSync(outPath, synthesizePcm(duration, seed, 44100, ritual));
 }
 
 function whooshTimes(duration: number, rng: () => number): number[] {

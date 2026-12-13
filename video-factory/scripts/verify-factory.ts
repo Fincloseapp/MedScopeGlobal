@@ -42,7 +42,10 @@ const vita = loadBrand("vialongevita");
 assert.equal(brandFolderName(burn.name), "BurnOrWish");
 assert.equal(brandFolderName(vita.name), "ViaLongeVita");
 assert.equal(brandFolderName("hello world"), "HelloWorld");
-assert.ok(brandProjectDir(burn, "/home/example").endsWith("/Desktop/Synaptica-Tovarna-Videa/BurnOrWish"));
+assert.equal(
+  brandProjectDir(burn, "/home/example"),
+  path.join("/home/example", "Desktop", "Synaptica-Tovarna-Videa", "BurnOrWish"),
+);
 const czechBatch = findBatchFor("vialongevita", "cs");
 assert.equal(czechBatch?.videos.length, 7);
 assert.ok(czechBatch?.videos.some((video) => video.hook.includes("melatoninu")));
@@ -102,11 +105,11 @@ let min = 99;
 let max = 0;
 for (let seed = 1; seed <= 200; seed += 1) {
   const seconds = rollDurationSeconds(makeRng(seed));
-  assert.ok(seconds >= 12 && seconds <= 15, String(seconds));
+  assert.ok(seconds >= 13 && seconds <= 15, String(seconds));
   min = Math.min(min, seconds);
   max = Math.max(max, seconds);
 }
-assert.ok(min < 12.4, `duration floor too high: ${min}`);
+assert.ok(min < 13.4, `duration floor too high: ${min}`);
 assert.ok(max > 14.6, `duration ceiling too low: ${max}`);
 assert.notEqual(unitAt(1, 4).toFixed(5), unitAt(2, 4).toFixed(5));
 

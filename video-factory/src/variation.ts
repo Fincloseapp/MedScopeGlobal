@@ -9,9 +9,9 @@ export function makeRng(seed: number): () => number {
 }
 
 export function rollDurationSeconds(rng: () => number): number {
-  const center = 12.8 + rng() * 1.4;
-  const jitter = (rng() - 0.5) * 1.6;
-  const clamped = Math.min(15, Math.max(12, center + jitter));
+  const center = 13.6 + rng() * 1.0;
+  const jitter = (rng() - 0.5) * 0.8;
+  const clamped = Math.min(15, Math.max(13, center + jitter));
   return Math.round(clamped * 1000) / 1000;
 }
 

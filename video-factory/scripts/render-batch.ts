@@ -143,6 +143,7 @@ async function renderBatch(
         outPath: wav,
         prefer: audio,
         chrome,
+        ritual: ritualMode,
       });
       await muxAudio(silent, wav, finalPath);
       const row: CaptionRow = {

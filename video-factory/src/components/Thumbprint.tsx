@@ -5,8 +5,10 @@ export const Thumbprint: React.FC<{
   color: string;
   fontFamily: string;
   label: string;
-}> = ({ progress, color, fontFamily, label }) => {
+  shock?: number;
+}> = ({ progress, color, fontFamily, label, shock = 0 }) => {
   const clamped = Math.min(1, Math.max(0, progress));
+  const wave = Math.min(1, Math.max(0, shock));
   const radius = 78;
   const circumference = 2 * Math.PI * radius;
   const arcs = [22, 34, 46, 58, 70];
@@ -52,6 +54,22 @@ export const Thumbprint: React.FC<{
           );
         })}
         <circle cx="110" cy="110" r={10} fill={color} opacity={0.8 + clamped * 0.2} />
+        {[0, 0.18, 0.36].map((offset) => {
+          const life = Math.min(1, Math.max(0, (wave - offset) / 0.64));
+          if (life <= 0) return null;
+          return (
+            <circle
+              key={offset}
+              cx="110"
+              cy="110"
+              r={78 + life * 120}
+              fill="none"
+              stroke={color}
+              strokeWidth={4 - life * 2.4}
+              opacity={(1 - life) * 0.85}
+            />
+          );
+        })}
       </svg>
       <div style={{ fontFamily, letterSpacing: 3, fontSize: 18, color, textTransform: "uppercase" }}>{label}</div>
     </div>

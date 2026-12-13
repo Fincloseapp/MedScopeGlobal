@@ -93,6 +93,43 @@ async (input) => {
     source.stop(start + whooshLength);
   }
 
+  const hit = context.createOscillator();
+  hit.type = "sine";
+  hit.frequency.value = 46;
+  const spark = context.createOscillator();
+  spark.type = "sine";
+  spark.frequency.value = 2800;
+  const hitGain = context.createGain();
+  hitGain.gain.setValueAtTime(0.9, 0);
+  hitGain.gain.exponentialRampToValueAtTime(0.0001, 0.07);
+  const sparkGain = context.createGain();
+  sparkGain.gain.setValueAtTime(0.42, 0);
+  sparkGain.gain.exponentialRampToValueAtTime(0.0001, 0.028);
+  hit.connect(hitGain).connect(compressor);
+  spark.connect(sparkGain).connect(compressor);
+  hit.start(0);
+  spark.start(0);
+  hit.stop(0.08);
+  spark.stop(0.04);
+
+  if (input.ritual === "wish" && input.duration > 10.5) {
+    const swell = context.createOscillator();
+    swell.type = "sine";
+    swell.frequency.value = 528;
+    const swellGain = context.createGain();
+    swellGain.gain.setValueAtTime(0.0001, 5.5);
+    swellGain.gain.linearRampToValueAtTime(0.28, 7.2);
+    swellGain.gain.linearRampToValueAtTime(0.0001, 10.5);
+    swell.connect(swellGain).connect(compressor);
+    swell.start(5.5);
+    swell.stop(10.5);
+  }
+  if (input.ritual === "confession" && input.duration > 10.5) {
+    crackleGain.gain.setValueAtTime(0.42, 5.5);
+    crackleGain.gain.setValueAtTime(0.42, 10.2);
+    crackleGain.gain.linearRampToValueAtTime(0.1, 10.5);
+  }
+
   const rendered = await context.startRendering();
   const left = rendered.getChannelData(0);
   const right = rendered.getChannelData(1);

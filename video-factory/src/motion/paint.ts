@@ -61,6 +61,18 @@ export function paintFire(
     ctx.fill();
   }
 
+  for (const flake of particles(seed + 91, 36)) {
+    const life = (frame * flake.speed * 0.006 + flake.phase) % 1;
+    const y = height * (0.2 + life * 0.85);
+    const x = width * flake.x + Math.sin(frame * 0.04 + flake.phase) * 30;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(flake.phase + frame * 0.02);
+    ctx.fillStyle = withAlpha(flake.heat > 0.5 ? "#D4D4D8" : "#52525B", (1 - life) * 0.55 * amount);
+    ctx.fillRect(0, 0, flake.size * 1.4, flake.size * 0.7);
+    ctx.restore();
+  }
+
   for (const particle of particles(seed, 86)) {
     const life = (frame * particle.speed * 0.012 + particle.phase) % 1;
     const y = height * (1.02 - life * (0.35 + amount * 0.7));
@@ -99,6 +111,16 @@ export function paintSprout(
 
   ctx.save();
   ctx.translate(width / 2, height * 0.9);
+  const rootReach = 70 + eased * 90;
+  ctx.strokeStyle = withAlpha(gold, 0.9 * grow);
+  ctx.lineWidth = 5;
+  ctx.lineCap = "round";
+  for (const [bend, spread] of [[-40, -1], [0, 0.15], [36, 1]] as Array<[number, number]>) {
+    ctx.beginPath();
+    ctx.moveTo(0, 8);
+    ctx.bezierCurveTo(bend * 0.3, rootReach * 0.35, bend, rootReach * 0.7, bend + spread * 24, rootReach);
+    ctx.stroke();
+  }
   ctx.strokeStyle = gold;
   ctx.lineWidth = 14;
   ctx.lineCap = "round";

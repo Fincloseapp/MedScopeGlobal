@@ -15,6 +15,7 @@ export const KineticLine: React.FC<{
   weight?: number;
   align?: "left" | "center";
   lineHeight?: number;
+  punch?: boolean;
 }> = ({
   text,
   startFrame,
@@ -27,6 +28,7 @@ export const KineticLine: React.FC<{
   weight = 700,
   align = "left",
   lineHeight = 1.16,
+  punch = false,
 }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
@@ -50,8 +52,10 @@ export const KineticLine: React.FC<{
       {tokens.map((token) => {
         const local = frame - (startFrame + token.wordIndex * stagger);
         const enter = spring({ frame: local, fps, config: motionConfig(easing) });
+        const visible = local >= 0;
+        const punchY = interpolate(local, [0, 4], [20, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
         const mark = token.marked
-          ? interpolate(local, [6, 16], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })
+          ? interpolate(local, [2, 8], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })
           : 0;
         return (
           <span
@@ -59,8 +63,8 @@ export const KineticLine: React.FC<{
             style={{
               position: "relative",
               display: "inline-block",
-              opacity: enter,
-              transform: `translateY(${(1 - enter) * 36}px)`,
+              opacity: punch ? (visible ? 1 : 0) : enter,
+              transform: punch ? `translateY(${visible ? punchY : 20}px)` : `translateY(${(1 - enter) * 36}px)`,
             }}
           >
             {token.marked ? (
