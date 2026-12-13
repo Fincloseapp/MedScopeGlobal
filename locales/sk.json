@@ -1,0 +1,344 @@
+{
+  "nav": "Návod na dlhovekosť",
+  "metaTitle": "Pohybové protokoly ViaLongeVita — pre dlhý život v zdraví",
+  "metaDescription": "Pohybové protokoly ViaLongeVita pre dlhý život v zdraví. Štyri týždne podľa veku a prostredia. Prvé dva tréningy sú otvorené.",
+  "kicker": "ViaLongeVita",
+  "title": "Pohybové protokoly",
+  "hook": "Pre dlhý život v zdraví",
+  "lead": "Štyri týždne, štyri tréningové dni. Každý cvik má série, úsilie RPE, pauzu a os kĺbov. RPE je stupnica 1–10: šestka znamená, že ešte dve opakovania urobíte čisto. Deň 1 a deň 2 prvého týždňa sú otvorené.",
+  "disclaimer": "Al Synaptica Research Institute s.r.o., IČO 06024963 · vialongevita.com. Protokoly slúžia na vzdelávanie a nenahrádzajú vyšetrenie, diagnózu ani individuálny plán. Cvičenie hneď prerušte pri ostrej bolesti kĺbu, závrati alebo tlaku či zovretí na hrudi.",
+  "filters": {
+    "gender": "Pohlavie",
+    "age": "Veková kategória",
+    "env": "Prostredie",
+    "goal": "Cieľ"
+  },
+  "gender": {
+    "female": "Žena",
+    "male": "Muž"
+  },
+  "age": {
+    "18-39": "18–39",
+    "40-59": "40–59",
+    "60+": "60+"
+  },
+  "ageTitle": {
+    "18-39": "Budovanie metabolickej a svalovej rezervy",
+    "40-59": "Ochrana svalovej hmoty, hustota kostí a zdravý chrbát",
+    "60+": "Prevencia pádov, rovnováha a sebestačnosť"
+  },
+  "env": {
+    "bodyweight": "Doma bez pomôcok",
+    "dumbbells": "Doma s jednoručkami",
+    "gym": "Posilňovňa"
+  },
+  "goal": {
+    "longevity": "Komplexná dlhovekosť",
+    "spine": "Zdravý chrbát a mobilita",
+    "vo2": "Kondícia a srdce"
+  },
+  "notes": {
+    "female": "Pri ženách protokol stráži os kolena a po štyridsiatke pridáva odpor pre hustotu kostí v bedre a chrbtici: drep, výpon a unoženie.",
+    "male": "Pri mužoch protokol pridáva úchop a tam, kde to vek dovolí, krátke úseky pre VO2 max. Tlak na hrudi znamená koniec tréningu.",
+    "18-39": "Sila ako rezerva, zóna 2 a nórsky 4×4. Držanie od stola sa vracia zjazdom po stene a rotáciou hrudníka.",
+    "40-59": "Prevencia sarkopénie, bedrový ohyb, hybnosť hrudníka a sila úchopu. Tempo je pomalšie než pýcha.",
+    "60+": "Vstávanie zo stoličky, stoj na jednej nohe, členok a svižná chôdza. Opora pri stene je dovolená.",
+    "bodyweight": "Stačí podlaha, stolička a stena. Uterák vo dverách nahrádza kladku.",
+    "dumbbells": "Jednoručky, ktoré zdvihnete čisto osemkrát. Keď ôsme opakovanie mení polohu chrbta, činka je ťažká.",
+    "gym": "Stroje a kladky držia dráhu. Voľná os nie je podmienka. Chrbát má oporu.",
+    "longevity": "Týždeň skladá silu, srdce, úchop a chrbticu. Žiadny deň nie je trest.",
+    "spine": "Dôraz na bedrový ohyb, hrudník a dych. Tvrdé intervaly tento cieľ vynecháva.",
+    "vo2": "Druhý deň nesie srdce: zóna 2 a intervaly primerané veku. Ostrá bolesť na hrudi tréning končí."
+  },
+  "weeks": [
+    "Týždeň 1 — poloha",
+    "Týždeň 2 — objem",
+    "Týždeň 3 — úsilie",
+    "Týždeň 4 — upevnenie"
+  ],
+  "weekLead": [
+    "Učíte polohu. Záťaž je ľahká a dych plynulý.",
+    "Pribúda opakovanie alebo minúta chôdze. Technika ostáva pred únavou.",
+    "Úsilie stúpa o jeden stupeň. Ostrá bolesť kĺbu sériu končí.",
+    "Objem mierne klesá. Držíte to, čo viete zopakovať budúci mesiac."
+  ],
+  "days": [
+    "Deň 1 — dolná polovica a kosti",
+    "Deň 2 — srdce a dych",
+    "Deň 3 — horná polovica a úchop",
+    "Deň 4 — chrbtica, rovnováha, chôdza"
+  ],
+  "sets": "Koľkokrát",
+  "rpe": "Námaha 1–10",
+  "rest": "Oddych",
+  "cue": "Ako sa postaviť",
+  "free": "Otvorené",
+  "locked": "Zavreté",
+  "paywallTitle": "Pokračujte vo svojom pláne",
+  "paywallBody": "Prvé dva tréningy máte otvorené, aby ste videli, ako plán vyzerá. Ďalšie dni a týždne 2 až 4 sa otvoria po zaplatení. Kartou, Apple Pay alebo Google Pay.",
+  "checkout": "Pokračovať",
+  "checkoutPending": "Otváram platbu…",
+  "checkoutError": "Platbu sa nepodarilo otvoriť. Skúste to ešte raz.",
+  "unlocked": "Plán máte otvorený do",
+  "tiers": [
+    {
+      "id": "pass24",
+      "name": "Na 24 hodín",
+      "detail": "Celý vybraný plán na jeden deň"
+    },
+    {
+      "id": "pass7",
+      "name": "Na 7 dní",
+      "detail": "Týždeň všetkých tréningových dní"
+    },
+    {
+      "id": "protocol30",
+      "name": "Celý mesiac",
+      "detail": "Štyri týždne, štyri dni v týždni"
+    },
+    {
+      "id": "proAnnual",
+      "name": "PRO na rok",
+      "detail": "Rok všetkých pohybových protokolov. Po 12 mesiacoch sa samo obnoví, zrušíte to v e-maile od Stripe."
+    }
+  ],
+  "mediflow": "Zapísať do Flow",
+  "mediflowDone": "Dnes je vo Flow",
+  "streak": "Rad {n} dní zo 14",
+  "openJournal": "ViaLongeVita Flow",
+  "promoKicker": "K tomuto článku",
+  "promoTitle": "Štyri týždne pohybu, ktoré na text nadväzujú",
+  "promoBody": "Rovnaká myšlienka ako v článku, rozpísaná do dní. Prvé dva tréningy sú otvorené.",
+  "promoCta": "Chcem ten plán",
+  "startPose": "Začiatok",
+  "endPose": "Koniec",
+  "diagramLabel": "Anatomická schéma",
+  "dossier": {
+    "moduleKicker": "Tvorca plánu",
+    "moduleTitle": "Čísla aj tréning patria do jedného plánu",
+    "moduleBody": "Výška, hmotnosť, vek, spánok, práca a cieľ sa zadávajú v tom istom tvorcovi ako pohlavie, prostredie a zameranie. Z toho vznikne jeden návrh pohybových protokolov ViaLongeVita: odhad energie, ukážkový tanier a štyri tréningové týždne. Nie je to druhá aplikácia vedľa protokolu.",
+    "daysTitle": "Tréningové dni tohto plánu",
+    "install": "Uložiť ako aplikáciu",
+    "installed": "Modul je na ploche",
+    "installIos": "Na iPhone: Zdieľať a potom Pridať na plochu.",
+    "installHint": "V Chrome sa ponuka otvorí sama. Inak ju nájdete v menu prehliadača pri ikone inštalácie.",
+    "formTitle": "Vaše čísla",
+    "formLead": "Výška, hmotnosť, pohyb, práca, spánok a cieľová hmotnosť. Z nich spočítame BMI a odhad dennej spotreby. Nie je to diagnóza ani jedálniček na predpis.",
+    "height": "Výška (cm)",
+    "weight": "Hmotnosť (kg)",
+    "target": "Cieľová hmotnosť (kg)",
+    "age": "Vek (roky)",
+    "sleep": "Spánok (hodín)",
+    "activity": "Aktivita mimo práce",
+    "activityLow": "Málo pohybu",
+    "activityModerate": "Pravidelný pohyb",
+    "activityHigh": "Veľa pohybu",
+    "shape": "Tvar postavy",
+    "shapeNarrow": "Užšia",
+    "shapeBalanced": "Vyvážená",
+    "shapeWider": "Širšia v páse",
+    "work": "Typ práce",
+    "workDesk": "Sedenie pri stole",
+    "workMixed": "Striedanie",
+    "workPhysical": "Fyzická práca",
+    "aim": "Ďalší cieľ",
+    "aimPlaceholder": "Napríklad pokojnejší chrbát alebo istejšie schody",
+    "save": "Spočítať môj návrh",
+    "invalid": "Výška 140–220 cm, hmotnosť aj cieľ 40–220 kg, vek 18–90 rokov, spánok 4–12 hodín.",
+    "bmi": "BMI",
+    "bmiNote": "BMI je pomer hmotnosti a výšky. Nehovorí, koľko z hmotnosti je sval, a nie je to diagnóza.",
+    "bands": {
+      "under": "pod 18,5",
+      "range": "18,5–24,9",
+      "over": "25–29,9",
+      "high": "30 a viac"
+    },
+    "spend": "Odhad spotreby",
+    "intake": "Orientačný príjem",
+    "kcal": "kcal",
+    "energyTitle": "Denná energia",
+    "energyBody": "Spotreba je odhad podľa vzorca Mifflin–St Jeor a koeficientu aktivity. U jedného človeka býva odchýlka stovky kilokalórií. Nie je to príkaz, koľko jesť.",
+    "directionLose": "Cieľová hmotnosť je nižšia. Návrh uberá najviac 400 kcal od odhadu spotreby a neschádza pod spodnú hranicu, ktorú tu uvádzame len ako varovanie.",
+    "directionGain": "Cieľová hmotnosť je vyššia. Návrh pridáva asi 250 kcal. Sila v protokole má prednosť pred objemom jedla.",
+    "directionHold": "Cieľ je blízko súčasnej hmotnosti, alebo by úbytok nebol vhodný. Príjem sa drží pri odhade spotreby.",
+    "notesTitle": "Čo sa mení práve u vás",
+    "note": {
+      "desk": "Sedenie pri stole: deň so stenou a hrudníkom v protokole ostáva, aj keď je hlavný cieľ kondícia.",
+      "mixed": "Striedavá práca: objem v tabuľke nemeníme. Hliadajte, aby druhý deň v práci nebol rovnaký ako interval.",
+      "physical": "Fyzická práca už nesie časť záťaže. Protokol k nej nepridáva ďalší tvrdý deň.",
+      "sleepLow": "Spánok pod 7 hodín: RPE v tabuľke je o stupeň nižšie. Intervaly navyše nepridávajte.",
+      "sleepOk": "Spánok 7 a viac hodín: RPE v tabuľke platí tak, ako je napísané.",
+      "bmiUnder": "BMI pod 18,5: žiadny kalorický úbytok. Keď je cieľová hmotnosť nižšia, návrh ju nerespektuje.",
+      "bmiRange": "BMI v pásme 18,5–24,9: energia sa riadi cieľovou hmotnosťou, tréning vekovou skupinou.",
+      "bmiOver": "BMI 25–29,9: chôdza a rozsah, ktorý nebolí, majú prednosť pred skokmi. Skoky v protokole nie sú.",
+      "bmiHigh": "BMI 30 a viac: pauza v tabuľke je o 30 sekúnd dlhšia. Opora pri rovnováhe je v poriadku.",
+      "shapeNarrow": "Užšia postava: dôraz na silu a úchop je rezerva, nie komentár k vzhľadu.",
+      "shapeBalanced": "Vyvážená postava: tvar sám osebe dávku nemení.",
+      "shapeWider": "Širší pás: chôdza a bedrová stabilita majú v týždni svoje miesto. Nie je to chyba.",
+      "lowBmiNoCut": "Nižšia cieľová hmotnosť sa pri BMI pod 18,5 do energie neprepisuje."
+    },
+    "aimLine": "Váš ďalší cieľ je v záhlaví návrhu: {aim}",
+    "plateTitle": "Ukážkový tanier",
+    "plateBody": "Polovica zeleniny, štvrtina bielkoviny, štvrtina prílohy a tuk zhruba na palec. Je to vzdelávací nákres, nie jedálniček, ktorý by šiel skopírovať všetkým.",
+    "meals": [
+      "Raňajky: bielkovina a kúsok pečiva alebo ovocie. Množstvo podľa orientačného príjmu.",
+      "Obed: zelenina na pol taniera, bielkovina, príloha.",
+      "Večera: rovnaké zloženie, menšia príloha, keď je cieľom nižšia hmotnosť.",
+      "Desiata len vtedy, keď sa vojdete do orientačného príjmu."
+    ],
+    "protein": "Bielkovina orientačne {n} g za deň. Pri ochorení obličiek alebo inom obmedzení sa týmto číslom neriaďte a opýtajte sa lekára.",
+    "codeLabel": "Návrh k týmto číslam",
+    "uniqueBody": "Kód {code} patrí k výške, hmotnosti, veku, spánku, práci a cieľu, ktoré ste zadali. Iné čísla dajú iný kód, iný odhad energie a iné vety. Tréningové dni ostávajú vo zvolenej vekovej skupine. Jeden snímok obrazovky nie je plán pre niekoho iného.",
+    "figureCaption": "Schéma podľa BMI. Nie je to portrét ani lekársky nález.",
+    "awaiting": "Návrh sa spočíta až z vašich čísiel. Dovtedy sú tréningy všeobecný rámec pre vybranú skupinu.",
+    "rewardTitle": "Odmeny za zapísaný pohyb",
+    "rewardBody": "Odmena je odznak tu a čiarka v denníku ViaLongeVita Flow na vialongevita.com. Nie je to zľava, žreb ani výhra peňazí.",
+    "badge": {
+      "1": {
+        "name": "Prvý záznam",
+        "detail": "Dnešný pohyb je v denníku."
+      },
+      "3": {
+        "name": "Tri dni",
+        "detail": "Tri dni po sebe. Séria počíta len po sebe idúce dni."
+      },
+      "7": {
+        "name": "Týždeň",
+        "detail": "Sedem dní v rade. Odznak nie je zľava na predplatné."
+      },
+      "14": {
+        "name": "Štrnásť",
+        "detail": "Štrnásť dní. Ďalej sa séria v denníku drží na 14."
+      }
+    },
+    "adjustSleep": "RPE je o stupeň nižšie kvôli spánku pod 7 hodín.",
+    "adjustBmi": "Pauza je o 30 sekúnd dlhšia kvôli BMI 30 a viac.",
+    "annualNudge": "Ročné PRO je predplatné. Stripe ho obnoví po 12 mesiacoch a zrušenie je v e-maile od Stripe. Krátke preukazy sa neobnovujú."
+  },
+  "exercises": {
+    "bw-squat": {
+      "name": "Drep s vlastnou váhou",
+      "cue": "Chodidlá na šírku panvy, koleno mieri nad druhý prst, chrbtica neutrálna a rebrá nad panvou. Bedrá idú dozadu a nadol, päty ostávajú na zemi."
+    },
+    "db-squat": {
+      "name": "Goblet drep s jednoručkou",
+      "cue": "Jednoručka pri hrudnej kosti, lakte pri rebrách. Koleno nad druhým prstom, driek sa nezaguľacuje, päty držia kontakt so zemou."
+    },
+    "gym-squat": {
+      "name": "Drep alebo legpress",
+      "cue": "Celé chodidlo na podložke, koleno v osi nad druhým prstom. Chrbát opretý alebo rebrá nad panvou, bez odrazu do zámku kolena."
+    },
+    "bw-hinge": {
+      "name": "Bedrový ohyb v stoji",
+      "cue": "Mäkké kolená, bedrá idú dozadu, záhlavie je dlhé a driek sa nezaguľacuje. Váha je v pätách, hrudník nespadne k podlahe."
+    },
+    "db-hinge": {
+      "name": "Mŕtvy ťah s jednoručkami",
+      "cue": "Činky pri stehnách, bedrový ohyb s mäkkými kolenami. Činky idú pozdĺž stehien, chrbtica drží jednu líniu od hlavy k panve."
+    },
+    "gym-hinge": {
+      "name": "Bedrový ohyb na kladke alebo s oporou",
+      "cue": "Odpor ťahá panvu dozadu, nie do okrúhleho drieku. Kolená mäkké, rebrá tiché, pohyb končí, keď sa driek chce ohnúť."
+    },
+    "bw-press": {
+      "name": "Klik alebo tlak od steny",
+      "cue": "Lopatky na rebrách, zápästie nad lakťom, krk dlhý. Tlak ide dopredu, driek sa neprehýba do mosta."
+    },
+    "db-press": {
+      "name": "Tlak jednoručiek v ľahu alebo v sede",
+      "cue": "Zápästie nad lakťom, činky nad ramenom, nie za hlavou. Rebrá dole, driek na podložke alebo stoličke."
+    },
+    "gym-press": {
+      "name": "Tlak na stroji alebo s jednoručkami",
+      "cue": "Lopatky ľahko pri rebrách, lakte asi 45° od trupu. Chrbát opretý, hlava v línii, bez záklonu krku."
+    },
+    "bw-row": {
+      "name": "Príťah uteráka vo dverách",
+      "cue": "Uterák vo výške rebier, telo v jednej línii od hlavy k päte. Lopatky k sebe, ramená od uší, driek sa nehojdá."
+    },
+    "db-row": {
+      "name": "Príťah jednoručky v predklone",
+      "cue": "Voľná ruka na stoličke, chrbtica dlhá, činka k pásu. Lakeť mieri dozadu pozdĺž rebier, nie do výponu."
+    },
+    "gym-row": {
+      "name": "Príťah v sede na kladke",
+      "cue": "Hrudník zdvihnutý, rebrá dole, držadlo k dolným rebrám. Lopatky sa zídu a ramená ostanú od uší."
+    },
+    "bw-carry": {
+      "name": "Pomalá chôdza so stiahnutými lopatkami",
+      "cue": "Ruky pozdĺž tela, päste voľne zatvorené, rebrá nad panvou. Krok je tichý, pohľad v úrovni obzoru, nie do podlahy."
+    },
+    "db-carry": {
+      "name": "Farmárska chôdza s jednoručkami",
+      "cue": "Činky vedľa stehien, ramená od uší, rebrá tiché. Krátke kroky, koleno nad špičkou, trup sa nenakláňa do strany."
+    },
+    "gym-carry": {
+      "name": "Chôdza s kettlebellem alebo jednoručkami",
+      "cue": "Závažie visí z paží, nie z ramien. Hrudník nad panvou, krok rovnako dlhý vpravo aj vľavo."
+    },
+    "bridge": {
+      "name": "Most na chrbte",
+      "cue": "Päty pod kolenami, rebrá dole, panva sa dvíha, kým stehná a trup netvoria jednu líniu. Kolená ostávajú nad pätami, nepadajú k sebe."
+    },
+    "calf": {
+      "name": "Výpon na lýtka",
+      "cue": "Koleno takmer natiahnuté, ale nie zamknuté. Váha v prednoží, členok ide zvislo nahor, bez vybočenia na malíčkovú hranu."
+    },
+    "abduct": {
+      "name": "Unoženie v stoji alebo v ľahu na boku",
+      "cue": "Panva mieri dopredu, pohyb ide z bedra, nie z drieku. Špička smeruje vpred, koleno sa nevtáča dovnútra."
+    },
+    "wallslide": {
+      "name": "Zjazd po stene",
+      "cue": "Záhlavie, hrudná chrbtica a panva sa ľahko opierajú o stenu. Predlaktia zídu nadol, rebrá ostávajú tiché, driek sa od steny neodlepí do mosta."
+    },
+    "zone2": {
+      "name": "Chôdza alebo bicykel v zóne 2",
+      "cue": "Tempo, pri ktorom poviete celú vetu a ešte dýchate nosom. Trup vzpriamený, krok od päty, ramená od uší."
+    },
+    "intervals": {
+      "name": "Nórsky interval 4×4",
+      "cue": "Štyri minúty svižne, takže poviete len pár slov. Tri minúty voľne. Rovný trup, bez predklonu a bez lápania dychu do krku."
+    },
+    "intervals-gentle": {
+      "name": "Minúta svižnej chôdze",
+      "cue": "Jedna minúta rýchlejšie, dve minúty voľne. Hovoríte v krátkych vetách. Pri závrati, tlaku na hrudi alebo nepravidelnom tepe hneď zastavte."
+    },
+    "walk": {
+      "name": "Pokojná chôdza",
+      "cue": "Pohľad pred seba, paže sa kývu od ramena, krok od päty k špičke. Dych nosom, trup sa nehrbí."
+    },
+    "thoracic": {
+      "name": "Rotácia hrudníka v ľahu na boku",
+      "cue": "Spodné koleno pokrčené, panva sa neotáča spolu. Otvorenie ide z hrudníka, krk nasleduje až nakoniec a driek ostáva tichý."
+    },
+    "birddog": {
+      "name": "Vták-pes",
+      "cue": "Dlaň pod ramenom, koleno pod bedrom. Protichodná ruka a noha sa predĺžia, panva sa nehojdá, driek sa neprehne."
+    },
+    "deadbug": {
+      "name": "Mŕtvy chrobák",
+      "cue": "Driek leží na podložke, rebrá dole. Paža a protichodná noha sa vzďaľujú, bez toho aby sa driek odlepil."
+    },
+    "balance": {
+      "name": "Stoj na jednej nohe",
+      "cue": "Pohľad na pevný bod, koleno opornej nohy mäkké a nad druhým prstom. Panva vodorovne. Pri stene je ruka pripravená, nie kŕčovito opretá."
+    },
+    "sitstand": {
+      "name": "Sed–vstanie zo stoličky",
+      "cue": "Celé chodidlá na zemi, kolená nad druhým prstom. Predklon z bedier, vstávate do piat, ruky pomáhajú len keď musia. Sadáte kontrolovane, nie pád do stoličky."
+    },
+    "ankle": {
+      "name": "Hojdanie členka",
+      "cue": "Päta na zemi, koleno ide dopredu nad špičku, bez prepadnutia dovnútra. Pohyb je malý a rovný."
+    },
+    "grip": {
+      "name": "Stisk uteráka alebo farmársky úchop",
+      "cue": "Zápästie je rovné, nie zlomené dozadu. Stisk vychádza z dlane, rameno ostáva od ucha, lakeť mäkký."
+    },
+    "catcamel": {
+      "name": "Mačka a ťava",
+      "cue": "Dlane pod ramenami, kolená pod bedrami. Pohyb je pomalý od panvy k hlave. V prehnutí nedvíhate hlavu do záklonu krku."
+    }
+  }
+}
