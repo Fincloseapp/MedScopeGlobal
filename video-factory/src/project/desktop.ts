@@ -11,26 +11,32 @@ export function brandFolderName(name: string): string {
   return words.map((word) => word.charAt(0).toUpperCase() + word.slice(1)).join("");
 }
 
-function windowsDesktopDir(): string | null {
+function existingDir(folder: string | undefined): string | null {
+  const trimmed = folder?.trim();
+  if (!trimmed) return null;
+  return fs.existsSync(trimmed) ? trimmed : null;
+}
+
+function powershellDesktopDir(): string | null {
   try {
     const out = execFileSync(
-      "reg",
-      ["query", "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Shell Folders", "/v", "Desktop"],
+      "powershell",
+      ["-NoProfile", "-Command", "[Environment]::GetFolderPath('Desktop')"],
       { encoding: "utf8", windowsHide: true },
     );
-    const match = out.match(/Desktop\s+REG_\w+\s+(.+)/);
-    const folder = match?.[1]?.trim();
-    if (folder && fs.existsSync(folder)) return folder;
+    return existingDir(out.trim());
   } catch {
     return null;
   }
-  return null;
+}
+
+function windowsDesktopDir(home: string): string {
+  const oneDrive = process.env.OneDrive ? path.join(process.env.OneDrive, "Desktop") : undefined;
+  return existingDir(oneDrive) ?? powershellDesktopDir() ?? path.join(home, "Desktop");
 }
 
 export function userDesktopDir(home = os.homedir()): string {
-  if (process.platform === "win32") {
-    return windowsDesktopDir() ?? path.join(process.env.USERPROFILE || home, "Desktop");
-  }
+  if (process.platform === "win32") return windowsDesktopDir(home);
   return path.join(home, "Desktop");
 }
 

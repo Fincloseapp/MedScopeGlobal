@@ -7,7 +7,7 @@ import { pcmWhooshTimes } from "../src/audio/pcm";
 import { findChrome } from "../src/audio/chrome";
 import { readWavDuration } from "../src/audio/wav";
 import { findBatchFor, loadBatch } from "../src/batches/load";
-import { brandFolderName, brandProjectDir } from "../src/project/desktop";
+import { brandFolderName, brandProjectDir, userDesktopDir } from "../src/project/desktop";
 import { formatOverview, formatVideoNotes } from "../src/project/notes";
 import { factoryRoot, loadBrand } from "../src/brand/load";
 import { appendCaptions, csvEscape, parseCsv, toCsv } from "../src/captions";
@@ -50,6 +50,10 @@ assert.equal(
   brandProjectDir(burn, "/home/example"),
   path.join("/home/example", "Desktop", "Synaptica-Tovarna-Videa", "BurnOrWish"),
 );
+if (process.platform === "win32" && process.env.OneDrive) {
+  const oneDriveDesktop = path.join(process.env.OneDrive, "Desktop");
+  if (fs.existsSync(oneDriveDesktop)) assert.equal(userDesktopDir(), oneDriveDesktop);
+}
 const czechBatch = findBatchFor("vialongevita", "cs");
 assert.equal(czechBatch?.videos.length, 8);
 assert.ok(czechBatch?.videos.some((video) => video.hook.includes("dřep")));

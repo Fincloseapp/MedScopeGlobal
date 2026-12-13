@@ -83,7 +83,7 @@ async function main(): Promise<void> {
       return { ...card, mode: index < 4 ? "confession" as const : "wish" as const };
     });
     const day = pragueDay();
-    const dir = brandProjectDir(brand);
+    const dir = path.join(brandProjectDir(brand), "AKTUALNI-DAVKA");
     fs.mkdirSync(dir, { recursive: true });
     console.log(`project ${dir}`);
     let index = nextVideoIndex(dir);

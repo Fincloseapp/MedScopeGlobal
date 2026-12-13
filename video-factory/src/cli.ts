@@ -52,7 +52,7 @@ export function helpText(): string {
     "  AI_BASE_URL or OPENAI_BASE_URL, AI_MODEL",
     "",
     "Output",
-    "  ~/Desktop/Synaptica-Tovarna-Videa/<BrandName>/video-01.mp4",
+    "  <Desktop>/Synaptica-Tovarna-Videa/<BrandName>/AKTUALNI-DAVKA/video-01.mp4",
     "  video-01.txt, PREHLAD-TEXTU.txt, captions.csv, metricool-bulk.csv, comments-bank.json",
     "",
     "Comment closer",
