@@ -203,8 +203,10 @@ function Bokeh({ frame, seed }: { frame: number; seed: number }) {
               width: size,
               height: size,
               borderRadius: "50%",
-              background: index % 2 === 0 ? withAlpha(EMERALD, 0.16) : withAlpha(GOLD, 0.12),
-              filter: "blur(18px)",
+              background:
+                index % 2 === 0
+                  ? `radial-gradient(circle, ${withAlpha(EMERALD, 0.22)} 0%, transparent 70%)`
+                  : `radial-gradient(circle, ${withAlpha(GOLD, 0.16)} 0%, transparent 70%)`,
             }}
           />
         );

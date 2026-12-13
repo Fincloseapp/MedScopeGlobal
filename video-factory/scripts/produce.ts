@@ -140,7 +140,7 @@ async function main(): Promise<void> {
           imageFormat: "jpeg",
           jpegQuality: 88,
           x264Preset: "veryfast",
-          concurrency: 2,
+          concurrency: 1,
           overwrite: true,
           onProgress: ({ progress }) => {
             const step = Math.round(progress * 4);
