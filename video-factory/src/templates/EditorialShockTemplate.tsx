@@ -75,7 +75,7 @@ export const EditorialShockTemplate: React.FC<FactoryProps> = (props) => {
             <div style={{ fontFamily: body, fontSize: 34, lineHeight: 1.35, color: text }}>{props.tension}</div>
           </div>
           <div style={{ marginTop: 36, opacity: gap, transform: `translateY(${(1 - gap) * 16}px)` }}>
-            <div style={{ fontFamily: mono, color: YELLOW, letterSpacing: 3, fontSize: 18, marginBottom: 12 }}>{props.kicker ?? "STUDY CALLOUT"}</div>
+            <div style={{ fontFamily: mono, color: YELLOW, letterSpacing: 3, fontSize: 18, marginBottom: 12 }}>{props.kicker ?? "CLINICAL STUDY"}</div>
             <div style={{ fontFamily: display, fontSize: 42, lineHeight: 1.2, color: text }}>{props.payoff}</div>
           </div>
         </div>

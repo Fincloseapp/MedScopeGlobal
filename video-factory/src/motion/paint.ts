@@ -44,20 +44,18 @@ export function paintFire(
   ctx.fillRect(0, 0, width, height);
 
   const time = frame / 30;
-  for (let tongue = 0; tongue < 6; tongue += 1) {
-    const px = width * (0.22 + (tongue / 5) * 0.56);
-    const sway = Math.sin(time * 5.5 + tongue * 1.3) * 18;
-    const flameHeight = height * (0.18 + amount * 0.48) * (0.72 + 0.28 * Math.sin(time * 7 + tongue));
-    const gradient = ctx.createLinearGradient(px, height, px, height - flameHeight);
-    gradient.addColorStop(0, withAlpha(gold, 0.95 * amount));
-    gradient.addColorStop(0.42, withAlpha(ember, 0.8 * amount));
-    gradient.addColorStop(1, withAlpha(ember, 0));
-    ctx.fillStyle = gradient;
+  for (let tongue = 0; tongue < 8; tongue += 1) {
+    const px = width * (0.18 + (tongue / 7) * 0.64) + Math.sin(time * 2.2 + tongue) * 16;
+    const py = height * (0.96 - amount * (0.12 + (tongue % 4) * 0.1)) + Math.sin(time * 3 + tongue) * 10;
+    const radius = 28 + amount * (36 + (tongue % 3) * 18);
+    const blob = ctx.createRadialGradient(px, py, 2, px, py, radius);
+    blob.addColorStop(0, withAlpha("#FFF7ED", 0.9 * amount));
+    blob.addColorStop(0.35, withAlpha(gold, 0.75 * amount));
+    blob.addColorStop(0.7, withAlpha(ember, 0.4 * amount));
+    blob.addColorStop(1, withAlpha(ember, 0));
+    ctx.fillStyle = blob;
     ctx.beginPath();
-    ctx.moveTo(px - 46, height + 8);
-    ctx.quadraticCurveTo(px - 28 + sway, height - flameHeight * 0.45, px + sway * 0.4, height - flameHeight);
-    ctx.quadraticCurveTo(px + 34 + sway * 0.2, height - flameHeight * 0.5, px + 52, height + 8);
-    ctx.closePath();
+    ctx.arc(px, py, radius, 0, Math.PI * 2);
     ctx.fill();
   }
 
@@ -65,12 +63,10 @@ export function paintFire(
     const life = (frame * flake.speed * 0.006 + flake.phase) % 1;
     const y = height * (0.2 + life * 0.85);
     const x = width * flake.x + Math.sin(frame * 0.04 + flake.phase) * 30;
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(flake.phase + frame * 0.02);
-    ctx.fillStyle = withAlpha(flake.heat > 0.5 ? "#D4D4D8" : "#52525B", (1 - life) * 0.55 * amount);
-    ctx.fillRect(0, 0, flake.size * 1.4, flake.size * 0.7);
-    ctx.restore();
+    ctx.beginPath();
+    ctx.fillStyle = withAlpha(flake.heat > 0.5 ? "#D4D4D8" : "#71717A", (1 - life) * 0.45 * amount);
+    ctx.arc(x, y, flake.size * 0.85, 0, Math.PI * 2);
+    ctx.fill();
   }
 
   for (const particle of particles(seed, 86)) {
@@ -78,12 +74,10 @@ export function paintFire(
     const y = height * (1.02 - life * (0.35 + amount * 0.7));
     const x = width * particle.x + Math.sin(frame * 0.07 + particle.phase) * 26 * particle.drift;
     const alpha = Math.sin(life * Math.PI) * amount * (0.35 + particle.heat * 0.65);
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(-1.2 + particle.drift * 0.2);
+    ctx.beginPath();
     ctx.fillStyle = particle.heat > 0.62 ? withAlpha(gold, alpha) : withAlpha(ember, alpha);
-    ctx.fillRect(-particle.size * 0.45, 0, particle.size * 0.9, particle.size * (2.4 + particle.heat * 3.2));
-    ctx.restore();
+    ctx.arc(x, y, particle.size * 0.9, 0, Math.PI * 2);
+    ctx.fill();
   }
 }
 

@@ -101,16 +101,9 @@ for (const card of [...BURNORWISH_EN, ...VIALONGEVITA_EN]) {
 assert.equal(resolveOfflineHooks(burn, "en").hooks.length, BURNORWISH_EN.length);
 assert.equal(resolveOfflineHooks(vita, "cs").source, "offline:en-fallback");
 
-let min = 99;
-let max = 0;
 for (let seed = 1; seed <= 200; seed += 1) {
-  const seconds = rollDurationSeconds(makeRng(seed));
-  assert.ok(seconds >= 13 && seconds <= 15, String(seconds));
-  min = Math.min(min, seconds);
-  max = Math.max(max, seconds);
+  assert.equal(rollDurationSeconds(makeRng(seed)), 14);
 }
-assert.ok(min < 13.4, `duration floor too high: ${min}`);
-assert.ok(max > 14.6, `duration ceiling too low: ${max}`);
 assert.notEqual(unitAt(1, 4).toFixed(5), unitAt(2, 4).toFixed(5));
 
 const sample = "a.a.a.a.a.a.a.a.";

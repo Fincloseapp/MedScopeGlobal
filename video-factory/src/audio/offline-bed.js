@@ -130,6 +130,63 @@ async (input) => {
     crackleGain.gain.linearRampToValueAtTime(0.1, 10.5);
   }
 
+  const pulse = context.createOscillator();
+  pulse.type = "sine";
+  pulse.frequency.value = 48;
+  const pulseGain = context.createGain();
+  pulseGain.gain.setValueAtTime(0.0001, 0);
+  for (let beat = 0.2; beat < input.duration - 0.2; beat += 0.78) {
+    pulseGain.gain.setValueAtTime(0.0001, beat);
+    pulseGain.gain.linearRampToValueAtTime(0.5, beat + 0.03);
+    pulseGain.gain.exponentialRampToValueAtTime(0.0001, beat + 0.16);
+    const second = beat + 0.2;
+    if (second < input.duration - 0.14) {
+      pulseGain.gain.setValueAtTime(0.0001, second);
+      pulseGain.gain.linearRampToValueAtTime(0.32, second + 0.02);
+      pulseGain.gain.exponentialRampToValueAtTime(0.0001, second + 0.12);
+    }
+  }
+  pulse.connect(pulseGain).connect(compressor);
+  pulse.start(0);
+  pulse.stop(input.duration);
+
+  if (input.duration > 2) {
+    const clickLength = Math.floor(input.sampleRate * 0.012);
+    const clickBuffer = context.createBuffer(1, clickLength, input.sampleRate);
+    const clickData = clickBuffer.getChannelData(0);
+    for (let index = 0; index < clickData.length; index += 1) {
+      clickData[index] = (random() * 2 - 1) * Math.exp(-index / 16);
+    }
+    const clickEnd = Math.min(5.2, input.duration - 0.05);
+    for (let index = 0; index < 24; index += 1) {
+      const when = 0.4 + random() * Math.max(0.05, clickEnd - 0.4);
+      const click = context.createBufferSource();
+      click.buffer = clickBuffer;
+      const highpass = context.createBiquadFilter();
+      highpass.type = "highpass";
+      highpass.frequency.value = 1600;
+      const clickGain = context.createGain();
+      clickGain.gain.value = 0.28;
+      click.connect(highpass).connect(clickGain).connect(compressor);
+      click.start(when);
+    }
+  }
+
+  if (input.duration > 11) {
+    for (const frequency of [880, 1320, 1760]) {
+      const chime = context.createOscillator();
+      chime.type = "sine";
+      chime.frequency.value = frequency;
+      const chimeGain = context.createGain();
+      chimeGain.gain.setValueAtTime(0.0001, 10.5);
+      chimeGain.gain.exponentialRampToValueAtTime(frequency === 880 ? 0.18 : 0.07, 10.52);
+      chimeGain.gain.exponentialRampToValueAtTime(0.0001, Math.min(input.duration - 0.02, 13.2));
+      chime.connect(chimeGain).connect(compressor);
+      chime.start(10.5);
+      chime.stop(Math.min(input.duration, 13.4));
+    }
+  }
+
   const rendered = await context.startRendering();
   const left = rendered.getChannelData(0);
   const right = rendered.getChannelData(1);

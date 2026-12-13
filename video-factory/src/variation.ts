@@ -8,11 +8,8 @@ export function makeRng(seed: number): () => number {
   return mulberry32(seed >>> 0);
 }
 
-export function rollDurationSeconds(rng: () => number): number {
-  const center = 13.6 + rng() * 1.0;
-  const jitter = (rng() - 0.5) * 0.8;
-  const clamped = Math.min(15, Math.max(13, center + jitter));
-  return Math.round(clamped * 1000) / 1000;
+export function rollDurationSeconds(_rng: () => number): number {
+  return 14;
 }
 
 export function rollGrade(rng: () => number): Grade {

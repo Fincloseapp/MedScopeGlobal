@@ -78,7 +78,10 @@ async function main(): Promise<void> {
         ? (ai.length >= args.count ? ai : [...ai, ...offline.hooks])
         : offline.hooks;
     const random = () => randomInt(0, 0x7fffffff) / 0x7fffffff;
-    const picked = pickHooks(hooks, args.count, random);
+    const picked = pickHooks(hooks, args.count, random).map((card, index) => {
+      if (brand.id !== "burnorwish" || scripted || args.count !== 7) return card;
+      return { ...card, mode: index < 4 ? "confession" as const : "wish" as const };
+    });
     const day = pragueDay();
     const dir = brandProjectDir(brand);
     fs.mkdirSync(dir, { recursive: true });
