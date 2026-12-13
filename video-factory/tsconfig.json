@@ -14,5 +14,5 @@
     "forceConsistentCasingInFileNames": true,
     "types": ["node"]
   },
-  "include": ["src/**/*", "scripts/**/*", "remotion.config.ts"]
+  "include": ["src/**/*", "scripts/**/*", "worker/**/*", "remotion.config.ts"]
 }

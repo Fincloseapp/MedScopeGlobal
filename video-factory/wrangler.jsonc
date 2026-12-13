@@ -1,0 +1,20 @@
+{
+  // Daily scheduler for the local video factory. Rendering stays on the PC.
+  // Replace JOBS.id after `wrangler kv namespace create JOBS`.
+  // AUTOPILOT_TOKEN is a Wrangler secret. Do not put it in this file.
+  "name": "synaptica-video-autopilot",
+  "main": "worker/autopilot-worker.ts",
+  "compatibility_date": "2026-12-13",
+  "workers_dev": true,
+  "kv_namespaces": [
+    {
+      "binding": "JOBS",
+      "id": "00000000000000000000000000000000"
+    }
+  ],
+  // 05:00 UTC is 06:00 Europe/Prague in winter and 07:00 in summer.
+  // The PC sync runs at 07:05 local and also at logon, and creates the plan if cron has not fired.
+  "triggers": {
+    "crons": ["0 5 * * *"]
+  }
+}

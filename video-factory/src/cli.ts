@@ -58,5 +58,10 @@ export function helpText(): string {
     "Comment closer",
     "  npm run comment:reply -- --brand=burnorwish --text=\"this feels fake\"",
     "  npm run comment:closer    # POST /api/comment-closer",
+    "",
+    "Autopilot (Cloudflare schedules, this PC renders)",
+    "  npm run render:base-loops",
+    "  npm run sync:cloud",
+    "  powershell -File scripts/install-pc-boot-sync.ps1",
   ].join("\n");
 }
