@@ -23,6 +23,12 @@
     "body": "Inter",
     "mono": "JetBrains Mono"
   },
-  "endCard": "Celý protokol najdeš na vialongevita.com →",
-  "watermark": "vialongevita.com"
+  "endCard": "Celý protokol a návod najdeš na vialongevita.com →",
+  "watermark": "vialongevita.com",
+  "visuals": [
+    "exercise-squat-longevity",
+    "vagus-breath-nerve",
+    "circadian-brain-scan",
+    "vascular-flow-pulse"
+  ]
 }

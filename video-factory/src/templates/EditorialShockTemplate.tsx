@@ -2,6 +2,7 @@ import { AbsoluteFill, interpolate, useCurrentFrame } from "remotion";
 import { fontStack, withAlpha } from "../brand/color";
 import { GridBackdrop } from "../components/GridBackdrop";
 import { KineticLine } from "../components/KineticLine";
+import { isLongevityVisual, LongevityVisuals, type LongevityVisual } from "../components/LongevityVisuals";
 import { Stage } from "../components/Stage";
 import { FPS } from "../format";
 import type { FactoryProps } from "../types";
@@ -20,14 +21,17 @@ export const EditorialShockTemplate: React.FC<FactoryProps> = (props) => {
   const display = fontStack(brand.fonts.display, "display");
   const body = fontStack(brand.fonts.body, "body");
   const mono = fontStack(brand.fonts.mono, "mono");
-  const zoom = 1 + Math.min(frame, at(13)) / at(13) * 0.045;
+  const zoom = 1 + Math.min(frame, at(14)) / at(14) * 0.045;
   const pulse = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(frame / 5));
-  const chart = interpolate(frame, [at(2), at(2.6)], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
-  const chartOut = interpolate(frame, [at(9.1), at(9.5)], [1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
-  const finale = interpolate(frame, [at(9.5), at(10.1)], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
-  const withoutBar = interpolate(frame, [at(2.2), at(6.2)], [0.08, 0.42], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
-  const withBar = interpolate(frame, [at(2.8), at(8.2)], [0.08, 0.86], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
-  const pill = brand.endCard.trim() || "Celý protokol najdeš na vialongevita.com →";
+  const hookOn = interpolate(frame, [at(2.15), at(2.5)], [1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  const middle = interpolate(frame, [at(2.5), at(2.9)], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  const middleOut = interpolate(frame, [at(9.15), at(9.5)], [1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  const finale = interpolate(frame, [at(9.5), at(10.05)], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  const withoutBar = interpolate(frame, [at(2.8), at(7.2)], [0.08, 0.42], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  const withBar = interpolate(frame, [at(3.2), at(8.6)], [0.08, 0.86], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  const pill = brand.endCard.trim() || "Celý protokol a návod najdeš na vialongevita.com →";
+  const theme = selectedVisual(props);
+  const showMiddle = middle * middleOut;
 
   if (props.textFree) {
     return (
@@ -46,29 +50,29 @@ export const EditorialShockTemplate: React.FC<FactoryProps> = (props) => {
         <AbsoluteFill style={{ transform: `scale(${zoom})` }}>
           <GridBackdrop slate="#16332C" glow={EMERALD} seed={seed} />
           <Bokeh frame={frame} seed={seed} />
-          <div style={{ position: "absolute", left: 72, right: 72, top: 250, opacity: 1 - finale }}>
+          <div style={{ position: "absolute", left: 72, right: 72, top: 620, opacity: hookOn }}>
             <KineticLine
               text={props.hook}
-              startFrame={at(0.35)}
+              startFrame={at(0.12)}
               punch
               fontFamily={display}
-              fontSize={64}
+              fontSize={72}
               color={TEXT}
               highlights={props.highlightPhrases}
               highlightColor={GOLD}
               easing={easing}
               weight={700}
               align="center"
-              lineHeight={1.15}
+              lineHeight={1.12}
             />
           </div>
-          <div style={{ position: "absolute", left: 80, right: 80, top: 520, opacity: (1 - finale) * interpolate(frame, [at(2), at(2.4)], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }) }}>
+          <div style={{ position: "absolute", left: 80, right: 80, top: 168, opacity: showMiddle }}>
             <KineticLine
               text={props.tension}
-              startFrame={at(2)}
+              startFrame={at(2.5)}
               punch
               fontFamily={body}
-              fontSize={40}
+              fontSize={36}
               color={TEXT}
               highlights={props.highlightPhrases}
               highlightColor={EMERALD}
@@ -78,14 +82,17 @@ export const EditorialShockTemplate: React.FC<FactoryProps> = (props) => {
               lineHeight={1.25}
             />
           </div>
+          <div style={{ position: "absolute", left: 0, right: 0, top: 300, display: "flex", justifyContent: "center", opacity: showMiddle }}>
+            <LongevityVisuals theme={theme} frame={frame} />
+          </div>
           <div
             style={{
               position: "absolute",
               left: 70,
               right: 70,
-              bottom: 280,
-              height: 620,
-              opacity: chart * chartOut,
+              bottom: 150,
+              height: 460,
+              opacity: showMiddle,
               display: "flex",
               alignItems: "flex-end",
               justifyContent: "center",
@@ -93,7 +100,7 @@ export const EditorialShockTemplate: React.FC<FactoryProps> = (props) => {
             }}
           >
             <Bar label="Bez protokolu" amount={withoutBar} color={CRIMSON} accent={CRIMSON} font={mono} />
-            <Bar label="S protokolem ViaLongeVita" amount={withBar} color={EMERALD} accent={GOLD} font={mono} />
+            <Bar label="Protokol ViaLongeVita" amount={withBar} color={EMERALD} accent={GOLD} font={mono} />
           </div>
         </AbsoluteFill>
         <div
@@ -163,6 +170,12 @@ export const EditorialShockTemplate: React.FC<FactoryProps> = (props) => {
     </Stage>
   );
 };
+
+function selectedVisual(props: FactoryProps): LongevityVisual {
+  if (isLongevityVisual(props.visual)) return props.visual;
+  const listed = props.brand.visuals?.find((item) => isLongevityVisual(item));
+  return listed ?? "vascular-flow-pulse";
+}
 
 function Bar({
   label,

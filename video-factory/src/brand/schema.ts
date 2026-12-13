@@ -58,6 +58,7 @@ function parseHook(value: unknown, label: string): HookCard {
     hashtags,
     mode: parseMode(record.mode),
     lang: typeof record.lang === "string" ? record.lang : undefined,
+    visual: typeof record.visual === "string" && record.visual.trim() ? record.visual.trim() : undefined,
   };
 }
 
@@ -70,6 +71,9 @@ export function parseBrand(input: unknown, label = "brand"): BrandConfig {
   const domain = requiredString(record, "domain", label);
   const name = typeof record.name === "string" && record.name.trim() ? record.name.trim() : id;
   const hooks = Array.isArray(record.hooks) ? record.hooks.map((hook, index) => parseHook(hook, `${label}.hooks[${index}]`)) : [];
+  const visuals = Array.isArray(record.visuals)
+    ? record.visuals.filter((item): item is string => typeof item === "string" && item.trim().length > 0).map((item) => item.trim())
+    : [];
   return {
     id,
     name,
@@ -81,5 +85,6 @@ export function parseBrand(input: unknown, label = "brand"): BrandConfig {
     endCard: requiredString(record, "endCard", label),
     watermark: typeof record.watermark === "string" && record.watermark.trim() ? record.watermark.trim() : domain,
     hooks,
+    visuals: visuals.length > 0 ? visuals : undefined,
   };
 }

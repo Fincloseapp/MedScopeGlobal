@@ -97,6 +97,7 @@ async function renderBatch(
       ritualMode,
       kicker: spec.kicker,
       eyebrow: spec.eyebrow,
+      visual: card.visual,
     };
     const filename = `video-${padVideoIndex(index)}.mp4`;
     const finalPath = path.join(dir, filename);

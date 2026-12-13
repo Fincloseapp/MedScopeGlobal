@@ -111,6 +111,7 @@ async function main(): Promise<void> {
         ritualMode,
         kicker: scripted?.kicker,
         eyebrow: scripted?.eyebrow,
+        visual: card.visual,
       };
       const filename = `video-${padVideoIndex(index)}.mp4`;
       const finalPath = path.join(dir, filename);

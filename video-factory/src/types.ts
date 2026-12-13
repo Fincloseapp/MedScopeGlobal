@@ -24,6 +24,8 @@ export type HookCard = {
   hashtags: string[];
   mode?: RitualMode;
   lang?: string;
+  /** Editorial motion in LongevityVisuals. */
+  visual?: string;
 };
 
 export type BrandFonts = {
@@ -43,6 +45,8 @@ export type BrandConfig = {
   endCard: string;
   watermark: string;
   hooks: HookCard[];
+  /** Motion ids the editorial template may draw. */
+  visuals?: string[];
 };
 
 export type FactoryProps = {

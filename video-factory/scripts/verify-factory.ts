@@ -51,8 +51,8 @@ assert.equal(
   path.join("/home/example", "Desktop", "Synaptica-Tovarna-Videa", "BurnOrWish"),
 );
 const czechBatch = findBatchFor("vialongevita", "cs");
-assert.equal(czechBatch?.videos.length, 7);
-assert.ok(czechBatch?.videos.some((video) => video.hook.includes("melatoninu")));
+assert.equal(czechBatch?.videos.length, 8);
+assert.ok(czechBatch?.videos.some((video) => video.hook.includes("dřep")));
 assert.equal(findBatchFor("burnorwish", "cs"), null);
 const note = formatVideoNotes({
   hook: "Burn the secret. That is the release.",
@@ -76,7 +76,13 @@ assert.equal(burn.fonts.display, "Inter");
 
 assert.equal(vita.domain, "vialongevita.com");
 assert.equal(vita.template, "editorial-reveal");
-assert.equal(vita.endCard, "Celý protokol najdeš na vialongevita.com →");
+assert.equal(vita.endCard, "Celý protokol a návod najdeš na vialongevita.com →");
+assert.deepEqual(vita.visuals, [
+  "exercise-squat-longevity",
+  "vagus-breath-nerve",
+  "circadian-brain-scan",
+  "vascular-flow-pulse",
+]);
 assert.equal(vita.colors.bg, "#050A09");
 assert.equal(vita.colors.emerald, "#10B981");
 assert.equal(vita.colors.gold, "#F59E0B");
@@ -527,7 +533,7 @@ try {
 const burnBatch = loadBatch("batches/burnorwish-secret-ras.json");
 const vitaBatch = loadBatch("batches/vialongevita-issue.json");
 assert.equal(burnBatch.videos.length, 7);
-assert.equal(vitaBatch.videos.length, 7);
+assert.equal(vitaBatch.videos.length, 8);
 assert.equal(burnBatch.template, "ritual-split");
 assert.equal(vitaBatch.template, "editorial-shock");
 assert.equal(compositionForTemplate(vitaBatch.template), "EditorialShock");
@@ -547,18 +553,26 @@ for (const video of [...burnBatch.videos, ...vitaBatch.videos]) {
   const text = `${video.hook} ${video.tension} ${video.payoff} ${video.typed}`.toLowerCase();
   assert.equal(/\d+\s*mg|stop your meds|guaranteed income|you will earn/.test(text), false, video.hook);
 }
-assert.equal(vitaBatch.minSeconds, 13);
-assert.equal(vitaBatch.maxSeconds, 13);
+assert.equal(vitaBatch.minSeconds, 14);
+assert.equal(vitaBatch.maxSeconds, 14);
+assert.equal(vitaBatch.endCard, "Celý protokol a návod najdeš na vialongevita.com →");
+const vitaTags = ["#dlouhovekost", "#zdravi", "#spanek", "#cviceni", "#biohackingcz", "#vialongevita"];
+const vitaVisuals = ["exercise-squat-longevity", "vagus-breath-nerve", "circadian-brain-scan", "vascular-flow-pulse"];
 for (const video of vitaBatch.videos) {
   for (const beat of [video.hook, video.tension, video.payoff]) {
     const words = beat.replace(/[.]/g, "").split(/\s+/).filter(Boolean);
     assert.ok(words.length >= 6 && words.length <= 8, `${beat} (${words.length})`);
+    assert.match(beat, /[áčďéěíňóřšťúůýž]/i);
   }
+  assert.deepEqual(video.hashtags, vitaTags);
 }
-for (const phrase of ["tma", "melatoninu", "metabolický", "chrápání", "apnoe", "světlo", "mlze", "srdce", "dlouhověkost"]) {
+for (const visual of vitaVisuals) {
+  assert.equal(vitaBatch.videos.filter((video) => video.visual === visual).length, 2, visual);
+}
+for (const phrase of ["dřep", "dlouhověkost", "dech", "nerv", "tmu", "světlo", "melatonin", "cévy", "průtok"]) {
   assert.ok(vitaBatch.videos.some((video) => includesPhrase(video, phrase)), phrase);
 }
-assert.ok(vitaBatch.videos[0]?.payoff.includes("Není to pokyn vysadit melatonin"));
+assert.ok(vitaBatch.videos.some((video) => video.payoff.includes("Melatonin nechte na rozhovor s lékařem")));
 const batchDir = path.join(tmp, "scripted");
 writeScheduleFiles(
   batchDir,
