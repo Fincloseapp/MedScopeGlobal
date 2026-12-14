@@ -40,7 +40,7 @@ function vlvHeader(lang, env) {
           ["Advertise", `/${L}/inzerce`],
           ["Subscribe", `/${L}/predplatne`],
           ["Download", `/en/download`],
-          ["Food diary", diary],
+          ["My plate", diary],
         ]
       : [
           ["Časopis", `/${L}/vialongevita`],
@@ -50,7 +50,7 @@ function vlvHeader(lang, env) {
           ["Inzerce", `/${L}/inzerce`],
           ["Předplatné", `/${L}/predplatne`],
           ["Stáhnout", `/cs/stahnout`],
-          ["Jídelní deník", diary],
+          ["Můj talíř", diary],
         ];
   const links = nav
     .map(([label, href]) =>
