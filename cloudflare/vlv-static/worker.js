@@ -8,8 +8,24 @@
  */
 import { brandVlvHtml, vlvHeaderLogo } from "../vlv-brand.js";
 
-function vlvHeader(lang) {
+const DEFAULT_DIARY_URL = "https://vialongevita-jidlo.pages.dev";
+
+function diaryUrl(env) {
+  const raw = String(env?.DIARY_URL || env?.VLV_DIARY_URL || DEFAULT_DIARY_URL).trim();
+  const url = (raw || DEFAULT_DIARY_URL).replace(/\/$/, "");
+  if (!/^https:\/\//i.test(url)) return DEFAULT_DIARY_URL;
+  try {
+    const host = new URL(url).hostname.replace(/^www\./, "");
+    if (host === "vialongevita.com") return DEFAULT_DIARY_URL;
+  } catch {
+    return DEFAULT_DIARY_URL;
+  }
+  return url;
+}
+
+function vlvHeader(lang, env) {
   const L = lang === "en" ? "en" : "cs";
+  const diary = diaryUrl(env);
   const nav =
     L === "en"
       ? [
@@ -20,6 +36,7 @@ function vlvHeader(lang) {
           ["Advertise", `/${L}/inzerce`],
           ["Subscribe", `/${L}/predplatne`],
           ["Download", `/en/download`],
+          ["Food diary", diary],
         ]
       : [
           ["Časopis", `/${L}/vialongevita`],
@@ -29,8 +46,15 @@ function vlvHeader(lang) {
           ["Inzerce", `/${L}/inzerce`],
           ["Předplatné", `/${L}/predplatne`],
           ["Stáhnout", `/cs/stahnout`],
+          ["Jídelní deník", diary],
         ];
-  const links = nav.map(([label, href]) => `<a href="${href}">${label}</a>`).join("");
+  const links = nav
+    .map(([label, href]) =>
+      href.startsWith("http")
+        ? `<a href="${href}" data-vlv-diary-nav="1" target="_blank" rel="noopener noreferrer">${label}</a>`
+        : `<a href="${href}">${label}</a>`
+    )
+    .join("");
   return `<header class="vlv-site-header"><div class="vlv-brandbar">${vlvHeaderLogo(L, true)}</div><nav aria-label="ViaLongeVita">${links}</nav></header>`;
 }
 
@@ -141,9 +165,9 @@ function unlockProtokolyDays(html) {
     .replace(/data-vlv-locked="1"/g, 'data-vlv-locked="0"');
 }
 
-function rewriteProtokolyHtml(html, lang, { unlock = false } = {}) {
+function rewriteProtokolyHtml(html, lang, env, { unlock = false } = {}) {
   const L = lang === "en" ? "en" : "cs";
-  const header = vlvHeader(L);
+  const header = vlvHeader(L, env);
   const footer = vlvFooter(L);
   let out = html;
   out = out.replace(/data-site="medscopeglobal"/gi, 'data-site="vialongevita"');
@@ -273,7 +297,7 @@ export default {
         const html = await res.text();
         const lang = lower.startsWith("/en") ? "en" : "cs";
         const unlock = await protocolPassValid(request, env);
-        const fixed = rewriteProtokolyHtml(html, lang, { unlock });
+        const fixed = rewriteProtokolyHtml(html, lang, env, { unlock });
         headers.set("x-vlv-chrome", "1");
         headers.set("x-vlv-lang", lang);
         if (unlock) {

@@ -15,6 +15,141 @@ const ORIGIN = "https://vialongevita.com";
 const SESS_COOKIE = "vlv_sess";
 const PROTOCOL_PASS_COOKIE = "vlv_protocol_pass";
 
+const DEFAULT_DIARY_URL = "https://vialongevita-jidlo.pages.dev";
+
+/** Food diary stays on Pages until a subdomain is chosen. Never the magazine ORIGIN. */
+function diaryUrl(env) {
+  const raw = String(env?.DIARY_URL || env?.VLV_DIARY_URL || DEFAULT_DIARY_URL).trim();
+  const url = (raw || DEFAULT_DIARY_URL).replace(/\/$/, "");
+  if (!/^https:\/\//i.test(url)) return DEFAULT_DIARY_URL;
+  try {
+    const host = new URL(url).hostname.replace(/^www\./, "");
+    if (host === "vialongevita.com") return DEFAULT_DIARY_URL;
+  } catch {
+    return DEFAULT_DIARY_URL;
+  }
+  return url;
+}
+
+function deskLabelFromSlug(slug, locale) {
+  const s = String(slug || "").toLowerCase();
+  const cs = locale !== "en";
+  if (/spanek|sleep|astma|chrap/.test(s)) return cs ? "Spánek" : "Sleep";
+  if (/pohyb|movement|chuze|sila|yoga|walk|balance|gym|vo2/.test(s)) return cs ? "Pohyb" : "Movement";
+  if (/vyziva|jidlo|nutrition|food|talir|glp|stredomor|mediterranean|who-nastroj|who_nastroj|data-pro-zdravi/.test(s))
+    return cs ? "Výživa" : "Nutrition";
+  if (/starnuti|dlouhovekost|healthspan|aging/.test(s)) return cs ? "Zdravé stárnutí" : "Healthy aging";
+  if (/prevence|prevention|wearable|sezonni|pad-neni|biohack/.test(s)) return cs ? "Prevence" : "Prevention";
+  if (/aktualit|novink|news|cdc/.test(s)) return cs ? "Aktuality" : "News";
+  if (/rozhovor|interview/.test(s)) return cs ? "Rozhovory" : "Interviews";
+  return cs ? "Časopis" : "Magazine";
+}
+
+function isNutritionContent(html, pathHint = "") {
+  const probe = `${pathHint} ${String(html || "").slice(0, 4000)}`.toLowerCase();
+  return /vyziva|jidlo|nutrition|food|stredomor|mediterranean|tal[ií][rř]|glp-?1|who.*nastroj|data-pro-zdravi|jídelní|jideln/.test(
+    probe
+  );
+}
+
+function diaryCtaHtml(locale, diary) {
+  const cs = locale !== "en";
+  return `<aside class="vlv-diary-cta" data-vlv-diary-cta="1"><p class="vlv-kicker">${
+    cs ? "Jídelní deník" : "Food diary"
+  }</p><p>${
+    cs
+      ? "Zapište dnešní talíř — bílkovina, zelenina a příloha. Deník běží vedle časopisu."
+      : "Log today's plate — protein, vegetables, and a side. The diary sits beside the magazine."
+  }</p><p><a class="vlv-btn" href="${diary}" target="_blank" rel="noopener noreferrer">${
+    cs ? "Zapsat dnešní talíř" : "Log today's plate"
+  }</a></p></aside>`;
+}
+
+function injectNutritionDiaryCta(html, locale, diary) {
+  let out = String(html || "");
+  if (!out || out.includes("data-vlv-diary-cta") || !isNutritionContent(out)) return out;
+  const cta = diaryCtaHtml(locale, diary);
+  if (/<aside class="vlv-continue"/i.test(out)) {
+    return out.replace(/<aside class="vlv-continue"/i, `${cta}<aside class="vlv-continue"`);
+  }
+  if (/<\/main>/i.test(out)) return out.replace(/<\/main>/i, `${cta}</main>`);
+  return out + cta;
+}
+
+function softenMediaPlayers(html, locale) {
+  let out = String(html || "");
+  const cs = locale !== "en";
+  out = out.replace(
+    /<section class="vlv-tiktok"[^>]*>[\s\S]*?<\/section>/gi,
+    `<section class="vlv-tiktok" data-vlv-tiktok="link" aria-label="TikTok"><a class="vlv-tiktok-card" href="https://www.tiktok.com/@vialongevita" target="_blank" rel="noopener noreferrer"><strong>${
+      cs ? "ViaLongeVita na TikToku" : "ViaLongeVita on TikTok"
+    }</strong><span>${
+      cs ? "Otevřít profil — bez vloženého přehrávače" : "Open profile — no embedded player"
+    }</span></a></section>`
+  );
+  out = out.replace(/<div class="article-audio-bar[\s\S]*?<\/div>/gi, "");
+  out = out.replace(/Unable to load player\.?\s*Please refresh[\s\S]{0,48}try again\.?/gi, "");
+  if (!out.includes("data-vlv-media-guard") && /<\/head>/i.test(out)) {
+    out = out.replace(
+      /<\/head>/i,
+      `<style id="data-vlv-media-guard">.vlv-tiktok-card{display:flex;flex-direction:column;gap:.35rem;max-width:28rem;margin:1rem auto;padding:1.15rem 1.25rem;border:1px solid rgba(28,20,12,.14);background:#fffdf8;color:#1c140c;text-decoration:none;font:600 .95rem/1.35 system-ui,sans-serif}.vlv-tiktok-card span{font:400 .85rem/1.45 system-ui,sans-serif;color:#5c4a32}.article-audio-bar:empty,.vlv-player-error,[data-player-error]{display:none!important}.vlv-diary-cta{margin:1.25rem 0;padding:1.1rem 1.2rem;border:1px solid rgba(197,179,134,.55);background:#fffdf8}.vlv-diary-cta p{margin:.35rem 0}.vlv-diary-cta .vlv-btn{display:inline-block;margin-top:.45rem;padding:.55rem 1rem;background:#1c140c;color:#f6f1e7;text-decoration:none;font:600 .85rem/1 system-ui,sans-serif}</style></head>`
+    );
+  }
+  return out;
+}
+
+function mergeFoodNutritionDesks(html, locale) {
+  let out = String(html || "");
+  out = out.replace(/<li>\s*<a href="\/(?:cs|en)\/rubrika\/jidlo">(?:Jídlo|Food)<\/a>\s*<\/li>\s*/gi, "");
+  out = out.replace(/<a class="vlv-search-chip" href="\/(?:cs|en)\/rubrika\/jidlo">(?:Jídlo|Food)<\/a>\s*/gi, "");
+  if (/class="vlv-desks"/.test(out) && !/\/(?:cs|en)\/rubrika\/vyziva/.test(out)) {
+    if (locale === "en") {
+      out = out.replace(
+        /(<li><a href="\/en\/rubrika\/pohyb">Movement<\/a><\/li>)/i,
+        '$1<li><a href="/en/rubrika/vyziva">Nutrition</a></li>'
+      );
+    } else {
+      out = out.replace(
+        /(<li><a href="\/cs\/rubrika\/pohyb">Pohyb<\/a><\/li>)/i,
+        '$1<li><a href="/cs/rubrika/vyziva">Výživa</a></li>'
+      );
+    }
+  }
+  return out;
+}
+
+function rewriteAudienceBadges(html, locale) {
+  let out = String(html || "");
+  const audience =
+    "Veřejnost|Zdravotnictví|Studenti|Lékaři|Public health|Public|Healthcare|Health|Students|Physicians|News";
+  out = out.replace(
+    new RegExp(
+      "(<p class=\"text-\\[10px\\][^>]*>)\\s*(" +
+        audience +
+        ")\\s*(</p>)([\\s\\S]{0,1200}?href=\"/(?:cs|en)/article/([^\"?#]+))",
+      "gi"
+    ),
+    (full, open, _aud, close, rest, slug) => open + deskLabelFromSlug(slug, locale) + close + rest
+  );
+  out = out.replace(new RegExp('<span class="sr-only">\\s*(' + audience + ")\\s*</span>", "gi"), "");
+  return out;
+}
+
+function collapseDuplicateFooters(html, footer) {
+  let out = String(html || "");
+  if (!/<footer\b/i.test(out)) {
+    return /<\/body>/i.test(out) ? out.replace(/<\/body>/i, `${footer}</body>`) : out + footer;
+  }
+  let seen = false;
+  out = out.replace(/<footer\b[\s\S]*?<\/footer>/gi, () => {
+    if (seen) return "";
+    seen = true;
+    return footer;
+  });
+  return out;
+}
+
+
 /** Prefer VLV_* Worker secrets; accept STRIPE_* aliases for test↔live swaps. */
 function stripeSecret(env) {
   return String(env?.VLV_STRIPE_SECRET_KEY || env?.STRIPE_SECRET_KEY || "").trim();
@@ -147,13 +282,14 @@ function stripeFetch(url, init = {}) {
   });
 }
 
-function vlvChromeHeader(locale = "cs") {
+function vlvChromeHeader(locale = "cs", env) {
   const lang = locale === "en" ? "en" : "cs";
   const home = `/${lang}/vialongevita`;
   const cs = lang === "cs";
+  const diary = diaryUrl(env);
   return `<header class="vlv-site-header" data-vlv-chrome="1">
 <div class="vlv-brandbar">${vlvHeaderLogo(lang, true)}</div>
-<nav aria-label="ViaLongeVita"><a href="${home}">${cs ? "Časopis" : "Magazine"}</a><a href="${home}/protokoly">${cs ? "Návod" : "Guide"}</a><a href="/${lang}/predplatne">${cs ? "Předplatné" : "Subscribe"}</a><a href="/${lang}/inzerce">${cs ? "Inzerce" : "Advertise"}</a><a href="/${lang}">${cs ? "Číslo" : "Issue"}</a><a href="${cs ? "/cs/stahnout" : "/en/download"}">${cs ? "Stáhnout" : "Download"}</a></nav>
+<nav aria-label="ViaLongeVita"><a href="${home}">${cs ? "Časopis" : "Magazine"}</a><a href="${home}/protokoly">${cs ? "Návod" : "Guide"}</a><a href="/${lang}/predplatne">${cs ? "Předplatné" : "Subscribe"}</a><a href="/${lang}/inzerce">${cs ? "Inzerce" : "Advertise"}</a><a href="/${lang}">${cs ? "Číslo" : "Issue"}</a><a href="${cs ? "/cs/stahnout" : "/en/download"}">${cs ? "Stáhnout" : "Download"}</a><a href="${diary}" data-vlv-diary-nav="1" target="_blank" rel="noopener noreferrer">${cs ? "Jídelní deník" : "Food diary"}</a></nav>
 </header>`;
 }
 
@@ -202,19 +338,30 @@ function detectVlvLocale(html, fallback = "cs") {
 }
 
 /** Fix MagAZINE/edge shells without redeploying MSG Workers Builds. */
-function addVlvDownloadNavLink(html, locale) {
+function addVlvDownloadNavLink(html, locale, env) {
   const en = locale === "en";
   const href = en ? "/en/download" : "/cs/stahnout";
+  const diary = diaryUrl(env);
+  const diaryLabel = en ? "Food diary" : "Jídelní deník";
   return String(html || "").replace(
     /(<header class="vlv-site-header"[^>]*>[\s\S]*?<nav aria-label="ViaLongeVita">)([\s\S]*?)(<\/nav>)/i,
-    (full, open, links, close) =>
-      /href="\/(?:cs\/stahnout|en\/download)"/.test(links) ? full : `${open}${links}<a href="${href}">${en ? "Download" : "Stáhnout"}</a>${close}`
+    (full, open, links, close) => {
+      let next = links;
+      if (!/href="\/(?:cs\/stahnout|en\/download)"/.test(next)) {
+        next += `<a href="${href}">${en ? "Download" : "Stáhnout"}</a>`;
+      }
+      if (!/data-vlv-diary-nav|vialongevita-jidlo\.pages\.dev|Jídelní deník|Food diary/.test(next)) {
+        next += `<a href="${diary}" data-vlv-diary-nav="1" target="_blank" rel="noopener noreferrer">${diaryLabel}</a>`;
+      }
+      return `${open}${next}${close}`;
+    }
   );
 }
 
-function fixVlvArticleChrome(html, localeHint) {
+function fixVlvArticleChrome(html, localeHint, env) {
   let out = String(html || "");
   const locale = detectVlvLocale(out, localeHint || "cs");
+  const diary = diaryUrl(env);
   out = out.replace(/<link[^>]+f44671c881dec792\.css[^>]*>/gi, "");
   if (!/7b3791d78076c020\.css/.test(out) && /<\/head>/i.test(out)) {
     out = out.replace(/<\/head>/i, '<link rel="stylesheet" href="/_next/static/css/7b3791d78076c020.css"></head>');
@@ -246,6 +393,8 @@ function fixVlvArticleChrome(html, localeHint) {
   out = out.replace(/MeDipacient/gi, "ViaLongeVita");
   out = out.replace(/MeDiprep/gi, "ViaLongeVita");
   out = out.replace(/OrdiZapis/gi, "ViaLongeVita");
+  out = out.replace(/Student\s*LF/gi, "ViaLongeVita");
+  out = out.replace(/Lékař v praxi/gi, "ViaLongeVita");
   out = out.replace(/\/assets\/vialongevita\/lockup\.png/gi, "/assets/magazine/vialongevita-email-lockup.jpg");
   out = out.replace(/\/og-default\.png/gi, "/assets/vialongevita/og-default.png");
   out = out.replace(/\/assets\/vialongevita\/og-default\.png/gi, "/assets/vialongevita/og-default.png");
@@ -263,14 +412,14 @@ function fixVlvArticleChrome(html, localeHint) {
   // Rubriky chips must not dump readers into empty /search — Free Workers topic hubs 500.
   out = out.replace(/\/cs\/search\?q=sp%C3%A1nek(?:&amp;|&)z=vlv/gi, "/cs/rubrika/spanek");
   out = out.replace(/\/cs\/search\?q=pohyb(?:&amp;|&)z=vlv/gi, "/cs/rubrika/pohyb");
-  out = out.replace(/\/cs\/search\?q=j%C3%ADdlo(?:&amp;|&)z=vlv/gi, "/cs/rubrika/jidlo");
+  out = out.replace(/\/cs\/search\?q=j%C3%ADdlo(?:&amp;|&)z=vlv/gi, "/cs/rubrika/vyziva");
   out = out.replace(/\/cs\/search\?q=v%C3%BD%C5%BEiva(?:&amp;|&)z=vlv/gi, "/cs/rubrika/vyziva");
   out = out.replace(/\/cs\/search\?q=vyziva(?:&amp;|&)z=vlv/gi, "/cs/rubrika/vyziva");
   out = out.replace(/\/cs\/search\?q=st%C3%A1rnut%C3%AD(?:&amp;|&)z=vlv/gi, "/cs/rubrika/starnuti");
   out = out.replace(/\/cs\/search\?q=prevence(?:&amp;|&)z=vlv/gi, "/cs/rubrika/prevence");
   out = out.replace(/\/en\/search\?q=sp%C3%A1nek(?:&amp;|&)z=vlv/gi, "/en/rubrika/spanek");
   out = out.replace(/\/en\/search\?q=pohyb(?:&amp;|&)z=vlv/gi, "/en/rubrika/pohyb");
-  out = out.replace(/\/en\/search\?q=j%C3%ADdlo(?:&amp;|&)z=vlv/gi, "/en/rubrika/jidlo");
+  out = out.replace(/\/en\/search\?q=j%C3%ADdlo(?:&amp;|&)z=vlv/gi, "/en/rubrika/vyziva");
   out = out.replace(/\/en\/search\?q=nutrition(?:&amp;|&)z=vlv/gi, "/en/rubrika/vyziva");
   out = out.replace(/\/en\/search\?q=vyziva(?:&amp;|&)z=vlv/gi, "/en/rubrika/vyziva");
   out = out.replace(/\/en\/search\?q=st%C3%A1rnut%C3%AD(?:&amp;|&)z=vlv/gi, "/en/rubrika/starnuti");
@@ -279,23 +428,12 @@ function fixVlvArticleChrome(html, localeHint) {
     /(<nav class="vlv-desks"[^>]*>[\s\S]*?)href="#vlv-news"/i,
     '$1href="/' + (locale === "en" ? "en" : "cs") + '/rubrika/aktuality"'
   );
-  // Home desk chips predate Výživa/Nutrition — inject after Jídlo/Food when missing.
-  if (!/\/(?:cs|en)\/rubrika\/vyziva/.test(out) && /class="vlv-desks"/.test(out)) {
-    if (locale === "en") {
-      out = out.replace(
-        /(<a href="\/en\/rubrika\/jidlo">Food<\/a><\/li>)/i,
-        '$1<li><a href="/en/rubrika/vyziva">Nutrition</a></li>'
-      );
-    } else {
-      out = out.replace(
-        /(<a href="\/cs\/rubrika\/jidlo">Jídlo<\/a><\/li>)/i,
-        '$1<li><a href="/cs/rubrika/vyziva">Výživa</a></li>'
-      );
-    }
-  }
-  out = addVlvDownloadNavLink(out, locale);
+  out = mergeFoodNutritionDesks(out, locale);
+  out = rewriteAudienceBadges(out, locale);
+  out = softenMediaPlayers(out, locale);
+  out = addVlvDownloadNavLink(out, locale, env);
   out = out.replace(/home-host-outage-2026-12-05/g, "home-host-2026-12-05");
-  // Evergreen lifestyle pack 404s on live VLV — remap to live issue articles.
+  // Evergreen lifestyle pack — remap dead shells; keep Mediterranean plate on its own slug.
   out = out.replace(
     /\/cs\/article\/verejnost-zivotni-styl-2026-09-03-cs-spanek-rezim-hygiena/g,
     "/cs/article/vlv-spanek-nocni-astma-nove-moznosti-ale-zadne-zazraky"
@@ -313,10 +451,6 @@ function fixVlvArticleChrome(html, localeHint) {
     "/cs/article/verejnost-prevence-2026-09-07-sezonni-unava-na-podzim-svetlo-pohyb-a-dusevni-pohoda-prakticky-cesky-pruvodce"
   );
   out = out.replace(
-    /\/cs\/article\/verejnost-zivotni-styl-2026-09-03-cs-vyziva-stredomorsky-talir/g,
-    "/cs/article/vlv-jidlo-data-pro-zdravi-who-nastroj"
-  );
-  out = out.replace(
     /\/cs\/article\/verejnost-zivotni-styl-2026-09-03-cs-stres-odolnost-spanek/g,
     "/cs/article/verejnost-rozhovory-2026-09-10-kdyz-se-starsi-rodina-stara-o-dusevni-zdravi-rozhovor-s-pecovatelkou-a-aktualni-"
   );
@@ -324,15 +458,10 @@ function fixVlvArticleChrome(html, localeHint) {
     /\/cs\/article\/verejnost-zivotni-styl-2026-09-03-cs-glp1-odmena-alkohol/g,
     "/cs/article/verejnost-prevence-2026-09-07-sezonni-unava-na-podzim-svetlo-pohyb-a-dusevni-pohoda-prakticky-cesky-pruvodce"
   );
-  const footer = vlvChromeFooter(locale);
-  if (/<footer\b/i.test(out)) {
-    out = out.replace(/<footer\b[\s\S]*?<\/footer>/gi, footer);
-  } else if (/<\/body>/i.test(out)) {
-    out = out.replace(/<\/body>/i, `${footer}</body>`);
-  }
-  return out;
+  out = injectNutritionDiaryCta(out, locale, diary);
+  return collapseDuplicateFooters(out, vlvChromeFooter(locale));
 }
-function page(title, body, locale = "cs") {
+function page(title, body, locale = "cs", env) {
   const lang = locale === "en" ? "en" : "cs";
   return new Response(
     `<!doctype html><html lang="${lang}"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title} | ViaLongeVita</title>
@@ -340,15 +469,24 @@ function page(title, body, locale = "cs") {
 <style>
 body{margin:0;background:#f6f1e7;color:#1c140c;font:18px/1.5 Georgia,serif}
 ${VLV_CHROME_CSS}
-main{max-width:28rem;margin:auto;padding:2.5rem 1.25rem}
+main{max-width:42rem;margin:auto;padding:2.5rem 1.25rem}
 a{color:#1c140c} label{display:block;margin:1rem 0 .35rem;font:600 .9rem/1.3 system-ui,sans-serif}
 input{width:100%;box-sizing:border-box;padding:.75rem .8rem;border:1px solid #d9cbb6;background:#fffdf8;font:1rem/1.3 Georgia,serif}
 button,.btn{display:inline-block;margin-top:1rem;background:#1c140c;color:#fbf7ef;border:0;padding:.85rem 1.1rem;font:700 .95rem/1.2 system-ui,sans-serif;text-decoration:none;cursor:pointer}
 .muted{font:.85rem/1.45 system-ui,sans-serif;color:#5c4d3a}
 .err{margin:0 0 1rem;padding:.7rem .85rem;background:#f8e8e4;border-left:3px solid #8a3b2f}
 .ok{margin:0 0 1rem;padding:.7rem .85rem;background:#f3ecdf;border-left:3px solid #8a6a2f}
+.vlv-sub-value{margin:1.1rem 0;padding:0;list-style:none}
+.vlv-sub-value li{margin:.45rem 0;padding-left:1.1rem;position:relative;font:.95rem/1.45 Georgia,serif}
+.vlv-sub-value li:before{content:"";position:absolute;left:0;top:.55rem;width:.45rem;height:.45rem;border-radius:50%;background:#C5B386}
+.vlv-sub-previews{display:grid;gap:1rem;margin:1.35rem 0 1.1rem;grid-template-columns:1fr}
+@media (min-width:640px){.vlv-sub-previews{grid-template-columns:1fr 1fr}}
+.vlv-sub-card{display:flex;flex-direction:column;gap:.45rem;padding:.75rem;border:1px solid rgba(28,20,12,.14);background:#fffdf8;text-decoration:none;color:inherit}
+.vlv-sub-card img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;background:#e8e0d2}
+.vlv-sub-card strong{font:700 .95rem/1.25 Georgia,serif}
+.vlv-sub-card span{font:.82rem/1.4 system-ui,sans-serif;color:#5c4d3a}
 </style>
-<body>${vlvChromeHeader(lang)}<main data-vlv-subscribe="1">${body}</main>${vlvChromeFooter(lang)}</body></html>`,
+<body>${vlvChromeHeader(lang, env)}<main data-vlv-subscribe="1">${body}</main>${vlvChromeFooter(lang)}</body></html>`,
     { status: 200, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } }
   );
 }
@@ -718,21 +856,35 @@ function safeProtocolNext(raw, locale) {
 }
 
 /** Lightweight subscribe shell — avoids MagAZINE OpenNext 1101/1102 + broken V27 CTAs. */
-function subscribePage(locale) {
+function subscribePage(locale, env) {
   const cs = locale !== "en";
   const month = `/api/vlv/checkout?locale=${locale}&interval=month&next=/${locale}/predplatne`;
   const year = `/api/vlv/checkout?locale=${locale}&interval=year&next=/${locale}/predplatne`;
   const login = `/${locale}/prihlaseni?next=/${locale}`;
+  const diary = diaryUrl(env);
+  const protoImg = "/assets/vialongevita/protocols/exercises/female/bridge-1.jpg";
+  const diaryImg = "/assets/vialongevita/diary-preview.svg";
   return page(
     cs ? "Předplatné Redakce" : "Editorial subscription",
     `<h1>${cs ? "Předplatné Redakce" : "Editorial subscription"}</h1>
 <p>${cs ? "Začátek každého článku (asi 25 %) je zdarma. Celé čtení otevře předplatné na vašem e-mailu (max. 2 zařízení), nebo jeden článek." : "About 25 % of each story is free. Full reading opens with a subscription on your e-mail (max 2 devices), or one article."}</p>
 <p class="ok"><strong>${cs ? "25 Kč" : "€1"}</strong> ${cs ? "měsíčně" : "a month"} · ${cs ? "nebo 250 Kč ročně" : "or €10 a year"}</p>
+<ul class="vlv-sub-value">
+<li>${cs ? "Protokoly krok za krokem — pohyb a návyky s obrázky." : "Step-by-step protocols — movement and habits with figures."}</li>
+<li>${cs ? "Plný jídelní deník (PRO) — zápis talíře, makra a skóre dne." : "Full food diary (PRO) — plate logging, macros, and daily score."}</li>
+<li>${cs ? "Celé texty čísla na max. 2 zařízeních." : "Full magazine reading on up to 2 devices."}</li>
+</ul>
+<div class="vlv-sub-previews" aria-label="${cs ? "Náhled hodnoty" : "Value preview"}">
+<a class="vlv-sub-card" href="/${locale}/vialongevita/protokoly"><img src="${protoImg}" alt="" width="480" height="360" loading="lazy"/><strong>${cs ? "Náhled protokolu" : "Protocol preview"}</strong><span>${cs ? "Cviky a denní plán v Návodu na dlouhověkost." : "Exercises and daily plan in the longevity guide."}</span></a>
+<a class="vlv-sub-card" href="${diary}" target="_blank" rel="noopener noreferrer"><img src="${diaryImg}" alt="" width="480" height="360" loading="lazy"/><strong>${cs ? "Náhled jídelního deníku" : "Food diary preview"}</strong><span>${cs ? "Redakce odemyká plný deník (PRO) vedle časopisu." : "Desk unlocks the full diary (PRO) beside the magazine."}</span></a>
+</div>
 <p><a class="btn" href="${year}">${cs ? "Předplatit Redakci — 250 Kč / rok" : "Subscribe — €10 / year"}</a></p>
 <p><a class="btn" href="${month}" style="background:#fffdf8;color:#1c140c;border:1px solid #1c140c">${cs ? "Předplatit Redakci — 25 Kč / měsíc" : "Subscribe — €1 / month"}</a></p>
+<p class="muted">${cs ? "Ceny Redakce zůstávají 25 Kč / měsíc a 250 Kč / rok." : "Desk prices stay at €1 / month and €10 / year."}</p>
 <p class="muted">${cs ? "Platba přes Stripe. Po zaplacení nastavíte heslo k e-mailu z pokladny." : "Paid via Stripe. After payment you set a password for the checkout e-mail."}</p>
-<p class="muted"><a href="${login}">${cs ? "Už mám předplatné — přihlásit se" : "I already subscribe — sign in"}</a> · <a href="/${locale}">${cs ? "Zpět na časopis" : "Back to magazine"}</a></p>`,
-    locale
+<p class="muted"><a href="${login}">${cs ? "Už mám předplatné — přihlásit se" : "I already subscribe — sign in"}</a> · <a href="/${locale}">${cs ? "Zpět na časopis" : "Back to magazine"}</a> · <a href="${diary}" target="_blank" rel="noopener noreferrer">${cs ? "Jídelní deník" : "Food diary"}</a></p>`,
+    locale,
+    env
   );
 }
 
@@ -2834,8 +2986,8 @@ const LEGAL_REDIRECTS = {
 const VLV_DESKS = [
   { slug: "spanek", cs: "Spánek", en: "Sleep", words: "spanek spat sleep noc night insomnie" },
   { slug: "pohyb", cs: "Pohyb", en: "Movement", words: "pohyb cviceni sport movement exercise fitness chuze" },
-  { slug: "jidlo", cs: "Jídlo", en: "Food", words: "jidlo strava food diet jist" },
-  { slug: "vyziva", cs: "Výživa", en: "Nutrition", words: "vyziva nutrition protein vitamin" },
+  // Jídlo + Výživa merged into one reader-facing desk (Výživa / Nutrition).
+  { slug: "vyziva", cs: "Výživa", en: "Nutrition", words: "vyziva nutrition protein vitamin jidlo strava food diet jist talir" },
   { slug: "starnuti", cs: "Zdravé stárnutí", en: "Healthy aging", words: "starnuti dlouhovekost longevity aging ageing healthspan senior" },
   { slug: "prevence", cs: "Prevence", en: "Prevention", words: "prevence prevention screening" },
   { slug: "aktuality", cs: "Aktuality", en: "News", words: "aktuality novinky news" },
@@ -2862,11 +3014,18 @@ async function serveSearchPage(request, env, path) {
   const cs = lang === "cs";
   const url = new URL(request.url);
   const q = String(url.searchParams.get("q") || "").trim().slice(0, 80);
-  const shells = [cs ? "/_vlv/cs/clanky.html" : "/_vlv/en/articles.html", ...VLV_DESKS.map((d) => `/_vlv/${lang}/rubrika-${d.slug}.html`)];
+  const shells = [
+    cs ? "/_vlv/cs/clanky.html" : "/_vlv/en/articles.html",
+    ...VLV_DESKS.map((d) => `/_vlv/${lang}/rubrika-${d.slug}.html`),
+    `/_vlv/${lang}/rubrika-jidlo.html`, // merged into Výživa; still index the old shell
+  ];
   const pages = await Promise.all(shells.map((s) => fetchStaticHtml(env, s)));
   const items = new Map();
+  const vyzivaDesk = VLV_DESKS.find((d) => d.slug === "vyziva");
   pages.forEach((html, i) => {
-    const desk = i === 0 ? null : VLV_DESKS[i - 1];
+    let desk = null;
+    if (i > 0 && i <= VLV_DESKS.length) desk = VLV_DESKS[i - 1];
+    else if (i > VLV_DESKS.length) desk = vyzivaDesk; // legacy jidlo shell → Výživa
     for (const m of String(html || "").matchAll(/<a href="(\/(?:cs|en)\/article\/[^"#?]+)"[^>]*>[\s\S]*?<h[23][^>]*>([\s\S]*?)<\/h[23]>/g)) {
       const title = m[2].replace(/<[^>]+>/g, "").trim();
       const item = items.get(m[1]) || { href: m[1], title, desks: [] };
@@ -2919,7 +3078,7 @@ body{margin:0;background:#f6f1e7;color:#1c140c;font:18px/1.55 Georgia,"Times New
     "x-vlv-static-overlay": "1",
   });
   if (request.method === "HEAD") return new Response(null, { status: 200, headers });
-  return new Response(addVlvDownloadNavLink(html, lang), { status: 200, headers });
+  return new Response(addVlvDownloadNavLink(html, lang, env), { status: 200, headers });
 }
 
 // /{lang}/vialongevita/<desk> only ever rendered the thin "Číslo se načítá" fallback on Free.
@@ -3171,7 +3330,7 @@ const vlvPayWorker = {
     // Native subscribe shell — do not proxy MagAZINE (V27 buttons + OpenNext 1101/1102).
     if ((request.method === "GET" || request.method === "HEAD") && (path === "/cs/predplatne" || path === "/en/predplatne")) {
       const locale = path.startsWith("/en") ? "en" : "cs";
-      const response = subscribePage(locale);
+      const response = subscribePage(locale, env);
       if (request.method === "HEAD") return new Response(null, { status: response.status, headers: response.headers });
       return response;
     }
@@ -3210,6 +3369,10 @@ const vlvPayWorker = {
     }
 
     // Rubrika desks — static VLV shells (topic hubs /aktualni-zpravy 500 on Free Workers).
+    if ((request.method === "GET" || request.method === "HEAD") && /^\/(cs|en|en-us)\/rubrika\/jidlo$/.test(path)) {
+      const lang = path.includes("/en") ? "en" : "cs";
+      return Response.redirect(`${ORIGIN}/${lang}/rubrika/vyziva`, 301);
+    }
     if ((request.method === "GET" || request.method === "HEAD") && isRubrikaPath(path)) {
       const rubrika = await serveRubrikaShell(request, env, path);
       if (rubrika) return rubrika;

@@ -2,6 +2,9 @@
   "name": "vialongevita-static",
   "main": "worker.js",
   "compatibility_date": "2026-08-10",
+  "vars": {
+    "DIARY_URL": "https://vialongevita-jidlo.pages.dev"
+  },
   "assets": {
     "directory": "./public",
     "binding": "ASSETS",

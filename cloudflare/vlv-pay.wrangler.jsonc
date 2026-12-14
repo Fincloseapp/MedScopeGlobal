@@ -2,6 +2,9 @@
   "name": "vialongevita-pay",
   "main": "vlv-pay.js",
   "compatibility_date": "2026-10-31",
+  "vars": {
+    "DIARY_URL": "https://vialongevita-jidlo.pages.dev"
+  },
   "compatibility_flags": [
     "nodejs_compat"
   ],
