@@ -194,6 +194,8 @@ function stripeKeyMode(secret) {
   return "unknown";
 }
 
+const TRIAL_DAYS = 3;
+/** Magazine PRO — one CZK price everywhere (CS + EN). */
 const PLANS = {
   cs: {
     article: {
@@ -204,49 +206,53 @@ const PLANS = {
       product: "article-once",
     },
     month: {
-      amount: 2500,
+      amount: 19900,
       currency: "czk",
       mode: "subscription",
       interval: "month",
-      name: "ViaLongeVita Redakce měsíčně",
+      name: "ViaLongeVita PRO měsíčně",
       product: "public-month",
       maxAge: MONTH_MAX_AGE,
+      trialDays: TRIAL_DAYS,
     },
     year: {
-      amount: 25000,
+      amount: 149000,
       currency: "czk",
       mode: "subscription",
       interval: "year",
-      name: "ViaLongeVita Redakce ročně",
+      name: "ViaLongeVita PRO ročně",
       product: "public-year",
       maxAge: YEAR_MAX_AGE,
+      trialDays: TRIAL_DAYS,
     },
   },
   en: {
     article: {
-      amount: 80,
-      currency: "eur",
+      amount: 2000,
+      currency: "czk",
       mode: "payment",
       name: "ViaLongeVita — one article",
       product: "article-once",
     },
     month: {
-      amount: 100,
-      currency: "eur",
+      amount: 19900,
+      currency: "czk",
       mode: "subscription",
       interval: "month",
-      name: "ViaLongeVita monthly",
+      name: "ViaLongeVita PRO monthly",
       product: "public-month",
       maxAge: MONTH_MAX_AGE,
+      trialDays: TRIAL_DAYS,
     },
     year: {
-      amount: 1000,
-      currency: "eur",
+      amount: 149000,
+      currency: "czk",
       mode: "subscription",
       interval: "year",
-      name: "ViaLongeVita yearly",
+      name: "ViaLongeVita PRO yearly",
       product: "public-year",
       maxAge: YEAR_MAX_AGE,
+      trialDays: TRIAL_DAYS,
     },
   },
 };
@@ -524,9 +530,27 @@ function safeNext(raw, fallback) {
     return path.replace(/\/clanek\//, "/article/");
   }
   if (/^\/(cs|en)\/predplatne$/.test(path)) return path;
+  if (/^\/(cs|en)\/vialongevita\/protokoly\/?$/.test(path)) return path.replace(/\/$/, "") || path;
   if (/^\/(cs|en)\/(prihlaseni|ucet|login|account|zapomenute-heslo|nove-heslo|forgot-password|new-password)$/.test(path)) return path;
   if (path === "/cs" || path === "/en") return path;
   return fallback;
+}
+
+/** Stripe Checkout OK for paid one-shots and carded trials (no_payment_required). */
+function checkoutSessionOk(json) {
+  const pay = String(json?.payment_status || "");
+  return pay === "paid" || pay === "no_payment_required" || json?.status === "complete";
+}
+
+/**
+ * After PRO checkout / password: unlocked article or protocol, else food diary
+ * on jidlo.vialongevita.com (never the magazine apex).
+ */
+function proContinueLocation(next, locale, env) {
+  const path = safeNext(next, `/${locale}`);
+  if (articlePath(path)) return `${ORIGIN}${path}?cteno=1`;
+  if (/^\/(cs|en)\/vialongevita\/protokoly\/?$/.test(path)) return `${ORIGIN}${path.replace(/\/$/, "")}`;
+  return diaryUrl(env);
 }
 
 function articlePath(pathname) {
@@ -627,7 +651,10 @@ async function stripePeriodEnd(env, subscriptionId, fallback) {
       headers: { authorization: `Bearer ${secret}` },
     });
     const json = await res.json().catch(() => ({}));
-    const end = Number(json.current_period_end || 0);
+    const periodEnd = Number(json.current_period_end || 0);
+    const trialEnd = Number(json.trial_end || 0);
+    // During trial, keep PRO through trial_end; after conversion, current_period_end wins.
+    const end = Math.max(periodEnd, trialEnd);
     return Number.isFinite(end) && end > 0 ? end : fallback;
   } catch {
     return fallback;
@@ -683,6 +710,10 @@ function subscriptionActive(account) {
     return withinPeriod;
   }
   if (account.subStatus === "unpaid" || account.subStatus === "past_due") return false;
+  // trialing and active both keep PRO while periodEnd / trial_end is ahead.
+  if (account.subStatus === "trialing" || account.subStatus === "active" || !account.subStatus) {
+    return withinPeriod;
+  }
   return withinPeriod;
 }
 
@@ -774,12 +805,13 @@ async function grantFromStripeSession(env, session) {
       account.articles = [...set];
     }
   } else {
-    const maxAge = interval === "year" ? YEAR_MAX_AGE : MONTH_MAX_AGE;
     account.kind = "subscription";
     account.interval = interval === "year" ? "year" : "month";
-    account.subStatus = "active";
+    // Carded trial starts as trialing; invoice.paid / subscription.updated → active. Both keep PRO.
+    const payStatus = String(session.payment_status || "");
+    account.subStatus = payStatus === "paid" ? "active" : "trialing";
     account.stripeSubscriptionId = typeof session.subscription === "string" ? session.subscription : account.stripeSubscriptionId || null;
-    const fallbackEnd = Math.floor(Date.now() / 1000) + maxAge;
+    const fallbackEnd = Math.floor(Date.now() / 1000) + Math.max(TRIAL_DAYS, 1) * 86400;
     account.periodEnd = await stripePeriodEnd(env, account.stripeSubscriptionId, fallbackEnd);
     account.protocolUnlockUntil = account.periodEnd;
     account.habitDiaryUnlockUntil = account.periodEnd;
@@ -874,24 +906,25 @@ function subscribePage(locale, env) {
   const protoImg = "/assets/vialongevita/protocols/exercises/female/bridge-1.jpg";
   const diaryImg = "/assets/vialongevita/diary-preview.svg";
   return page(
-    cs ? "Předplatné Redakce" : "Editorial subscription",
-    `<h1>${cs ? "Předplatné Redakce" : "Editorial subscription"}</h1>
-<p>${cs ? "Začátek každého článku (asi 25 %) je zdarma. Celé čtení otevře předplatné na vašem e-mailu (max. 2 zařízení), nebo jeden článek." : "About 25 % of each story is free. Full reading opens with a subscription on your e-mail (max 2 devices), or one article."}</p>
-<p class="ok"><strong>${cs ? "25 Kč" : "€1"}</strong> ${cs ? "měsíčně" : "a month"} · ${cs ? "nebo 250 Kč ročně" : "or €10 a year"}</p>
+    cs ? "ViaLongeVita PRO" : "ViaLongeVita PRO",
+    `<h1>${cs ? "ViaLongeVita PRO" : "ViaLongeVita PRO"}</h1>
+<p>${cs ? "Úvod, problém a základní fakta v článcích zůstávají zdarma. Praktická část (protokol, dávkování, checklist, jídelníček) se odemkne s PRO — včetně jídelního deníku." : "Intro, problem, and basic facts stay free. The practical part (protocol, dosing, checklist, meal plan) unlocks with PRO — including the food diary."}</p>
+<p class="ok"><strong>${cs ? "3 dny zdarma" : "3 days free"}</strong> · ${cs ? "pak" : "then"} <strong>199 Kč</strong> ${cs ? "měsíčně" : "/ month"} · ${cs ? "nebo" : "or"} <strong>1&nbsp;490 Kč</strong> ${cs ? "ročně" : "/ year"}</p>
+<p class="ok" style="border-color:#8a6a2f"><strong>${cs ? "Roční tarif" : "Yearly plan"}</strong> — ${cs ? "ušetříte skoro 900 Kč oproti měsíční platbě." : "saves almost 900 CZK versus paying monthly."}</p>
 <ul class="vlv-sub-value">
-<li>${cs ? "Protokoly krok za krokem — pohyb a návyky s obrázky." : "Step-by-step protocols — movement and habits with figures."}</li>
-<li>${cs ? "Plný jídelní deník (PRO) — zápis talíře, makra a skóre dne." : "Full food diary (PRO) — plate logging, macros, and daily score."}</li>
-<li>${cs ? "Celé texty čísla na max. 2 zařízeních." : "Full magazine reading on up to 2 devices."}</li>
+<li>${cs ? "Celé praktické části článků a protokoly krok za krokem." : "Full practical article sections and step-by-step protocols."}</li>
+<li>${cs ? "Jídelní deník PRO — zápis talíře, makra a skóre dne." : "PRO food diary — plate logging, macros, and daily score."}</li>
+<li>${cs ? "Zrušení v zákaznickém portálu před koncem zkušební doby i později." : "Cancel in the customer portal before the trial ends, or later."}</li>
 </ul>
 <div class="vlv-sub-previews" aria-label="${cs ? "Náhled hodnoty" : "Value preview"}">
 <a class="vlv-sub-card" href="/${locale}/vialongevita/protokoly"><img src="${protoImg}" alt="" width="480" height="360" loading="lazy"/><strong>${cs ? "Náhled protokolu" : "Protocol preview"}</strong><span>${cs ? "Cviky a denní plán v Návodu na dlouhověkost." : "Exercises and daily plan in the longevity guide."}</span></a>
-<a class="vlv-sub-card" href="${diary}" target="_blank" rel="noopener noreferrer"><img src="${diaryImg}" alt="" width="480" height="360" loading="lazy"/><strong>${cs ? "Náhled jídelního deníku" : "Food diary preview"}</strong><span>${cs ? "Redakce odemyká plný deník (PRO) vedle časopisu." : "Desk unlocks the full diary (PRO) beside the magazine."}</span></a>
+<a class="vlv-sub-card" href="${diary}" target="_blank" rel="noopener noreferrer"><img src="${diaryImg}" alt="" width="480" height="360" loading="lazy"/><strong>${cs ? "Náhled jídelního deníku" : "Food diary preview"}</strong><span>${cs ? "PRO odemyká plný deník vedle časopisu." : "PRO unlocks the full diary beside the magazine."}</span></a>
 </div>
-<p><a class="btn" href="${year}">${cs ? "Předplatit Redakci — 250 Kč / rok" : "Subscribe — €10 / year"}</a></p>
-<p><a class="btn" href="${month}" style="background:#fffdf8;color:#1c140c;border:1px solid #1c140c">${cs ? "Předplatit Redakci — 25 Kč / měsíc" : "Subscribe — €1 / month"}</a></p>
-<p class="muted">${cs ? "Ceny Redakce zůstávají 25 Kč / měsíc a 250 Kč / rok." : "Desk prices stay at €1 / month and €10 / year."}</p>
-<p class="muted">${cs ? "Platba přes Stripe. Po zaplacení nastavíte heslo k e-mailu z pokladny." : "Paid via Stripe. After payment you set a password for the checkout e-mail."}</p>
-<p class="muted"><a href="${login}">${cs ? "Už mám předplatné — přihlásit se" : "I already subscribe — sign in"}</a> · <a href="/${locale}">${cs ? "Zpět na časopis" : "Back to magazine"}</a> · <a href="${diary}" target="_blank" rel="noopener noreferrer">${cs ? "Jídelní deník" : "Food diary"}</a></p>`,
+<p><a class="btn" href="${year}">${cs ? "PRO ročně — 1 490 Kč (ušetříte ~900 Kč)" : "PRO yearly — 1,490 CZK (save ~900 CZK)"}</a></p>
+<p><a class="btn" href="${month}" style="background:#fffdf8;color:#1c140c;border:1px solid #1c140c">${cs ? "PRO měsíčně — 199 Kč po 3 dnech zdarma" : "PRO monthly — 199 CZK after 3 free days"}</a></p>
+<p class="muted">${cs ? "Jedna cena všude: 3 dny zdarma, pak 199 Kč / měsíc nebo 1 490 Kč / rok. Kartu zadáte hned; zkušební dobu i předplatné zrušíte v zákaznickém portálu." : "One price everywhere: 3 days free, then 199 CZK / month or 1,490 CZK / year. Card required up front; cancel the trial or subscription in the customer portal."}</p>
+<p class="muted">${cs ? "Platba přes Stripe (CZK). Po pokladně nastavíte heslo a otevřete deník nebo odemčený protokol." : "Paid via Stripe (CZK). After checkout you set a password and open the diary or unlocked protocol."}</p>
+<p class="muted"><a href="${login}">${cs ? "Už mám PRO — přihlásit se" : "I already have PRO — sign in"}</a> · <a href="/${locale}">${cs ? "Zpět na časopis" : "Back to magazine"}</a> · <a href="${diary}" target="_blank" rel="noopener noreferrer">${cs ? "Jídelní deník" : "Food diary"}</a></p>`,
     locale,
     env
   );
@@ -1114,11 +1147,15 @@ async function checkout(request, env) {
     }
   }
   if (plan.mode === "subscription") {
+    // Require a card up front; 3-day trial then 199 / 1490 CZK.
+    body.set("payment_method_collection", "always");
+    body.set("subscription_data[trial_period_days]", String(plan.trialDays || TRIAL_DAYS));
     body.set("subscription_data[metadata][product_id]", plan.product);
     body.set("subscription_data[metadata][kind]", "subscription");
     body.set("subscription_data[metadata][source]", "vialongevita");
     body.set("subscription_data[metadata][locale]", locale);
     body.set("subscription_data[metadata][interval]", plan.interval);
+    body.set("subscription_data[metadata][product]", "vlv_pro");
     body.set("subscription_data[metadata][v27_checkout]", "false");
     if (userId) body.set("subscription_data[metadata][userId]", userId);
     if (userId) body.set("subscription_data[metadata][payer_email]", userId);
@@ -1175,7 +1212,9 @@ async function applySubscriptionObject(env, obj, { forceCancel = false } = {}) {
   let account = email ? await getAccount(env, email) : null;
   if (!account && customerId) account = await getAccountByCustomerId(env, customerId);
   if (!account) return null;
-  const end = obj.current_period_end ? Number(obj.current_period_end) : Number(account.periodEnd || 0);
+  const periodEnd = obj.current_period_end ? Number(obj.current_period_end) : 0;
+  const trialEnd = obj.trial_end ? Number(obj.trial_end) : 0;
+  const end = Math.max(periodEnd, trialEnd);
   if (Number.isFinite(end) && end > 0) {
     account.periodEnd = end;
     account.protocolUnlockUntil = end;
@@ -1183,10 +1222,13 @@ async function applySubscriptionObject(env, obj, { forceCancel = false } = {}) {
   }
   if (forceCancel || obj.status === "canceled" || obj.cancel_at_period_end) {
     account.subStatus = forceCancel || obj.status === "canceled" ? "canceled" : "canceling";
-    // Keep periodEnd — access ends when the paid period ends.
+    // Keep periodEnd — access ends when the paid / trial period ends.
   } else if (obj.status === "unpaid" || obj.status === "past_due") {
     account.subStatus = obj.status;
-  } else if (obj.status === "active" || obj.status === "trialing") {
+  } else if (obj.status === "trialing") {
+    // Keep PRO through the trial; do not drop at trial_will_end.
+    account.subStatus = "trialing";
+  } else if (obj.status === "active") {
     account.subStatus = "active";
   }
   if (customerId) account.stripeCustomerId = customerId;
@@ -1217,7 +1259,11 @@ async function stripeWebhook(request, env) {
     }
     if (event?.type === "customer.subscription.deleted" && obj) {
       await applySubscriptionObject(env, obj, { forceCancel: true });
-    } else if (event?.type === "customer.subscription.updated" && obj) {
+    } else if (
+      (event?.type === "customer.subscription.updated" || event?.type === "customer.subscription.trial_will_end") &&
+      obj
+    ) {
+      // trial_will_end: refresh dates only — never revoke PRO at the trial boundary.
       await applySubscriptionObject(env, obj);
     }
     if ((event?.type === "invoice.paid" || event?.type === "invoice.payment_failed") && obj) {
@@ -1227,6 +1273,7 @@ async function stripeWebhook(request, env) {
       if (!account && obj.customer_email) account = await getAccount(env, normEmail(obj.customer_email));
       if (account) {
         if (event.type === "invoice.paid") {
+          // Trial conversion or renewal — keep / promote PRO access.
           account.subStatus = "active";
           if (subId) {
             account.stripeSubscriptionId = subId;
@@ -1263,25 +1310,33 @@ async function paidReturn(request, env) {
   } catch {
     return Response.redirect(`${ORIGIN}${next}`, 302);
   }
-  const paidOk = json.payment_status === "paid" || json.status === "complete";
+  const paidOk = checkoutSessionOk(json);
   if (!res.ok || !paidOk || json.metadata?.source !== "vialongevita") {
     return Response.redirect(`${ORIGIN}${next}`, 302);
   }
   const account = await grantFromStripeSession(env, json);
   const locale = String(json.metadata?.locale || "cs").startsWith("en") ? "en" : "cs";
-  const dest = new URL(`${ORIGIN}/${locale}/ucet`);
-  dest.searchParams.set("session_id", sessionId);
-  dest.searchParams.set("next", next);
-  if (account?.passHash) {
-    dest.searchParams.set("ready", "1");
-  }
-  const headers = { location: dest.toString(), "cache-control": "no-store" };
-  if (account && String(json.metadata?.kind || "") !== "article") {
+  const kind = String(json.metadata?.kind || "");
+  const headers = { "cache-control": "no-store" };
+  if (account && kind !== "article") {
     const expMs = Number(account.periodEnd || 0) * 1000;
     const token = await signProtocolPassUntil(env, "proAnnual", expMs);
     const cookie = protocolPassSetCookie(token);
     if (cookie) headers["set-cookie"] = cookie;
   }
+  // Returning PRO readers: unlocked article/protocol, else first meal in the diary.
+  if (account?.passHash && kind !== "article") {
+    headers.location = proContinueLocation(next, locale, env);
+    return new Response(null, { status: 303, headers });
+  }
+  if (account?.passHash && kind === "article") {
+    headers.location = `${ORIGIN}${next}?cteno=1`;
+    return new Response(null, { status: 303, headers });
+  }
+  const dest = new URL(`${ORIGIN}/${locale}/ucet`);
+  dest.searchParams.set("session_id", sessionId);
+  dest.searchParams.set("next", next);
+  headers.location = dest.toString();
   return new Response(null, { status: 303, headers });
 }
 
@@ -1341,8 +1396,18 @@ async function stripeHealth(env) {
     accountId: null,
     portal: { activeConfigs: 0, cancelAtPeriodEnd: false },
     plans: {
-      cs: { month: PLANS.cs.month.amount, year: PLANS.cs.year.amount, currency: PLANS.cs.month.currency },
-      en: { month: PLANS.en.month.amount, year: PLANS.en.year.amount, currency: PLANS.en.month.currency },
+      cs: {
+        month: PLANS.cs.month.amount,
+        year: PLANS.cs.year.amount,
+        currency: PLANS.cs.month.currency,
+        trialDays: TRIAL_DAYS,
+      },
+      en: {
+        month: PLANS.en.month.amount,
+        year: PLANS.en.year.amount,
+        currency: PLANS.en.month.currency,
+        trialDays: TRIAL_DAYS,
+      },
     },
   };
   if (!secret) {
@@ -1408,7 +1473,7 @@ async function accountPage(request, env) {
       headers: { authorization: `Bearer ${secret}` },
     });
     const json = await res.json().catch(() => ({}));
-    const paidOk = json.payment_status === "paid" || json.status === "complete";
+    const paidOk = checkoutSessionOk(json);
     if (!res.ok || !paidOk || json.metadata?.source !== "vialongevita") {
       return shell(locale, "ViaLongeVita", `<div class="err">${cs ? "Platbu se nepodařilo ověřit." : "Could not verify payment."}</div>`);
     }
@@ -1418,14 +1483,15 @@ async function accountPage(request, env) {
     }
     await setPassword(account, password);
     const sess = await createSession(env, account, request);
-    const dest = new URL(`${ORIGIN}${nxt}`);
-    dest.searchParams.set("cteno", "1");
+    const kind = String(json.metadata?.kind || "");
+    const location =
+      kind === "article" ? `${ORIGIN}${nxt}${nxt.includes("?") ? "&" : "?"}cteno=1` : proContinueLocation(nxt, locale, env);
     const headers = new Headers({
-      location: dest.toString(),
+      location,
       "cache-control": "no-store",
     });
     headers.append("set-cookie", sessionCookie(sess.id, sess.exp));
-    if (protocolUnlockActive(account)) {
+    if (protocolUnlockActive(account) || subscriptionActive(account)) {
       const expMs = Number(account.protocolUnlockUntil || account.periodEnd || 0) * 1000;
       const token = await signProtocolPassUntil(env, "proAnnual", expMs);
       const passCookie = protocolPassSetCookie(token);
@@ -1447,11 +1513,23 @@ async function accountPage(request, env) {
         cs ? "Účet Redakce" : "Desk account",
         `<h1>${cs ? "Účet Redakce" : "Desk account"}</h1>
 <div class="ok">${escHtml(live.account.email)}</div>
-<p>${cs ? "Stav:" : "Status:"} <strong>${active ? (cs ? "aktivní" : "active") : (cs ? "neaktivní" : "inactive")}</strong>
+<p>${cs ? "Stav:" : "Status:"} <strong>${
+          !active
+            ? cs
+              ? "neaktivní"
+              : "inactive"
+            : live.account.subStatus === "trialing"
+              ? cs
+                ? "zkušební doba (PRO)"
+                : "trialing (PRO)"
+              : cs
+                ? "aktivní (PRO)"
+                : "active (PRO)"
+        }</strong>
  · ${cs ? "platí do" : "through"} ${endLabel}
  · ${cs ? "tarif" : "plan"} ${escHtml(live.account.interval || "—")}</p>
-<p>${cs ? "Předplatné odemyká celé články, pohybový protokol a deník návyků do konce zaplaceného období." : "Subscription unlocks full articles, the movement protocol, and the habit diary through the paid period."}</p>
-<p><a class="btn" href="${portal}">${cs ? "Spravovat / zrušit předplatné" : "Manage / cancel subscription"}</a></p>
+<p>${cs ? "PRO odemyká praktické části článků, protokoly a jídelní deník do konce období (včetně zkušební doby). Zkušební dobu i předplatné zrušíte v zákaznickém portálu." : "PRO unlocks practical article sections, protocols, and the food diary through the period (including the trial). Cancel the trial or subscription in the customer portal."}</p>
+<p><a class="btn" href="${portal}">${cs ? "Spravovat / zrušit v portálu" : "Manage / cancel in portal"}</a></p>
 <p class="muted"><a href="/${locale}/odhlasit">${cs ? "Odhlásit" : "Sign out"}</a> · <a href="/${locale}/predplatne">${cs ? "Tarify" : "Plans"}</a> · <a href="/${locale}/vialongevita/protokoly">${cs ? "Protokoly" : "Protocols"}</a></p>`
       );
     }
@@ -1469,7 +1547,7 @@ async function accountPage(request, env) {
     headers: { authorization: `Bearer ${secret}` },
   });
   const json = await res.json().catch(() => ({}));
-  const paidOk = json.payment_status === "paid" || json.status === "complete";
+  const paidOk = checkoutSessionOk(json);
   if (!res.ok || !paidOk || json.metadata?.source !== "vialongevita") {
     return shell(locale, "ViaLongeVita", `<div class="err">${cs ? "Platbu se nepodařilo ověřit." : "Could not verify payment."}</div>`);
   }
@@ -1477,19 +1555,20 @@ async function accountPage(request, env) {
   const account = await grantFromStripeSession(env, json);
   if (account?.passHash && url.searchParams.get("ready") === "1") {
     const sess = await createSession(env, account, request);
-    const dest = new URL(`${ORIGIN}${next}`);
-    dest.searchParams.set("cteno", "1");
+    const kind = String(json.metadata?.kind || "");
+    const location =
+      kind === "article" ? `${ORIGIN}${next}?cteno=1` : proContinueLocation(next, locale, env);
     return new Response(null, {
       status: 303,
-      headers: { location: dest.toString(), "set-cookie": sessionCookie(sess.id, sess.exp), "cache-control": "no-store" },
+      headers: { location, "set-cookie": sessionCookie(sess.id, sess.exp), "cache-control": "no-store" },
     });
   }
   return shell(
     locale,
     cs ? "Nastavit přístup" : "Set up access",
     `<h1>${cs ? "Nastavit přístup" : "Set up access"}</h1>
-<div class="ok">${cs ? "Platba je v pořádku." : "Payment confirmed."} ${email ? `<strong>${escHtml(email)}</strong>` : ""}</div>
-<p>${cs ? "Heslo platí jen pro tento e-mail z platby. Předplatné funguje na libovolném zařízení po přihlášení — nejvýše na 2 zařízeních najednou." : "This password belongs only to the e-mail from payment. Access works on any device after sign-in — at most 2 devices at once."}</p>
+<div class="ok">${cs ? "Platba je v pořádku — ViaLongeVita PRO je aktivní (včetně zkušební doby)." : "Payment confirmed — ViaLongeVita PRO is active (including the trial)."} ${email ? `<strong>${escHtml(email)}</strong>` : ""}</div>
+<p>${cs ? "Heslo platí jen pro tento e-mail z platby. Po nastavení otevřete odemčený protokol nebo jídelní deník. Zrušit jde v zákaznickém portálu ještě před koncem zkušební doby i později." : "This password belongs only to the e-mail from payment. After setup you open the unlocked protocol or food diary. Cancel in the customer portal before the trial ends, or later."}</p>
 <form method="post" action="/${locale}/ucet">
 <input type="hidden" name="session_id" value="${escHtml(sessionId)}">
 <input type="hidden" name="next" value="${escHtml(next)}">
@@ -1497,7 +1576,7 @@ async function accountPage(request, env) {
 <input type="password" name="password" minlength="8" required autocomplete="new-password">
 <label>${cs ? "Heslo znovu" : "Confirm password"}</label>
 <input type="password" name="password2" minlength="8" required autocomplete="new-password">
-<button type="submit">${cs ? "Uložit a číst dál" : "Save and continue reading"}</button>
+<button type="submit">${cs ? "Uložit a pokračovat" : "Save and continue"}</button>
 </form>
 <p class="muted">${cs ? "Platba přes Stripe. Vydavatel: Al Synaptica Research Institute s.r.o., IČO 06024963." : "Paid via Stripe. Publisher: Al Synaptica Research Institute s.r.o."}</p>`
   );
@@ -1736,9 +1815,10 @@ function buildMagazineMail({ kind, locale, email, interval, articlePath: art, is
   const login = cs ? `${ORIGIN}/cs/prihlaseni` : `${ORIGIN}/en/login`;
   const account = cs ? `${ORIGIN}/cs/ucet` : `${ORIGIN}/en/account`;
   const yearCta = cs ? `${ORIGIN}/api/vlv/checkout?locale=cs&interval=year&next=/cs` : `${ORIGIN}/api/vlv/checkout?locale=en&interval=year&next=/en`;
-  const monthPrice = cs ? "25 Kč" : "€1";
-  const yearPrice = cs ? "250 Kč" : "€10";
-  const articlePrice = cs ? "20 Kč" : "€0.80";
+  const monthPrice = "199 Kč";
+  const yearPrice = "1 490 Kč";
+  const articlePrice = cs ? "20 Kč" : "20 CZK";
+  const trialNote = cs ? "3 dny zdarma, pak" : "3 days free, then";
 
   let subject;
   let headline;
@@ -1751,15 +1831,15 @@ function buildMagazineMail({ kind, locale, email, interval, articlePath: art, is
     const yearly = interval === "year";
     subject = cs
       ? yearly
-        ? "Vaše roční Redakce ViaLongeVita je aktivní"
-        : "Vaše měsíční Redakce ViaLongeVita je aktivní"
+        ? "ViaLongeVita PRO roční je aktivní"
+        : "ViaLongeVita PRO měsíční je aktivní"
       : yearly
-        ? "Your ViaLongeVita yearly Desk is active"
-        : "Your ViaLongeVita monthly Desk is active";
-    headline = cs ? "Děkujeme — předplatné je hotové" : "Thank you — your subscription is live";
+        ? "Your ViaLongeVita PRO yearly plan is active"
+        : "Your ViaLongeVita PRO monthly plan is active";
+    headline = cs ? "Děkujeme — PRO je aktivní" : "Thank you — PRO is live";
     lead = cs
-      ? `Přístup je vázaný na e-mail <strong>${escHtml(email)}</strong>. Celé články čtete po přihlášení z libovolného zařízení (max. 2 najednou).`
-      : `Access is tied to <strong>${escHtml(email)}</strong>. Full articles open after sign-in on any device (max 2 at once).`;
+      ? `Přístup PRO (včetně zkušební doby) je vázaný na e-mail <strong>${escHtml(email)}</strong>. Odemkne praktické části článků, protokoly a jídelní deník. Zrušit jde v zákaznickém portálu.`
+      : `PRO access (including the trial) is tied to <strong>${escHtml(email)}</strong>. It unlocks practical article sections, protocols, and the food diary. Cancel in the customer portal.`;
     primaryHref = home;
     primaryLabel = cs ? "Otevřít aktuální číslo" : "Open the current issue";
     secondary = yearly
@@ -1767,8 +1847,8 @@ function buildMagazineMail({ kind, locale, email, interval, articlePath: art, is
         ? `<p style="font-size:.92rem;color:#5c4d3a">Roční plán šetří oproti měsíčnímu. Heslo nastavíte na <a href="${account}">účtu</a>; přihlášení: <a href="${login}">${login}</a>.</p>`
         : `<p style="font-size:.92rem;color:#5c4d3a">Yearly saves vs monthly. Set your password on your <a href="${account}">account</a>; sign-in: <a href="${login}">${login}</a>.</p>`
       : cs
-        ? `<p style="font-size:.92rem;color:#5c4d3a">Tip pro zisk i klid: roční Redakce za ${yearPrice} vyjde levněji. <a href="${yearCta}">Přepnout na rok</a> · účet: <a href="${account}">${account}</a></p>`
-        : `<p style="font-size:.92rem;color:#5c4d3a">Tip: yearly Desk (${yearPrice}) costs less over time. <a href="${yearCta}">Switch to yearly</a> · account: <a href="${account}">${account}</a></p>`;
+        ? `<p style="font-size:.92rem;color:#5c4d3a">Tip: roční PRO za ${yearPrice} ušetří skoro 900 Kč. <a href="${yearCta}">Přepnout na rok</a> · účet: <a href="${account}">${account}</a></p>`
+        : `<p style="font-size:.92rem;color:#5c4d3a">Tip: yearly PRO (${yearPrice}) saves almost 900 CZK. <a href="${yearCta}">Switch to yearly</a> · account: <a href="${account}">${account}</a></p>`;
   } else if (kind === "article") {
     const path = articlePath(art) || home;
     subject = cs ? "Článek ViaLongeVita je odemčený" : "Your ViaLongeVita article is unlocked";
@@ -1779,8 +1859,8 @@ function buildMagazineMail({ kind, locale, email, interval, articlePath: art, is
     primaryHref = `${ORIGIN}${path}`;
     primaryLabel = cs ? "Číst odemčený článek" : "Read the unlocked article";
     secondary = cs
-      ? `<p style="font-size:.92rem;color:#5c4d3a">Chcete celé číslo bez dalších 20 Kč za text? Redakce ${monthPrice}/měsíc nebo ${yearPrice}/rok. <a href="${sub}">Předplatné</a></p>`
-      : `<p style="font-size:.92rem;color:#5c4d3a">Want the full issue without per-article fees? Desk ${monthPrice}/mo or ${yearPrice}/yr. <a href="${sub}">Subscribe</a></p>`;
+      ? `<p style="font-size:.92rem;color:#5c4d3a">Chcete praktické části i jídelní deník? PRO: ${trialNote} ${monthPrice}/měsíc nebo ${yearPrice}/rok. <a href="${sub}">ViaLongeVita PRO</a></p>`
+      : `<p style="font-size:.92rem;color:#5c4d3a">Want practical sections and the food diary? PRO: ${trialNote} ${monthPrice}/mo or ${yearPrice}/yr. <a href="${sub}">ViaLongeVita PRO</a></p>`;
   } else if (kind === "issue" && issue) {
     subject = String(issue.subject || (cs ? "Nové číslo ViaLongeVita" : "New ViaLongeVita issue"));
     headline = String(issue.title || (cs ? "Nové číslo" : "New issue"));
@@ -1795,8 +1875,8 @@ function buildMagazineMail({ kind, locale, email, interval, articlePath: art, is
             (t) =>
               `<li style="margin:.35rem 0"><a href="${ORIGIN}/${cs ? "cs" : "en"}/article/${encodeURIComponent(t.slug || "")}">${escHtml(t.title || t.slug)}</a></li>`
           )
-          .join("")}</ol><p style="font-size:.92rem;color:#5c4d3a">${cs ? `Předplatné Redakce ${monthPrice}/měsíc odemyká celé texty.` : `Desk ${monthPrice}/mo unlocks full articles.`} <a href="${sub}">${cs ? "Předplatit" : "Subscribe"}</a></p>`
-      : `<p style="font-size:.92rem;color:#5c4d3a"><a href="${sub}">${cs ? "Předplatné Redakce" : "Desk subscription"}</a></p>`;
+          .join("")}</ol><p style="font-size:.92rem;color:#5c4d3a">${cs ? `ViaLongeVita PRO (${trialNote} ${monthPrice}/měsíc) odemyká praktické části a deník.` : `ViaLongeVita PRO (${trialNote} ${monthPrice}/mo) unlocks practical sections and the diary.`} <a href="${sub}">${cs ? "Aktivovat PRO" : "Activate PRO"}</a></p>`
+      : `<p style="font-size:.92rem;color:#5c4d3a"><a href="${sub}">${cs ? "ViaLongeVita PRO" : "ViaLongeVita PRO"}</a></p>`;
   } else {
     subject = cs ? "Váš průvodce ViaLongeVita je připravený" : "Your ViaLongeVita guide is ready";
     headline = cs ? "Děkujeme za zájem o Redakci" : "Thanks for joining the Desk list";
@@ -1806,8 +1886,8 @@ function buildMagazineMail({ kind, locale, email, interval, articlePath: art, is
     primaryHref = guide;
     primaryLabel = cs ? "Otevřít průvodce" : "Open the guide";
     secondary = cs
-      ? `<p style="font-size:.92rem;color:#5c4d3a">Když chcete jít dál: Předplatné Redakce ${monthPrice}/měsíc nebo ${yearPrice}/rok odemyká celé články a protokol. <a href="${sub}">Aktivovat předplatné</a></p>`
-      : `<p style="font-size:.92rem;color:#5c4d3a">Go further: Desk ${monthPrice}/mo or ${yearPrice}/yr unlocks full articles and the protocol. <a href="${sub}">Subscribe</a></p>`;
+      ? `<p style="font-size:.92rem;color:#5c4d3a">Když chcete jít dál: ViaLongeVita PRO — ${trialNote} ${monthPrice}/měsíc nebo ${yearPrice}/rok (ušetříte ~900 Kč). Odemkne praktické části, protokoly a jídelní deník. <a href="${sub}">Aktivovat PRO</a></p>`
+      : `<p style="font-size:.92rem;color:#5c4d3a">Go further: ViaLongeVita PRO — ${trialNote} ${monthPrice}/mo or ${yearPrice}/yr (save ~900 CZK). Unlocks practical sections, protocols, and the food diary. <a href="${sub}">Activate PRO</a></p>`;
   }
 
   const text = [
@@ -2292,22 +2372,35 @@ function cutAtRatio(html, start, end, ratio) {
   return snapCutOutsideTag(html, rough, start, end);
 }
 
-function continueBox(path, locale) {
+/** Replace thin static `<aside class="vlv-continue">` with the full PRO paywall. */
+function upgradeArticleShellPaywall(html, path, locale, env) {
+  const box = continueBox(path, locale, env);
+  const replaced = String(html || "").replace(/<aside\b[^>]*class="[^"]*\bvlv-continue\b[^"]*"[^>]*>[\s\S]*?<\/aside>/i, box);
+  if (replaced !== html) return replaced;
+  const footer = String(html || "").search(/<footer\b/i);
+  if (footer > 0) return `${html.slice(0, footer)}${box}${html.slice(footer)}`;
+  return `${html}${box}`;
+}
+
+function continueBox(path, locale, env) {
   const cs = locale !== "en";
-  const article = `/api/vlv/checkout?kind=article&locale=${locale}&next=${encodeURIComponent(path)}`;
   const month = `/api/vlv/checkout?interval=month&locale=${locale}&next=${encodeURIComponent(path)}`;
   const year = `/api/vlv/checkout?interval=year&locale=${locale}&next=${encodeURIComponent(path)}`;
   const login = `/${locale}/prihlaseni?next=${encodeURIComponent(path)}`;
+  const diary = diaryUrl(env);
+  const portalHint = cs
+    ? "Zrušit můžete v zákaznickém portálu ještě před koncem zkušební doby i později."
+    : "Cancel in the customer portal before the trial ends, or later.";
   return `<section id="pokracovat" style="margin:1.5rem 0 2rem;padding:1.4rem 1.25rem;background:#fbf7ef;border:1px solid #d9cbb6;border-top:3px solid #1c140c;color:#1c140c">
-<p style="margin:0;font:700 11px/1.4 system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#8a6a2f">ViaLongeVita Redakce</p>
-<h2 style="margin:.45rem 0 0;font:1.55rem/1.25 Georgia,serif">${cs ? "Pokračovat ve čtení" : "Continue reading"}</h2>
-<p style="margin:.7rem 0 0;font:1.05rem/1.5 Georgia,serif">${cs ? "Začátek (asi 25 %) je zdarma. Zbývá asi 70 % článku. Žádné skryté poplatky." : "About 25 % is free. About 70 % remains. No hidden fees."}</p>
-<p style="margin:.85rem 0 0;font:.95rem/1.45 Georgia,serif;color:#3d3226">${cs ? "Nejvýhodnější: předplatné 25 Kč měsíčně — všechna čtení na vašem účtu (max. 2 zařízení). Zrušit jde kdykoli." : "Best value: €1 a month — every article on your account (max 2 devices). Cancel any time."}</p>
-<p style="margin:1.05rem 0 0"><a href="${month}" style="display:inline-block;background:#1c140c;color:#fbf7ef;text-decoration:none;padding:.9rem 1.15rem;font:700 .95rem/1.2 system-ui,sans-serif">${cs ? "Předplatné · 25 Kč měsíčně" : "Subscribe · €1 a month"}</a></p>
-<p style="margin:.8rem 0 0"><a href="${article}" style="display:inline-block;border:1px solid #1c140c;color:#1c140c;text-decoration:none;padding:.75rem 1rem;font:600 .92rem/1.2 system-ui,sans-serif">${cs ? "Jen tento článek · 20 Kč" : "This article only · €0.80"}</a></p>
-<p style="margin:.75rem 0 0;font:.95rem/1.4 Georgia,serif"><a href="${year}" style="color:#1c140c">${cs ? "nebo 250 Kč za rok (2 měsíce zdarma)" : "or €10 a year (two months free)"}</a></p>
-<p style="margin:.85rem 0 0;font:.95rem/1.4 Georgia,serif"><a href="${login}" style="color:#1c140c">${cs ? "Už mám předplatné — přihlásit se" : "I already subscribe — sign in"}</a></p>
-<p style="margin:.85rem 0 0;font:.8rem/1.45 system-ui,sans-serif;color:#5c4d3a">${cs ? "Platba přes Stripe. Přístup je vázaný na e-mail z platby — ne na sdílení hesla s dalšími lidmi. Vydavatel: Al Synaptica Research Institute s.r.o., IČO 06024963." : "Paid via Stripe. Access is tied to the payment e-mail — not for sharing the password. Publisher: Al Synaptica Research Institute s.r.o."}</p>
+<p style="margin:0;font:700 11px/1.4 system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#8a6a2f">ViaLongeVita PRO</p>
+<h2 style="margin:.45rem 0 0;font:1.55rem/1.25 Georgia,serif">${cs ? "Odemknout praktickou část" : "Unlock the practical part"}</h2>
+<p style="margin:.7rem 0 0;font:1.05rem/1.5 Georgia,serif">${cs ? "Úvod, problém a základní fakta zůstávají zdarma. Dál je krokový protokol, dávkování, checklist a jídelníček — plus jídelní deník." : "Intro, problem, and basic facts stay free. Ahead: step protocol, dosing, checklist, and meal plan — plus the food diary."}</p>
+<p style="margin:.85rem 0 0;font:.95rem/1.45 Georgia,serif;color:#3d3226"><strong>${cs ? "3 dny zdarma" : "3 days free"}</strong>, ${cs ? "pak" : "then"} <strong>199 Kč</strong> ${cs ? "měsíčně" : "/ month"} · <strong style="color:#8a6a2f">${cs ? "nebo 1 490 Kč / rok (ušetříte skoro 900 Kč)" : "or 1,490 CZK / year (save almost 900 CZK)"}</strong></p>
+<p style="margin:1.05rem 0 0"><a href="${year}" style="display:inline-block;background:#1c140c;color:#fbf7ef;text-decoration:none;padding:.9rem 1.15rem;font:700 .95rem/1.2 system-ui,sans-serif">${cs ? "PRO ročně · 1 490 Kč" : "PRO yearly · 1,490 CZK"}</a></p>
+<p style="margin:.8rem 0 0"><a href="${month}" style="display:inline-block;border:1px solid #1c140c;color:#1c140c;text-decoration:none;padding:.75rem 1rem;font:600 .92rem/1.2 system-ui,sans-serif">${cs ? "PRO měsíčně · 199 Kč po zkušební době" : "PRO monthly · 199 CZK after trial"}</a></p>
+<p style="margin:.75rem 0 0;font:.95rem/1.4 Georgia,serif"><a href="${diary}" target="_blank" rel="noopener noreferrer" style="color:#1c140c">${cs ? "Jídelní deník (součást PRO)" : "Food diary (included with PRO)"}</a></p>
+<p style="margin:.85rem 0 0;font:.95rem/1.4 Georgia,serif"><a href="${login}" style="color:#1c140c">${cs ? "Už mám PRO — přihlásit se" : "I already have PRO — sign in"}</a></p>
+<p style="margin:.85rem 0 0;font:.8rem/1.45 system-ui,sans-serif;color:#5c4d3a">${cs ? `Platba přes Stripe (CZK), karta hned. ${portalHint} Přístup je vázaný na e-mail z platby. Vydavatel: Al Synaptica Research Institute s.r.o., IČO 06024963.` : `Paid via Stripe (CZK), card required up front. ${portalHint} Access is tied to the payment e-mail. Publisher: Al Synaptica Research Institute s.r.o.`}</p>
 </section>`;
 }
 
@@ -2343,42 +2436,59 @@ function stripLockedChrome(html) {
   return html.replace(/<div class="article-audio-bar[\s\S]*?<\/div>/i, "");
 }
 
-function lockArticle(html, path, locale) {
+/** Prefer cutting before practical sections; else ~FREE_RATIO of prose. */
+function cutAtPracticalOrRatio(html, start, end, ratio) {
+  const region = html.slice(start, end);
+  const markers =
+    /<(?:h[2-4]|p|strong|li)\b[^>]*>[^<]{0,120}?(protokol|praktick|dávkov|davkov|checklist|jídelníček|jidelnicek|kroky|krok\s*[1-9]|meal\s*plan|dosing|protocol\s*steps?|how\s+to\s+apply|praktický\s+postup)/i;
+  const m = markers.exec(region);
+  if (m && m.index > 80) {
+    const at = start + m.index;
+    return snapCutOutsideTag(html, at, start, end);
+  }
+  return cutAtRatio(html, start, end, ratio);
+}
+
+function lockArticle(html, path, locale, env) {
   const blocks = findProseBlocks(html);
   if (!blocks.length) {
     // No prose marker — still gate: show chrome + paywall, hide the rest of <main> when possible.
     const main = html.search(/<main\b/i);
     const footerFallback = html.search(/<footer\b/i);
-    if (main < 0) return html + continueBox(path, locale);
+    if (main < 0) return html + continueBox(path, locale, env);
     const mainStart = html.indexOf(">", main) + 1;
     const cutAt = footerFallback > mainStart ? footerFallback : Math.min(html.length, mainStart + 1200);
     const head = stripLockedChrome(html.slice(0, cutAt));
     const tail = footerFallback > 0 ? html.slice(footerFallback) : "</main></body></html>";
-    return `${head}${continueBox(path, locale)}${tail}`;
+    return `${head}${continueBox(path, locale, env)}${tail}`;
   }
   const start = blocks[0].start;
   const bodyEnd = blocks[blocks.length - 1].end;
   const footer = html.indexOf("<footer", bodyEnd);
-  const cut = cutAtRatio(html, start, bodyEnd, FREE_RATIO);
+  const cut = cutAtPracticalOrRatio(html, start, bodyEnd, FREE_RATIO);
   if (cut <= start) return html;
   const head = stripLockedChrome(html.slice(0, cut));
   const fade =
     '<div aria-hidden="true" style="height:2.5rem;margin:-2.5rem 0 0;background:linear-gradient(to bottom, rgba(246,241,231,0), #f6f1e7);pointer-events:none"></div>';
   // Without <footer>, do not return the full article unlocked — append paywall and drop the rest of prose.
   const tail = footer >= 0 ? html.slice(footer) : "</div></article></main></body></html>";
-  return head + fade + continueBox(path, locale) + tail;
+  return head + fade + continueBox(path, locale, env) + tail;
 }
 
 function rewriteVisibleCopy(text) {
   return String(text || "")
     .replaceAll("\u00a0", " ")
-    .replaceAll("Články tohoto čísla jsou ke čtení hned.", "Začátek každého článku (asi 25 %) je zdarma. Zbytek otevřete předplatným 25 Kč / měsíc na svém účtu, nebo jedním článkem za 20 Kč.")
-    .replaceAll("Články v čísle zůstávají otevřené.", "Začátek je zdarma. Celé čtení: předplatné na účtu, nebo 20 Kč za článek.")
-    .replaceAll("Předplatné otevírá protokol a deník.", "Předplatné otevírá celé články na vašem účtu (max. 2 zařízení). Platba přes Stripe.")
-    .replaceAll("Cena je 25 Kč měsíčně nebo 250 Kč ročně. Zrušit jde kdykoli.", "Předplatné Redakce: 25 Kč měsíčně nebo 250 Kč ročně na vašem e-mailu. Max. 2 zařízení. Zrušit jde kdykoli. Platba přes Stripe.")
-    .replaceAll("Stories in this issue are free to read.", "About 25 % of each story is free. Continue with a subscription on your account, or €0.80 per article.")
-    .replaceAll("Stories in the issue stay open.", "The opening is free. Full reading needs your account subscription, or €0.80 per article.")
-    .replaceAll("The subscription opens the protocol and the journal.", "A subscription opens every full article on your account (max 2 devices). Paid via Stripe.");
+    .replaceAll("Magazín Redakce od 25 Kč.", "ViaLongeVita PRO: 3 dny zdarma, pak 199 Kč / měsíc nebo 1 490 Kč / rok.")
+    .replaceAll("Články tohoto čísla jsou ke čtení hned.", "Úvod, problém a základní fakta jsou zdarma. Praktickou část a jídelní deník odemyká ViaLongeVita PRO.")
+    .replaceAll("Články v čísle zůstávají otevřené.", "Úvod zůstává zdarma. Praktický protokol, dávkování a checklist jsou v PRO.")
+    .replaceAll("Předplatné otevírá protokol a deník.", "ViaLongeVita PRO odemyká praktické části článků, protokoly a jídelní deník. 3 dny zdarma, pak 199 Kč / měsíc nebo 1 490 Kč / rok.")
+    .replaceAll("Cena je 25 Kč měsíčně nebo 250 Kč ročně. Zrušit jde kdykoli.", "ViaLongeVita PRO: 3 dny zdarma, pak 199 Kč měsíčně nebo 1 490 Kč ročně (ušetříte skoro 900 Kč). Zrušit jde v zákaznickém portálu před koncem zkušební doby i později.")
+    .replaceAll("Cena je 25 Kč měsíčně nebo 250 Kč ročně. Zrušit jde kdykoli. Úhrada se řídí obchodními podmínkami.", "ViaLongeVita PRO: 3 dny zdarma, pak 199 Kč měsíčně nebo 1 490 Kč ročně (ušetříte skoro 900 Kč). Zrušit jde v zákaznickém portálu před koncem zkušební doby i později. Úhrada se řídí obchodními podmínkami.")
+    .replaceAll("Stories in this issue are free to read.", "Intro, problem, and basic facts stay free. Practical sections and the food diary unlock with ViaLongeVita PRO.")
+    .replaceAll("Stories in the issue stay open.", "The opening stays free. Step protocol, dosing, and checklist are in PRO.")
+    .replaceAll("The subscription opens the protocol and the journal.", "ViaLongeVita PRO unlocks practical sections, protocols, and the food diary. 3 days free, then 199 CZK / month or 1,490 CZK / year.")
+    .replaceAll("The price is US$1 a month or US$10 a year. Cancel any time.", "ViaLongeVita PRO: 3 days free, then 199 CZK / month or 1,490 CZK / year (save almost 900 CZK). Cancel in the customer portal before the trial ends, or later.")
+    .replaceAll("The price is US$1 a month or US$10 a year. Cancel any time. Payment follows the publisher’s terms.", "ViaLongeVita PRO: 3 days free, then 199 CZK / month or 1,490 CZK / year (save almost 900 CZK). Cancel in the customer portal before the trial ends, or later. Payment follows the publisher’s terms.");
 }
 
 function honestCopy(html) {
@@ -2627,7 +2737,7 @@ async function gatePage(request, env, ctx) {
   }
 
   // Fallback lock path (non-prelocked upstream, e.g. older MAGAZINE).
-  const locked = lockArticle(fixVlvArticleChrome(html, locale), article, locale);
+  const locked = lockArticle(fixVlvArticleChrome(html, locale), article, locale, env);
   const response = htmlResponse(locked, { "x-vlv-gate": "locked" }, { cacheable: true });
   if (env.ACCESS) {
     try {
@@ -2748,7 +2858,7 @@ async function serveVlvHomeShell(request, env, locale) {
   if (!upstream || !upstream.ok) return null;
   const raw = await upstream.text();
   if (!raw || raw.length < 500) return null;
-  let html = fixVlvArticleChrome(raw, lang);
+  let html = fixVlvArticleChrome(honestCopy(raw), lang);
   html = applyLocaleTikTok(html, lang);
   html = stripNextHydration(html);
   html = wireHomeNewsletter(html, lang);
@@ -3159,10 +3269,11 @@ async function serveArticleShell(request, env, articleHref, locale, ctx) {
   }
   if (!html) return null;
   html = fixVlvArticleChrome(html, lang);
+  html = upgradeArticleShellPaywall(html, articleHref, lang, env);
   const headers = new Headers({
     "content-type": "text/html; charset=utf-8",
-    // Cacheable on Free Workers — avoid repeat MAGAZINE/STATIC CPU for the same slug.
-    "cache-control": "public, s-maxage=3600, stale-while-revalidate=86400",
+    // Short TTL so PRO paywall copy refreshes after pricing deploys.
+    "cache-control": "public, s-maxage=300, stale-while-revalidate=3600",
     "x-vlv-gate": "locked",
     "x-vlv-article-shell": "1",
     "x-vlv-static-overlay": "1",
@@ -3179,7 +3290,7 @@ async function serveArticleShell(request, env, articleHref, locale, ctx) {
   }
   if (env && env.ACCESS) {
     try {
-      await env.ACCESS.put(lockedKvKey(lang, slug), html, { expirationTtl: 3600 });
+      await env.ACCESS.put(lockedKvKey(lang, slug), html, { expirationTtl: 600 });
     } catch {
       /* Free KV write budget */
     }
