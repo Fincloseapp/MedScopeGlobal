@@ -15,20 +15,27 @@ const ORIGIN = "https://vialongevita.com";
 const SESS_COOKIE = "vlv_sess";
 const PROTOCOL_PASS_COOKIE = "vlv_protocol_pass";
 
-const DEFAULT_DIARY_URL = "https://vialongevita-jidlo.pages.dev";
+const DEFAULT_DIARY_URL = "https://jidlo.vialongevita.com";
 
-/** Food diary stays on Pages until a subdomain is chosen. Never the magazine ORIGIN. */
+/** Food diary on jidlo.vialongevita.com (env DIARY_URL override). Never the magazine apex. */
 function diaryUrl(env) {
   const raw = String(env?.DIARY_URL || env?.VLV_DIARY_URL || DEFAULT_DIARY_URL).trim();
   const url = (raw || DEFAULT_DIARY_URL).replace(/\/$/, "");
   if (!/^https:\/\//i.test(url)) return DEFAULT_DIARY_URL;
   try {
     const host = new URL(url).hostname.replace(/^www\./, "");
+    // Refuse pointing diary links at the magazine apex.
     if (host === "vialongevita.com") return DEFAULT_DIARY_URL;
   } catch {
     return DEFAULT_DIARY_URL;
   }
   return url;
+}
+
+/** Scrub leftover Pages.dev diary URLs from user-facing HTML. */
+function rewriteDiaryLinks(html, env) {
+  const diary = diaryUrl(env);
+  return String(html || "").replace(/https?:\/\/vialongevita-jidlo\.pages\.dev/gi, diary);
 }
 
 function deskLabelFromSlug(slug, locale) {
@@ -350,7 +357,8 @@ function addVlvDownloadNavLink(html, locale, env) {
       if (!/href="\/(?:cs\/stahnout|en\/download)"/.test(next)) {
         next += `<a href="${href}">${en ? "Download" : "Stáhnout"}</a>`;
       }
-      if (!/data-vlv-diary-nav|vialongevita-jidlo\.pages\.dev|Jídelní deník|Food diary/.test(next)) {
+      next = next.replace(/https?:\/\/vialongevita-jidlo\.pages\.dev\/?/gi, `${diary}/`);
+      if (!/data-vlv-diary-nav|jidlo\.vialongevita\.com|Jídelní deník|Food diary/.test(next)) {
         next += `<a href="${diary}" data-vlv-diary-nav="1" target="_blank" rel="noopener noreferrer">${diaryLabel}</a>`;
       }
       return `${open}${next}${close}`;
@@ -362,6 +370,7 @@ function fixVlvArticleChrome(html, localeHint, env) {
   let out = String(html || "");
   const locale = detectVlvLocale(out, localeHint || "cs");
   const diary = diaryUrl(env);
+  out = rewriteDiaryLinks(out, env);
   out = out.replace(/<link[^>]+f44671c881dec792\.css[^>]*>/gi, "");
   if (!/7b3791d78076c020\.css/.test(out) && /<\/head>/i.test(out)) {
     out = out.replace(/<\/head>/i, '<link rel="stylesheet" href="/_next/static/css/7b3791d78076c020.css"></head>');

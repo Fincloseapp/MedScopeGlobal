@@ -8,7 +8,7 @@
  */
 import { brandVlvHtml, vlvHeaderLogo } from "../vlv-brand.js";
 
-const DEFAULT_DIARY_URL = "https://vialongevita-jidlo.pages.dev";
+const DEFAULT_DIARY_URL = "https://jidlo.vialongevita.com";
 
 function diaryUrl(env) {
   const raw = String(env?.DIARY_URL || env?.VLV_DIARY_URL || DEFAULT_DIARY_URL).trim();
@@ -21,6 +21,10 @@ function diaryUrl(env) {
     return DEFAULT_DIARY_URL;
   }
   return url;
+}
+
+function rewriteDiaryLinks(html, env) {
+  return String(html || "").replace(/https?:\/\/vialongevita-jidlo\.pages\.dev/gi, diaryUrl(env));
 }
 
 function vlvHeader(lang, env) {
@@ -169,7 +173,7 @@ function rewriteProtokolyHtml(html, lang, env, { unlock = false } = {}) {
   const L = lang === "en" ? "en" : "cs";
   const header = vlvHeader(L, env);
   const footer = vlvFooter(L);
-  let out = html;
+  let out = rewriteDiaryLinks(html, env);
   out = out.replace(/data-site="medscopeglobal"/gi, 'data-site="vialongevita"');
   out = out.replace(/https:\/\/(?:www\.)?medscopeglobal\.com/gi, "https://vialongevita.com");
   out = out.replace(/content="ViaLongeVita · MedScopeGlobal"/gi, 'content="ViaLongeVita"');
@@ -308,7 +312,7 @@ export default {
       }
 
       if (url.pathname.endsWith(".html") && request.method === "GET") {
-        const html = await res.text();
+        const html = rewriteDiaryLinks(await res.text(), env);
         return new Response(brandVlvHtml(html, lower.startsWith("/en") ? "en" : "cs"), { status: 200, headers });
       }
 

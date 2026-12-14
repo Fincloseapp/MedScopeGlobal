@@ -3,7 +3,7 @@
   "main": "worker.js",
   "compatibility_date": "2026-08-10",
   "vars": {
-    "DIARY_URL": "https://vialongevita-jidlo.pages.dev"
+    "DIARY_URL": "https://jidlo.vialongevita.com"
   },
   "assets": {
     "directory": "./public",
