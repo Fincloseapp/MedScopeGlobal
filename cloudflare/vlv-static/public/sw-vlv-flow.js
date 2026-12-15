@@ -1,5 +1,5 @@
 /* ViaLongeVita Flow service worker — install shell only. Network-first; never cache /_next or /api. */
-const CACHE_NAME = "vlv-flow-v1";
+const CACHE_NAME = "vlv-flow-v2";
 const OFFLINE_URLS = ["/assets/vialongevita/icon-192.png"];
 
 self.addEventListener("install", (event) => {
@@ -32,7 +32,7 @@ self.addEventListener("fetch", (event) => {
     fetch(req).catch(
       () =>
         new Response(
-          '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ViaLongeVita</title><body style="font:18px/1.5 Georgia,serif;background:#f6f1e7;color:#1c140c;padding:2rem"><h1>ViaLongeVita</h1><p>Offline. / Jste offline.</p></body>',
+          '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ViaLongeVita</title><body style="font:18px/1.5 Georgia,serif;background:#f6f1e7;color:#1c140c;padding:2rem"><h1>ViaLongeVita</h1><p>Stránku teď nejde otevřít. Obnovte ji. / This page did not load. Refresh it.</p></body>',
           { status: 503, headers: { "content-type": "text/html; charset=utf-8" } }
         )
     )

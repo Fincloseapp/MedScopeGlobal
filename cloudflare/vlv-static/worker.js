@@ -317,13 +317,15 @@ export default {
       }
 
       return new Response(res.body, { status: 200, headers });
-    } catch (err) {
-      const msg = err && err.message ? String(err.message) : "worker error";
-      return new Response("vlv-static: " + msg, {
-        status: 500,
+    } catch {
+      const calm =
+        '<!doctype html><html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ViaLongeVita</title></head><body style="font:18px/1.5 Georgia,serif;background:#f6f1e7;color:#1c140c;padding:2rem"><h1>ViaLongeVita</h1><p><a href="/cs">Časopis</a> · <a href="/en">Magazine</a></p></body></html>';
+      return new Response(calm, {
+        status: 200,
         headers: {
-          "content-type": "text/plain; charset=utf-8",
-          "x-vlv-static-overlay": "error",
+          "content-type": "text/html; charset=utf-8",
+          "cache-control": "no-store",
+          "x-vlv-static-overlay": "1",
         },
       });
     }

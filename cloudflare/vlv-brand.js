@@ -74,8 +74,16 @@ function detectLang(html, hint) {
   return hint === "en" ? "en" : "cs";
 }
 
+/** Drop machine-ops notes if a shell or upstream ever includes them. Visitors get the magazine, not a workstation status. */
+export function scrubVisitorHtml(html) {
+  return String(html || "").replace(
+    /davidzeg|agent\s+worker\s+start|cloudflared|trycloudflare|\bngrok\b|127\.0\.0\.1|\blocalhost(?::\d+)?\b/gi,
+    ""
+  );
+}
+
 export function brandVlvHtml(html, localeHint) {
-  let out = String(html || "");
+  let out = scrubVisitorHtml(html);
   if (!out || out.includes(`data-vlv-brand="${VLV_BRAND_QA}"`)) return out;
   if (!/vlv-site-header|vlv-site-footer|data-site="vialongevita"/.test(out)) return out;
   const lang = detectLang(out, localeHint);
@@ -123,7 +131,7 @@ export async function brandVlvResponse(response, request) {
   try {
     out = brandVlvHtml(html);
   } catch {
-    out = html;
+    out = scrubVisitorHtml(html);
   }
   const headers = new Headers(response.headers);
   headers.delete("content-length");

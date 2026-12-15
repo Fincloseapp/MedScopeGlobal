@@ -4,6 +4,7 @@
  * Max 2 devices signed in at once. Secrets never live in this file.
  */
 import { brandVlvResponse, vlvHeaderLogo } from "./vlv-brand.js";
+import { talirDemoHtml as buildTalirDemo } from "./vlv-plan-box.js";
 
 const FREE_RATIO = 0.25;
 const MONTH_MAX_AGE = 31 * 86400;
@@ -917,73 +918,7 @@ function safeProtocolNext(raw, locale) {
 }
 
 function talirDemoHtml(locale, env) {
-  const cs = locale !== "en";
-  const diary = diaryUrl(env);
-  const month = `/api/vlv/checkout?locale=${locale}&interval=month&next=/${locale}/predplatne`;
-  const name = diaryProductName(locale);
-  if (!cs) {
-    return `<section id="talir-demo" data-vlv-talir-demo="1" style="margin:2rem 0;padding:1.35rem 1.2rem;border:1px solid #d9cbb6;background:#fffdf8;color:#1c140c">
-<h2 style="margin:0;font:1.45rem/1.25 Georgia,serif">How ${name} works (10 seconds a day)</h2>
-<p style="margin:.55rem 0 0;font:1rem/1.5 Georgia,serif;color:#3d3226">1) Tap a meal · 2) See the plate score · 3) Get the next-meal tip.</p>
-<p style="margin:1rem 0 0"><a class="btn" href="${diary}" target="_blank" rel="noopener noreferrer">Open ${name}</a>
-<a class="btn" href="${month}" style="margin-left:.5rem;background:#fffdf8;color:#1c140c;border:1px solid #1c140c">Try 3 days free</a></p>
-</section>`;
-  }
-  return `<section id="talir-demo" data-vlv-talir-demo="1" style="margin:2rem 0;padding:1.35rem 1.2rem;border:1px solid #d9cbb6;background:#fffdf8;color:#1c140c">
-<style>
-.vlv-talir-grid{display:grid;gap:.85rem;margin:1rem 0 0}
-@media(min-width:720px){.vlv-talir-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
-.vlv-talir-meal{display:block;width:100%;text-align:left;padding:0;border:1px solid #d9cbb6;background:#fbf7ef;cursor:pointer;color:inherit;font:inherit}
-.vlv-talir-meal img{display:block;width:100%;height:auto;object-fit:cover;aspect-ratio:4/3}
-.vlv-talir-meal .body{padding:.85rem .9rem 1rem}
-.vlv-talir-meal strong{display:block;font:700 1rem/1.25 Georgia,serif}
-.vlv-talir-meal span{display:block;margin-top:.35rem;font:.88rem/1.4 system-ui,sans-serif;color:#5c4d3a}
-.vlv-talir-macros{display:flex;flex-wrap:wrap;gap:.35rem;margin-top:.65rem}
-.vlv-talir-macros em{font-style:normal;font:600 .72rem/1 system-ui,sans-serif;letter-spacing:.04em;text-transform:uppercase;padding:.28rem .45rem;border:1px solid #d9cbb6;background:#fff}
-.vlv-talir-steps{margin:1.1rem 0 0;padding-left:1.15rem;font:.95rem/1.5 Georgia,serif;color:#3d3226}
-.vlv-talir-result{margin:1.1rem 0 0;padding:1rem 1.05rem;border-left:3px solid #8a6a2f;background:#f3ecdf;display:none}
-.vlv-talir-result.is-on{display:block}
-</style>
-<h2 style="margin:0;font:1.45rem/1.25 Georgia,serif">Jak funguje ${name} (za 10 sekund denně)</h2>
-<p style="margin:.55rem 0 0;font:1rem/1.5 Georgia,serif;color:#3d3226">Vyberte ukázkové jídlo a uvidíte skóre talíře.</p>
-<div class="vlv-talir-grid" role="list">
-<button type="button" class="vlv-talir-meal" data-meal="breakfast" role="listitem">
-<img src="/assets/covers/food-2.webp" alt="" width="480" height="360" loading="lazy"/>
-<div class="body"><strong>Snídaně</strong><span>Vejce, kváskový chléb a zelenina · 28 g bílkovin</span>
-<div class="vlv-talir-macros"><em>B 28 g</em><em>Vláknina</em><em>Energie</em></div></div>
-</button>
-<button type="button" class="vlv-talir-meal" data-meal="lunch" role="listitem">
-<img src="/assets/covers/food-3.webp" alt="" width="480" height="360" loading="lazy"/>
-<div class="body"><strong>Oběd</strong><span>Losos nebo kuře se středomořskou zeleninou</span>
-<div class="vlv-talir-macros"><em>Bílkovina</em><em>Zelenina</em><em>Omega-3</em></div></div>
-</button>
-<button type="button" class="vlv-talir-meal" data-meal="dinner" role="listitem">
-<img src="/assets/covers/food-4.webp" alt="" width="480" height="360" loading="lazy"/>
-<div class="body"><strong>Večeře</strong><span>Tvaroh s ořechy — lehký večerní talíř</span>
-<div class="vlv-talir-macros"><em>Bílkovina</em><em>Tuky</em><em>Sytost</em></div></div>
-</button>
-</div>
-<ol class="vlv-talir-steps">
-<li>Klikněte na jídlo</li>
-<li>Uvidíte skóre talíře</li>
-<li>Dostanete tip na další jídlo</li>
-</ol>
-<div class="vlv-talir-result" id="vlv-talir-result" role="status" aria-live="polite"></div>
-<script>
-(function(){
-  var box=document.getElementById('vlv-talir-result');
-  if(!box) return;
-  var diary=${JSON.stringify(diary)};
-  var checkout=${JSON.stringify(month)};
-  document.querySelectorAll('[data-meal]').forEach(function(btn){
-    btn.addEventListener('click', function(){
-      box.className='vlv-talir-result is-on';
-      box.innerHTML='<p style="margin:0;font:1.05rem/1.45 Georgia,serif"><strong>Skvělý start!</strong> Chybí už jen 35 g bílkovin pro dnešní den.</p><p style="margin:.85rem 0 0"><a class="btn" href="'+checkout+'">Uložit můj talíř a odemknout 3 dny zdarma</a></p><p style="margin:.65rem 0 0;font:.9rem/1.4 system-ui,sans-serif"><a href="'+diary+'" target="_blank" rel="noopener noreferrer">Nebo otevřít Talíř dlouhověkosti</a></p>';
-    });
-  });
-})();
-</script>
-</section>`;
+  return buildTalirDemo(locale, diaryUrl(env));
 }
 
 /** Lightweight subscribe shell — avoids MagAZINE OpenNext 1101/1102 + broken V27 CTAs. */
@@ -2690,13 +2625,15 @@ function lockArticle(html, path, locale, env) {
 
 function injectTalirDemo(html, locale, env) {
   let out = String(html || "");
-  if (!out || /data-vlv-talir-demo/.test(out)) return out;
   const demo = talirDemoHtml(locale, env);
+  if (/id=["']talir-demo["']/.test(out)) {
+    return out.replace(/<section\b[^>]*\bid=["']talir-demo["'][^>]*>[\s\S]*?<\/section>/i, demo);
+  }
   if (/id="predplatne-magazinu"/i.test(out)) {
     return out.replace(/(<section[^>]*id="predplatne-magazinu"[^>]*>)/i, `${demo}$1`);
   }
   if (/<\/main>/i.test(out)) return out.replace(/<\/main>/i, `${demo}</main>`);
-  return out;
+  return out + demo;
 }
 
 function rewriteVisibleCopy(text) {
@@ -2730,6 +2667,12 @@ function honestCopy(html) {
   });
 }
 
+function visitorOpsLeak(html) {
+  return /davidzeg|agent\s+worker\s+start|cloudflared|trycloudflare|\bngrok\b|127\.0\.0\.1|\blocalhost(?::\d+)?\b|application error|vlv-static:/i.test(
+    String(html || "")
+  );
+}
+
 async function fromMagazine(request, env, accessMode) {
   if (!env.MAGAZINE) return null;
   try {
@@ -2737,9 +2680,20 @@ async function fromMagazine(request, env, accessMode) {
     if (accessMode === "open" || accessMode === "lock") {
       headers.set("x-vlv-access", accessMode);
     }
-    return await env.MAGAZINE.fetch(new Request(request.url, { method: request.method || "GET", headers }));
+    const pending = env.MAGAZINE.fetch(new Request(request.url, { method: request.method || "GET", headers })).catch(() => null);
+    const timeout = new Promise((resolve) => setTimeout(() => resolve(null), 1200));
+    const res = await Promise.race([pending, timeout]);
+    if (!res) return null;
+    const type = res.headers.get("content-type") || "";
+    if (type.includes("text/html")) {
+      const html = await res.text();
+      if (visitorOpsLeak(html)) return null;
+      const headersOut = new Headers(res.headers);
+      headersOut.delete("content-length");
+      return new Response(html, { status: res.status, headers: headersOut });
+    }
+    return res;
   } catch {
-    // MagAZINE OpenNext on Free Workers often throws CF 1101 — never bubble that to the browser.
     return null;
   }
 }
@@ -2747,10 +2701,10 @@ async function fromMagazine(request, env, accessMode) {
 function magazineDownPage(locale, path) {
   const lang = locale === "en" ? "en" : "cs";
   const cs = lang === "cs";
-  const title = cs ? "Číslo se načítá" : "Issue loading";
+  const title = cs ? "Aktuální číslo" : "Current issue";
   const body = cs
-    ? `<p>ViaLongeVita</p><h1>${title}</h1><p>Magazínový výpis teď není dostupný (hranice Workers). Otevřete domácí skořápku, protokoly nebo předplatné.</p><p><a href="/${lang}">Domů</a> · <a href="/${lang}/vialongevita/protokoly">Návod</a> · <a href="/${lang}/predplatne">Předplatné</a> · <a href="/${lang}/partneri">Tržiště</a></p>`
-    : `<p>ViaLongeVita</p><h1>${title}</h1><p>The magazine listing is temporarily unavailable on Free Workers. Open the home shell, protocols, or subscribe.</p><p><a href="/${lang}">Home</a> · <a href="/${lang}/vialongevita/protokoly">Guide</a> · <a href="/${lang}/predplatne">Subscribe</a> · <a href="/${lang}/partners">Partners</a></p>`;
+    ? `<p>ViaLongeVita</p><h1>${title}</h1><p>Články, návod a talíř jsou uložené na webu.</p><p><a href="/${lang}">Otevřít číslo</a> · <a href="/${lang}/vialongevita/protokoly">Návod</a> · <a href="/${lang}/predplatne">Předplatné</a> · <a href="/${lang}/partneri">Tržiště</a></p>`
+    : `<p>ViaLongeVita</p><h1>${title}</h1><p>Articles, the guide, and the plate are saved on the site.</p><p><a href="/${lang}">Open the issue</a> · <a href="/${lang}/vialongevita/protokoly">Guide</a> · <a href="/${lang}/predplatne">Subscribe</a> · <a href="/${lang}/partners">Partners</a></p>`;
   return htmlResponse(
     `<!doctype html><html lang="${lang}" data-site="vialongevita"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>${title} | ViaLongeVita</title><style>body{margin:0;font:18px/1.55 Georgia,serif;background:#f6f1e7;color:#1c140c}main{max-width:40rem;margin:auto;padding:2.5rem 1.25rem}a{color:#8a6a2f}</style></head><body><main>${body}</main></body></html>`,
     { "x-vlv-gate": "fallback", "x-vlv-magazine": "down", "x-vlv-path": String(path || "").slice(0, 120) },
@@ -2792,8 +2746,8 @@ async function serveListingShell(request, env, locale, kind) {
   }
   if (!html || html.length < 100) {
     html = cs
-      ? `<!doctype html><html lang="cs" data-site="vialongevita"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>Články | ViaLongeVita</title></head><body>${vlvChromeHeader("cs")}<main style="max-width:40rem;margin:auto;padding:2.5rem 1.25rem"><p>ViaLongeVita</p><h1>Články čísla</h1><p>Výpis teď běží přes statickou skořápku.</p><p><a href="/cs">Aktuální číslo</a> · <a href="/cs/predplatne">Předplatné</a> · <a href="/cs/vialongevita/protokoly">Návod</a></p></main>${vlvChromeFooter("cs")}</body></html>`
-      : `<!doctype html><html lang="en" data-site="vialongevita"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>Articles | ViaLongeVita</title></head><body>${vlvChromeHeader("en")}<main style="max-width:40rem;margin:auto;padding:2.5rem 1.25rem"><p>ViaLongeVita</p><h1>Issue articles</h1><p>Listing is on a static shell for now.</p><p><a href="/en">Current issue</a> · <a href="/en/predplatne">Subscribe</a> · <a href="/en/vialongevita/protokoly">Guide</a></p></main>${vlvChromeFooter("en")}</body></html>`;
+      ? `<!doctype html><html lang="cs" data-site="vialongevita"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>Články | ViaLongeVita</title></head><body>${vlvChromeHeader("cs")}<main style="max-width:40rem;margin:auto;padding:2.5rem 1.25rem"><p>ViaLongeVita</p><h1>Články čísla</h1><p>Otevřete aktuální číslo — články jsou uložené u vydání.</p><p><a href="/cs">Aktuální číslo</a> · <a href="/cs/predplatne">Předplatné</a> · <a href="/cs/vialongevita/protokoly">Návod</a></p></main>${vlvChromeFooter("cs")}</body></html>`
+      : `<!doctype html><html lang="en" data-site="vialongevita"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>Articles | ViaLongeVita</title></head><body>${vlvChromeHeader("en")}<main style="max-width:40rem;margin:auto;padding:2.5rem 1.25rem"><p>ViaLongeVita</p><h1>Issue articles</h1><p>Open the current issue — the articles are saved with it.</p><p><a href="/en">Current issue</a> · <a href="/en/predplatne">Subscribe</a> · <a href="/en/vialongevita/protokoly">Guide</a></p></main>${vlvChromeFooter("en")}</body></html>`;
   }
   html = fixVlvArticleChrome(html, lang);
   const headers = new Headers({
@@ -3679,7 +3633,10 @@ const vlvPayWorker = {
       return Response.redirect(dest, 302);
     }
     // Native subscribe shell — do not proxy MagAZINE (V27 buttons + OpenNext 1101/1102).
-    if ((request.method === "GET" || request.method === "HEAD") && (path === "/cs/predplatne" || path === "/en/predplatne")) {
+    if (
+      (request.method === "GET" || request.method === "HEAD") &&
+      (path === "/cs/predplatne" || path === "/en/predplatne" || path === "/en/subscribe" || path === "/cs/subscribe")
+    ) {
       const locale = path.startsWith("/en") ? "en" : "cs";
       const response = subscribePage(locale, env);
       if (request.method === "HEAD") return new Response(null, { status: response.status, headers: response.headers });
