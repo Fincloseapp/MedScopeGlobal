@@ -61,7 +61,7 @@ function isNutritionContent(html, pathHint = "") {
 }
 
 function diaryNavLabel(locale) {
-  return locale === "en" ? "My plate" : "Můj talíř";
+  return locale === "en" ? "Slim plate" : "Štíhlý talíř";
 }
 
 function diaryProductName(locale) {
@@ -317,31 +317,37 @@ function stripeFetch(url, init = {}) {
 
 function vlvChromeHeader(locale = "cs", env) {
   const lang = locale === "en" ? "en" : "cs";
-  const home = `/${lang}/vialongevita`;
+  const origin = "https://vialongevita.com";
+  const mag = `${origin}/${lang}/vialongevita`;
   const cs = lang === "cs";
   const diary = diaryUrl(env);
   return `<header class="vlv-site-header" data-vlv-chrome="1">
 <div class="vlv-brandbar">${vlvHeaderLogo(lang, true)}</div>
-<nav aria-label="ViaLongeVita"><a href="${home}">${cs ? "Magazín" : "Magazine"}</a><a href="${home}/protokoly">${cs ? "Návod" : "Guide"}</a><a href="/${lang}/predplatne">${cs ? "Předplatné" : "Subscribe"}</a><a href="/${lang}/inzerce">${cs ? "Inzerce" : "Advertise"}</a><a href="/${lang}">${cs ? "Číslo" : "Issue"}</a><a href="${cs ? "/cs/stahnout" : "/en/download"}">${cs ? "Stáhnout" : "Download"}</a><a href="${diary}" data-vlv-diary-nav="1" target="_blank" rel="noopener noreferrer">${diaryNavLabel(cs ? "cs" : "en")}</a></nav>
+<nav aria-label="ViaLongeVita"><a href="${mag}">${cs ? "Magazín" : "Magazine"}</a><a href="${mag}/protokoly">${cs ? "Návod" : "Guide"}</a><a href="${origin}/${lang}/${cs ? "partneri" : "partners"}">${cs ? "Tržiště" : "Market"}</a><a href="${mag}/salon">${cs ? "Kvízy" : "Quizzes"}</a><a href="${origin}/${lang}/predplatne">${cs ? "Předplatné" : "Subscribe"}</a><a href="${origin}/${lang}/inzerce">${cs ? "Inzerce" : "Advertise"}</a><a href="${origin}/${lang}">${cs ? "Číslo" : "Issue"}</a><a href="${cs ? `${origin}/cs/stahnout` : `${origin}/en/download`}">${cs ? "Stáhnout" : "Download"}</a><a href="${diary}" data-vlv-diary-nav="1" target="_blank" rel="noopener noreferrer">${diaryNavLabel(cs ? "cs" : "en")}</a></nav>
 </header>`;
 }
 
 function vlvChromeFooter(locale = "cs") {
   const lang = locale === "en" ? "en" : "cs";
   const cs = lang === "cs";
-  const home = `/${lang}/vialongevita`;
+  const origin = "https://vialongevita.com";
+  const home = `${origin}/${lang}/vialongevita`;
+  const method = cs
+    ? "Metoda Štíhlý talíř ViaLongeVita™ — originální metodika a software redakce ViaLongeVita (Al Synaptica Research Institute s.r.o.). Všechna práva vyhrazena."
+    : "ViaLongeVita Slim Plate Method™ — original method and software of the ViaLongeVita newsroom (Al Synaptica Research Institute s.r.o.). All rights reserved.";
   return `<footer class="vlv-site-footer" data-vlv-footer="1">
 <p class="vlv-footer-brand">ViaLongeVita</p>
 <p class="vlv-domain"><a href="https://vialongevita.com/${lang}">vialongevita.com</a></p>
 <p class="vlv-social"><a href="https://www.tiktok.com/tag/vialongevita">TikTok #vialongevita</a> · <a href="https://www.tiktok.com/@vialongevita">@vialongevita</a></p>
 <nav aria-label="${cs ? "Vydavatel a právo" : "Publisher & legal"}">
 <a href="${home}">${cs ? "Magazín" : "Magazine"}</a>
-<a href="/${lang}/privacy">${cs ? "Ochrana soukromí" : "Privacy"}</a>
-<a href="/${lang}/terms">${cs ? "Obchodní podmínky" : "Terms"}</a>
-<a href="/${lang}/inzerce">${cs ? "Inzerce" : "Advertise"}</a>
-<a href="/${lang}/${cs ? "partneri" : "partners"}">${cs ? "Tržiště pro firmy" : "Partner market"}</a>
-<a href="/${lang}/predplatne">${cs ? "Předplatné" : "Subscribe"}</a>
+<a href="${origin}/${lang}/privacy">${cs ? "Ochrana soukromí" : "Privacy"}</a>
+<a href="${origin}/${lang}/terms">${cs ? "Obchodní podmínky" : "Terms"}</a>
+<a href="${origin}/${lang}/inzerce">${cs ? "Inzerce" : "Advertise"}</a>
+<a href="${origin}/${lang}/${cs ? "partneri" : "partners"}">${cs ? "Tržiště pro firmy" : "Partner market"}</a>
+<a href="${origin}/${lang}/predplatne">${cs ? "Předplatné" : "Subscribe"}</a>
 </nav>
+<p class="vlv-fine">${method}</p>
 <p class="vlv-fine">${cs ? "Vydává ViaLongeVita na vialongevita.com. Texty jsou vzdělávací a nenahrazují vyšetření lékařem." : "Published by ViaLongeVita on vialongevita.com. Educational content — not a substitute for medical advice."}</p>
 <p class="vlv-fine">Al Synaptica Research Institute s.r.o., IČO 06024963 · <a href="mailto:info@vialongevita.com">info@vialongevita.com</a></p>
 </footer>`;
@@ -386,7 +392,8 @@ function addVlvDownloadNavLink(html, locale, env) {
       next = next.replace(/https?:\/\/vialongevita-jidlo\.pages\.dev\/?/gi, `${diary}/`);
       next = next.replace(/>Časopis</g, ">Magazín<").replace(/>Casopis</gi, ">Magazín<");
       next = next.replace(/>Jídelní deník</g, `>${diaryLabel}<`).replace(/>Food diary</g, `>${diaryLabel}<`);
-      if (!/data-vlv-diary-nav|jidlo\.vialongevita\.com|Můj talíř|My plate|Jídelní deník|Food diary/.test(next)) {
+      next = next.replace(/>Můj talíř</g, `>${diaryLabel}<`).replace(/>My plate</g, `>${diaryLabel}<`);
+      if (!/data-vlv-diary-nav|jidlo\.vialongevita\.com|Štíhlý talíř|Slim plate|Můj talíř|My plate|Jídelní deník|Food diary/.test(next)) {
         next += `<a href="${diary}" data-vlv-diary-nav="1" target="_blank" rel="noopener noreferrer">${diaryLabel}</a>`;
       }
       return `${open}${next}${close}`;
@@ -2655,8 +2662,10 @@ function rewriteVisibleCopy(text) {
     .replaceAll("Časopis", "Magazín")
     .replaceAll("Hledat v časopise", "Hledat v magazínu")
     .replaceAll("Zpět na časopis", "Zpět na magazín")
-    .replaceAll("Jídelní deník", "Můj talíř")
-    .replaceAll("Food diary", "My plate")
+    .replaceAll("Jídelní deník", "Štíhlý talíř")
+    .replaceAll("Food diary", "Slim plate")
+    .replaceAll("Můj talíř", "Štíhlý talíř")
+    .replaceAll("My plate", "Slim plate")
     .replaceAll("Magazín Redakce od 25 Kč.", "ViaLongeVita PRO: 3 dny zdarma, pak 199 Kč / měsíc nebo 1 490 Kč / rok.")
     .replaceAll("Články tohoto čísla jsou ke čtení hned.", "Úvod, problém a základní fakta jsou zdarma. Praktickou část a Talíř odemyká ViaLongeVita PRO.")
     .replaceAll("Úvod, problém a základní fakta jsou zdarma. Praktickou část odemyká PRO.", "Úvod, problém a základní fakta jsou zdarma. Praktickou část a Talíř odemyká PRO.")

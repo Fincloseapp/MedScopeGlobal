@@ -1,7 +1,7 @@
 /**
- * Homepage / subscribe weight-plan box. Science-based intake in the browser
- * (~0.5 kg/week, energy floor 1200/1500 kcal). Visitor copy stays plain —
- * no formula names. Meal photos are absolute magazine URLs.
+ * Homepage / subscribe weight-plan box — Metoda Štíhlý talíř ViaLongeVita.
+ * Science-based intake in the browser (~0.5 kg/week, floors 1200/1500 kcal).
+ * Visitor copy stays plain — no formula names. Meal photos are absolute magazine URLs.
  */
 
 const PLATE = "https://vialongevita.com/assets/covers/plate.webp";
@@ -88,29 +88,65 @@ ${img(photo, alt)}
 function copyFor(cs) {
   if (cs) {
     return {
-      howTitle: "Jak s Talířem pracovat (1–2–3)",
+      program: "Metoda Štíhlý talíř ViaLongeVita",
+      howTitle: "Tři pilíře Metody Štíhlý talíř",
       how: [
         [
-          "Vědecký výpočet denního cíle",
-          "Spočítáme příjem tak, abyste hubli asi 0,5 kg týdně — bez hladu a bez extrémů.",
+          "Pravidlo ranní kotvy (30 g bílkovin)",
+          "Zastaví odpolední chutě na sladké a nastartuje spalování bez hladu.",
         ],
         [
-          "Jídlo z fotky za ~10 sekund",
-          "Snídaně, oběd v restauraci nebo rohlík se šunkou — bez kuchyňské váhy.",
+          "10sekundový vizuální talíř",
+          "Skládáš jídla podle fotek českých porcí — bez kuchyňské váhy a otroctví tabulek.",
         ],
         [
-          "Chytrý tip k večeři",
-          "Jednoduchý tip, jak večer doplnit bílkoviny bez těžkého jídla.",
+          "Večerní pojistka dlouhověkosti",
+          "Chytré doporučení před večeří, které doplní chybějící bílkoviny a vlákninu tak, aby tělo v noci spalovalo tuk a hluboce regenerovalo.",
         ],
       ],
+      dayTitle: "Ukázka jednoho dne v praxi (jak to funguje za 10 sekund)",
+      dayLead: "Náhled z magazínu — plná databáze porcí, večerní doporučení a protokoly dlouhověkosti jsou v aplikaci ViaLongeVita PRO.",
+      day: [
+        [
+          "07:30",
+          "Snídaně (3 kliknutí / 5 s)",
+          "Rohlík se šunkou, sýrem a okurkou",
+          "Splněno 24 g bílkovin. Energie stabilní do oběda.",
+        ],
+        [
+          "12:30",
+          "Oběd v restauraci (5 s)",
+          "Svíčková s knedlíkem (běžná porce)",
+          "Žádný zákaz! Program automaticky upraví zbytek dne.",
+        ],
+        [
+          "18:00",
+          "Večerní pojistka (kliknutí na tip)",
+          "Chytrý tip před večeří",
+          "Chybí ti 28 g bílkovin a 4 g vlákniny. Dej si tvaroh s ovocem nebo vejce se zeleninou — budeš spát hluboce a ráno bude váha níž.",
+        ],
+      ],
+      storiesTitle: "První zkušenosti čtenářů ViaLongeVita",
+      stories: [
+        [
+          "Jana (53, účetní)",
+          "Zkoušela jsem různé diety, ale vždycky jsem večer snědla ledničku. Tady jen kliknu na fotku jídla a večerní tip mi přesně řekne, co si dát, abych neměla hlad. Za 2 měsíce mám 5,5 kg dole a konečně spím celou noc.",
+        ],
+        [
+          "Petr (49, technik)",
+          "Nechtěl jsem nic vážit na gramy. Líbí se mi, že si můžu dát v poledne normální český oběd v hospodě a aplikace mi jen pohlídá bílkoviny a večer. Mám o 7 cm méně v pase a víc energie.",
+        ],
+      ],
+      methodFine:
+        "Metoda Štíhlý talíř ViaLongeVita™ — originální metodika a software redakce ViaLongeVita (Al Synaptica Research Institute s.r.o.). Všechna práva vyhrazena.",
       demoTitle: "Talíř — jídla podle fotky",
       demoLead:
         "Běžná česká jídla: snídaně, oběd, večeře i svačina. Klepněte a uvidíte kcal a bílkoviny.",
       meters: "Bílkovina · Vláknina",
-      tip: "<strong>Chytrý tip k večeři:</strong> chybí ještě asi 35 g bílkovin — sáhněte po tvarohu, vejcích nebo šunce, ne po těžké omáčce.",
+      tip: "<strong>Večerní pojistka:</strong> chybí ještě asi 35 g bílkovin — sáhněte po tvarohu, vejcích nebo šunce, ne po těžké omáčce.",
       planTitle: "Spočítat můj plán zdarma",
       planLead:
-        "Tři krátké kroky. Vědecký výpočet nastaví denní kcal a bílkoviny tak, abyste hubli asi 0,5 kg týdně bez hladu.",
+        "Tři krátké kroky Metody Štíhlý talíř. Vědecký výpočet nastaví denní kcal a bílkoviny tak, abyste hubli asi 0,5 kg týdně bez hladu.",
       step1: "1. Cíl",
       goals: [
         ["lose", "Zhubnout"],
@@ -123,6 +159,12 @@ function copyFor(cs) {
       sexLabel: "Pohlaví",
       woman: "Žena",
       man: "Muž",
+      pitchFTitle: "Pro ženy (40+)",
+      pitchF:
+        "Zastav zpomalování metabolismu, zbav se odpolední únavy a chutí na sladké. Hubni 0,5 kg týdně bez hladovění a ztráty pevnosti.",
+      pitchMTitle: "Pro muže (40+)",
+      pitchM:
+        "Shoď břicho a udrž si sílu, i když obědváš v restauraci. Žádné zrní — běžná česká jídla s jasným plánem pro energii a zdravé srdce.",
       age: "Věk",
       height: "Výška (cm)",
       weight: "Současná váha (kg)",
@@ -142,81 +184,78 @@ function copyFor(cs) {
       paceKeep: "Držíte váhu a energii u svého běžného dne — bez drastických omezení.",
       unlockTitle: "Uložit plán a odemknout Talíř",
       unlockLead:
-        "3 dny zdarma v aplikaci ViaLongeVita (Talíř + Deník). Pak 199 Kč/měsíc nebo 1 490 Kč/rok.",
+        "3 dny zdarma v aplikaci ViaLongeVita (Talíř + Deník). Pak předvolený roční tarif 1 490 Kč, nebo 199 Kč/měsíc. Plná databáze českých porcí, večerní doporučení a protokoly dlouhověkosti jsou v PRO.",
       save: "Uložit plán a vyzkoušet 3 dny zdarma →",
       errGoal: "Nejdřív zvolte cíl.",
       errBody: "Doplňte pohlaví, věk, míry a aktivitu.",
       meals: [
-        [
-          "breakfast",
-          "/assets/covers/food-2.webp",
-          "Snídaně",
-          "Snídaně",
-          "Rohlík se šunkou, sýrem a okurkou",
-          "280",
-          "390",
-          24,
-          3,
-        ],
-        [
-          "lunch",
-          "/assets/covers/food-3.webp",
-          "Oběd",
-          "Oběd v restauraci",
-          "Svíčková s knedlíkem — běžný český oběd",
-          "520",
-          "640",
-          38,
-          5,
-        ],
-        [
-          "dinner",
-          "/assets/covers/food-4.webp",
-          "Večeře",
-          "Večeře",
-          "Tvaroh s ovocem — lehký tip k večeři",
-          "280",
-          "320",
-          28,
-          4,
-        ],
-        [
-          "snack",
-          "/assets/covers/produce.webp",
-          "Svačina",
-          "Svačina",
-          "Jablko a hrst ořechů cestou z práce",
-          "180",
-          "220",
-          6,
-          5,
-        ],
+        ["breakfast", "/assets/covers/food-2.webp", "Snídaně", "Snídaně", "Rohlík se šunkou, sýrem a okurkou", "280", "390", 24, 3],
+        ["lunch", "/assets/covers/food-3.webp", "Oběd", "Oběd v restauraci", "Svíčková s knedlíkem — běžný český oběd", "520", "640", 38, 5],
+        ["dinner", "/assets/covers/food-4.webp", "Večeře", "Večeře", "Tvaroh s ovocem — večerní pojistka", "280", "320", 28, 4],
+        ["snack", "/assets/covers/produce.webp", "Svačina", "Svačina", "Jablko a hrst ořechů cestou z práce", "180", "220", 6, 5],
       ],
     };
   }
   return {
-    howTitle: "How to use the Plate (1–2–3)",
+    program: "ViaLongeVita Slim Plate Method",
+    howTitle: "Three pillars of the Slim Plate Method",
     how: [
       [
-        "A science-based daily target",
-        "We set intake so you lose about 0.5 kg a week — without hunger or extremes.",
+        "Morning anchor rule (30 g protein)",
+        "Stops the afternoon sweet cravings and starts fat use without hunger.",
       ],
       [
-        "Meals from a photo in ~10 seconds",
-        "Breakfast, a restaurant lunch, or a ham roll — no kitchen scale.",
+        "10-second visual plate",
+        "Build meals from photos of Czech portions, without a kitchen scale or table slavery.",
       ],
       [
-        "Smart dinner tip",
-        "A simple tip to hit protein in the evening without a heavy plate.",
+        "Evening longevity lock",
+        "A smart tip before dinner that fills missing protein and fiber so the body uses fat overnight and recovers deeply.",
       ],
     ],
+    dayTitle: "One day in practice (how it works in 10 seconds)",
+    dayLead:
+      "A magazine preview — the full portion database, evening tip, and longevity protocols stay in the ViaLongeVita PRO app.",
+    day: [
+      [
+        "07:30",
+        "Breakfast (3 taps / 5 s)",
+        "A roll with ham, cheese, and cucumber",
+        "24 g protein done. Energy steady until lunch.",
+      ],
+      [
+        "12:30",
+        "Restaurant lunch (5 s)",
+        "Czech sirloin with dumplings (a normal portion)",
+        "Not banned. The program adjusts the rest of the day.",
+      ],
+      [
+        "18:00",
+        "Evening lock (tap the tip)",
+        "Smart tip before dinner",
+        "You are short 28 g protein and 4 g fiber. Have quark with fruit or eggs with vegetables — you will sleep deeply and the scale will be lower in the morning.",
+      ],
+    ],
+    storiesTitle: "First experiences from ViaLongeVita readers",
+    stories: [
+      [
+        "Jana (53, accountant)",
+        "I tried different diets, but I always ate the fridge in the evening. Here I just tap a meal photo and the evening tip tells me exactly what to eat so I am not hungry. In 2 months I am down 5.5 kg and I finally sleep through the night.",
+      ],
+      [
+        "Petr (49, technician)",
+        "I did not want to weigh anything in grams. I like that I can have a normal Czech lunch at a pub and the app only watches protein and the evening. My waist is 7 cm smaller and I have more energy.",
+      ],
+    ],
+    methodFine:
+      "ViaLongeVita Slim Plate Method™ — original method and software of the ViaLongeVita newsroom (Al Synaptica Research Institute s.r.o.). All rights reserved.",
     demoTitle: "Plate — meals from a photo",
     demoLead: "Everyday meals: breakfast, lunch, dinner, snack. Tap to see kcal and protein.",
     meters: "Protein · Fiber",
-    tip: "<strong>Smart dinner tip:</strong> you still need about 35 g of protein — choose quark, eggs, or ham, not a heavy sauce.",
+    tip: "<strong>Evening lock:</strong> you still need about 35 g of protein — choose quark, eggs, or ham, not a heavy sauce.",
     planTitle: "Calculate my plan free",
     planLead:
-      "Three short steps. A science-based calculation sets daily kcal and protein so you lose about 0.5 kg a week without hunger.",
+      "Three short Slim Plate steps. A science-based calculation sets daily kcal and protein so you lose about 0.5 kg a week without hunger.",
     step1: "1. Goal",
     goals: [
       ["lose", "Lose weight"],
@@ -229,6 +268,12 @@ function copyFor(cs) {
     sexLabel: "Sex",
     woman: "Female",
     man: "Male",
+    pitchFTitle: "For women (40+)",
+    pitchF:
+      "Stop the metabolic slowdown, drop the afternoon slump and sweet cravings. Lose 0.5 kg a week without hunger or losing firmness.",
+    pitchMTitle: "For men (40+)",
+    pitchM:
+      "Lose the belly and keep your strength, even when lunch is at a restaurant. No birdseed — ordinary meals with a clear plan for energy and a healthy heart.",
     age: "Age",
     height: "Height (cm)",
     weight: "Current weight (kg)",
@@ -248,55 +293,15 @@ function copyFor(cs) {
     paceKeep: "You hold weight and energy for a normal day — no harsh cuts.",
     unlockTitle: "Save the plan and unlock the Plate",
     unlockLead:
-      "3 days free in the ViaLongeVita app (Plate + Journal). Then 199 CZK/month or 1,490 CZK/year.",
+      "3 days free in the ViaLongeVita app (Plate + Journal). Then the preselected yearly plan at 1,490 CZK, or 199 CZK/month. The full Czech portion database, evening tip, and longevity protocols stay in PRO.",
     save: "Save plan and try 3 days free →",
     errGoal: "Choose a goal first.",
     errBody: "Add sex, age, measures, and activity.",
     meals: [
-      [
-        "breakfast",
-        "/assets/covers/food-2.webp",
-        "Breakfast",
-        "Breakfast",
-        "Roll with ham, cheese, and cucumber",
-        "280",
-        "390",
-        24,
-        3,
-      ],
-      [
-        "lunch",
-        "/assets/covers/food-3.webp",
-        "Lunch",
-        "Restaurant lunch",
-        "Czech svíčková with dumplings — an ordinary lunch",
-        "520",
-        "640",
-        38,
-        5,
-      ],
-      [
-        "dinner",
-        "/assets/covers/food-4.webp",
-        "Dinner",
-        "Dinner",
-        "Quark with fruit — a light dinner tip",
-        "280",
-        "320",
-        28,
-        4,
-      ],
-      [
-        "snack",
-        "/assets/covers/produce.webp",
-        "Snack",
-        "Snack",
-        "Apple and a handful of nuts on the way home",
-        "180",
-        "220",
-        6,
-        5,
-      ],
+      ["breakfast", "/assets/covers/food-2.webp", "Breakfast", "Breakfast", "Roll with ham, cheese, and cucumber", "280", "390", 24, 3],
+      ["lunch", "/assets/covers/food-3.webp", "Lunch", "Restaurant lunch", "Czech sirloin with dumplings — an ordinary lunch", "520", "640", 38, 5],
+      ["dinner", "/assets/covers/food-4.webp", "Dinner", "Dinner", "Quark with fruit — evening lock", "280", "320", 28, 4],
+      ["snack", "/assets/covers/produce.webp", "Snack", "Snack", "Apple and a handful of nuts on the way home", "180", "220", 6, 5],
     ],
   };
 }
@@ -386,11 +391,23 @@ function planWizardScript(cs, diary) {
       btn.classList.toggle('is-on', btn.getAttribute(key)===val);
     });
   }
+  function syncPitch(){
+    var f=root.querySelector('[data-pitch="f"]');
+    var m=root.querySelector('[data-pitch="m"]');
+    if(f) f.classList.toggle('is-on', state.sex==='f' || !state.sex);
+    if(m) m.classList.toggle('is-on', state.sex==='m' || !state.sex);
+    if(state.sex==='f' && m) m.classList.remove('is-on');
+    if(state.sex==='m' && f) f.classList.remove('is-on');
+    if(!state.sex){
+      if(f) f.classList.add('is-on');
+      if(m) m.classList.add('is-on');
+    }
+  }
   root.querySelectorAll('[data-plan-goal]').forEach(function(btn){
     btn.addEventListener('click', function(){ state.goal=btn.getAttribute('data-plan-goal')||''; mark('[data-plan-goal]','data-plan-goal',state.goal); err(''); });
   });
   root.querySelectorAll('[data-plan-sex]').forEach(function(btn){
-    btn.addEventListener('click', function(){ state.sex=btn.getAttribute('data-plan-sex')||''; mark('[data-plan-sex]','data-plan-sex',state.sex); err(''); });
+    btn.addEventListener('click', function(){ state.sex=btn.getAttribute('data-plan-sex')||''; mark('[data-plan-sex]','data-plan-sex',state.sex); syncPitch(); err(''); });
   });
   root.querySelectorAll('[data-plan-act]').forEach(function(btn){
     btn.addEventListener('click', function(){ state.activity=btn.getAttribute('data-plan-act')||''; mark('[data-plan-act]','data-plan-act',state.activity); err(''); });
@@ -448,6 +465,7 @@ function planWizardScript(cs, diary) {
       cta.href=diary+(diary.indexOf('?')>=0?'&':'?')+q.toString();
     }
   }
+  syncPitch();
   var next1=root.querySelector('[data-plan-next="1"]');
   var next2=root.querySelector('[data-plan-next="2"]');
   var back2=root.querySelector('[data-plan-back="2"]');
@@ -470,12 +488,25 @@ function planWizardScript(cs, diary) {
 }
 
 const BOX_CSS = `<style>
+.vlv-talir-kicker{margin:0 0 .35rem;font:700 .72rem/1.2 system-ui,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:#8a6a2f}
 .vlv-talir-how{display:grid;gap:.75rem;margin:1rem 0 0}
 @media(min-width:720px){.vlv-talir-how{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .vlv-talir-how-card{padding:1rem 1.05rem;border:1px solid #d9cbb6;background:#fbf7ef}
 .vlv-talir-how-card .n{display:inline-block;font:700 .78rem/1 Georgia,serif;letter-spacing:.06em;color:#8a6a2f;margin-bottom:.45rem}
 .vlv-talir-how-card strong{display:block;font:700 1.02rem/1.3 Georgia,serif}
 .vlv-talir-how-card p{margin:.45rem 0 0;font:.92rem/1.45 Georgia,serif;color:#3d3226}
+.vlv-talir-day{display:grid;gap:.75rem;margin:1rem 0 0}
+.vlv-talir-day-row{padding:1rem 1.05rem;border:1px solid #d9cbb6;background:#fff}
+.vlv-talir-day-row .t{font:700 .78rem/1.2 system-ui,sans-serif;letter-spacing:.06em;color:#8a6a2f}
+.vlv-talir-day-row strong{display:block;margin-top:.35rem;font:700 1.02rem/1.3 Georgia,serif}
+.vlv-talir-day-row .meal{display:block;margin-top:.3rem;font:.92rem/1.4 Georgia,serif;color:#3d3226}
+.vlv-talir-day-row .out{display:block;margin-top:.55rem;padding:.65rem .75rem;border-left:3px solid #8a6a2f;background:#f3ecdf;font:.92rem/1.45 Georgia,serif;color:#1c140c}
+.vlv-talir-stories{display:grid;gap:.85rem;margin:1rem 0 0}
+@media(min-width:720px){.vlv-talir-stories{grid-template-columns:1fr 1fr}}
+.vlv-talir-story{padding:1rem 1.05rem;border:1px solid #d9cbb6;background:#fbf7ef}
+.vlv-talir-story strong{display:block;font:700 1rem/1.3 Georgia,serif}
+.vlv-talir-story p{margin:.45rem 0 0;font:.95rem/1.5 Georgia,serif;color:#3d3226}
+.vlv-talir-method{margin:1.25rem 0 0;font:.82rem/1.45 system-ui,sans-serif;color:#5c4d3a}
 .vlv-talir-grid{display:grid;gap:.85rem;margin:1rem 0 0}
 @media(min-width:720px){.vlv-talir-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(min-width:980px){.vlv-talir-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
@@ -502,6 +533,10 @@ const BOX_CSS = `<style>
 .vlv-plan-chip.is-on{border-color:#8a6a2f;background:#efe2c4}
 .vlv-plan-chips[aria-label*="den"],.vlv-plan-chips[aria-label*="day"],.vlv-plan-chips[aria-label*="Aktivita"],.vlv-plan-chips[aria-label*="Activity"],.vlv-plan-chips[aria-label*="vypadá"],.vlv-plan-chips[aria-label*="look"]{display:grid;grid-template-columns:1fr;gap:.45rem}
 @media(min-width:640px){.vlv-plan-chips[aria-label*="den"],.vlv-plan-chips[aria-label*="day"],.vlv-plan-chips[aria-label*="Aktivita"],.vlv-plan-chips[aria-label*="Activity"],.vlv-plan-chips[aria-label*="vypadá"],.vlv-plan-chips[aria-label*="look"]{grid-template-columns:1fr 1fr}}
+.vlv-plan-pitch{display:none;margin:.85rem 0 0;padding:.9rem 1rem;border-left:3px solid #8a6a2f;background:#f3ecdf}
+.vlv-plan-pitch.is-on{display:block}
+.vlv-plan-pitch strong{display:block;font:700 .95rem/1.3 Georgia,serif}
+.vlv-plan-pitch p{margin:.4rem 0 0;font:.92rem/1.45 Georgia,serif;color:#3d3226}
 .vlv-plan-fields{display:grid;gap:.7rem;margin-top:.75rem}
 @media(min-width:640px){.vlv-plan-fields{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .vlv-plan-fields label{display:block;font:.82rem/1.3 system-ui,sans-serif;color:#5c4d3a}
@@ -531,6 +566,15 @@ export function talirDemoHtml(locale, diary) {
         `<article class="vlv-talir-how-card"><span class="n">${i + 1}</span><strong>${row[0]}</strong><p>${row[1]}</p></article>`
     )
     .join("");
+  const day = t.day
+    .map(
+      (row) =>
+        `<article class="vlv-talir-day-row"><span class="t">${row[0]}</span><strong>${row[1]}</strong><span class="meal">${row[2]}</span><span class="out">${row[3]}</span></article>`
+    )
+    .join("");
+  const stories = t.stories
+    .map((row) => `<article class="vlv-talir-story"><strong>${row[0]}</strong><p>${row[1]}</p></article>`)
+    .join("");
   const meals = t.meals
     .map((m) => meal(m[0], m[1], m[2], m[3], m[4], m[5], m[6], m[7], m[8], t.meters))
     .join("");
@@ -542,9 +586,15 @@ export function talirDemoHtml(locale, diary) {
     .join("");
   return `<section id="talir-demo" data-vlv-talir-demo="1" style="margin:2rem 0;padding:1.35rem 1.2rem;border:1px solid #d9cbb6;background:#fffdf8;color:#1c140c">
 ${BOX_CSS}
+<p class="vlv-talir-kicker">${t.program}</p>
 <div class="vlv-talir-block">
 <h2 style="margin:0;font:1.45rem/1.25 Georgia,serif">${t.howTitle}</h2>
 <div class="vlv-talir-how">${how}</div>
+</div>
+<div class="vlv-talir-block" style="margin-top:1.6rem">
+<h2 style="margin:0;font:1.45rem/1.25 Georgia,serif">${t.dayTitle}</h2>
+<p style="margin:.55rem 0 0;font:1rem/1.5 Georgia,serif;color:#3d3226">${t.dayLead}</p>
+<div class="vlv-talir-day">${day}</div>
 </div>
 <div class="vlv-talir-block" style="margin-top:1.6rem">
 <h2 style="margin:0;font:1.45rem/1.25 Georgia,serif">${t.demoTitle}</h2>
@@ -566,6 +616,8 @@ ${BOX_CSS}
 <button type="button" class="vlv-plan-chip" data-plan-sex="f">${t.woman}</button>
 <button type="button" class="vlv-plan-chip" data-plan-sex="m">${t.man}</button>
 </div>
+<div class="vlv-plan-pitch is-on" data-pitch="f"><strong>${t.pitchFTitle}</strong><p>${t.pitchF}</p></div>
+<div class="vlv-plan-pitch is-on" data-pitch="m"><strong>${t.pitchMTitle}</strong><p>${t.pitchM}</p></div>
 <div class="vlv-plan-fields">
 <label>${t.age}<input type="number" inputmode="numeric" min="18" max="90" data-plan-age value="40"/></label>
 <label>${t.height}<input type="number" inputmode="decimal" min="130" max="220" data-plan-height value="170"/></label>
@@ -594,6 +646,11 @@ ${BOX_CSS}
 </div>
 <p class="vlv-plan-err" data-plan-err role="alert"></p>
 </div>
+<div class="vlv-talir-block" style="margin-top:1.6rem">
+<h2 style="margin:0;font:1.45rem/1.25 Georgia,serif">${t.storiesTitle}</h2>
+<div class="vlv-talir-stories">${stories}</div>
+</div>
+<p class="vlv-talir-method">${t.methodFine}</p>
 ${planWizardScript(cs, href)}
 </section>`;
 }
