@@ -14,6 +14,13 @@ const DESKS = [
   { slug: "spanek", cs: "Spánek", en: "Sleep", leadCs: "Texty o spánku, nočním režimu a tom, kdy už patří věc k lékaři.", leadEn: "Pieces on sleep, night rhythm, and when it belongs with a clinician." },
   { slug: "pohyb", cs: "Pohyb", en: "Movement", leadCs: "Síla, chůze, rovnováha — pohyb, který se dá udržet v běžném týdnu.", leadEn: "Strength, walking, balance — movement that fits a normal week." },
   { slug: "jidlo", cs: "Jídlo", en: "Food", leadCs: "Talíř bez extrémů: výživa, data a praktické volby v české kuchyni.", leadEn: "A plate without extremes: nutrition, data, and practical choices." },
+  {
+    slug: "vyziva",
+    cs: "Výživa",
+    en: "Nutrition",
+    leadCs: "Vyvážená strava bez extrémů — středomořský talíř, data a praktické volby.",
+    leadEn: "Balanced eating without extremes — Mediterranean plate, data, and practical choices.",
+  },
   { slug: "starnuti", cs: "Zdravé stárnutí", en: "Healthy aging", leadCs: "Síla, paměť a návrat k plnému životu — stárnutí bez zbytečných mýtů.", leadEn: "Strength, memory, and coming back to full life — aging without myths." },
   { slug: "prevence", cs: "Prevence", en: "Prevention", leadCs: "Sezónní režim, pády, duševní pohoda — prevence, která drží zdravé roky.", leadEn: "Seasonal rhythm, falls, mental health — prevention that keeps healthy years." },
   { slug: "aktuality", cs: "Aktuality", en: "News", leadCs: "Rozhovory a aktuální texty z čísla ViaLongeVita.", leadEn: "Interviews and current pieces from the ViaLongeVita issue." },
@@ -29,8 +36,6 @@ const HREF_REMAP = {
     "/cs/article/verejnost-prevence-2026-09-10-pad-neni-nevyhnutelny-jak-si-seniori-v-cesku-udrzi-silu-a-rovnovahu",
   "/cs/article/verejnost-zivotni-styl-2026-09-03-cs-pohyb-chuze-sila":
     "/cs/article/verejnost-prevence-2026-09-07-sezonni-unava-na-podzim-svetlo-pohyb-a-dusevni-pohoda-prakticky-cesky-pruvodce",
-  "/cs/article/verejnost-zivotni-styl-2026-09-03-cs-vyziva-stredomorsky-talir":
-    "/cs/article/vlv-jidlo-data-pro-zdravi-who-nastroj",
   "/cs/article/verejnost-zivotni-styl-2026-09-03-cs-stres-odolnost-spanek":
     "/cs/article/verejnost-rozhovory-2026-09-10-kdyz-se-starsi-rodina-stara-o-dusevni-zdravi-rozhovor-s-pecovatelkou-a-aktualni-",
   "/cs/article/verejnost-zivotni-styl-2026-09-03-cs-glp1-odmena-alkohol":
@@ -40,7 +45,8 @@ const HREF_REMAP = {
 const RULES = {
   spanek: [/spanek/, /sleep/, /astma/, /chrapan/, /apnoe/, /nocni/, /insomnia/, /hygien/],
   pohyb: [/pohyb/, /movement/, /chuze/, /walk/, /\bsila\b/, /strength/, /rovnovah/, /balance/, /pad-neni/, /bike/],
-  jidlo: [/jidlo/, /food/, /vyziva/, /nutrition/, /talir/, /who-nastroj/, /glp1/, /alkohol/, /odmena/, /mediterranean/],
+  jidlo: [/jidlo/, /food/, /who-nastroj/, /glp1/, /alkohol/, /odmena/],
+  vyziva: [/vyziva/, /nutrition/, /talir/, /mediterranean/, /strava/, /jidlo/, /food/, /who-nastroj/],
   starnuti: [/starnuti/, /aging/, /senior/, /infarkt/, /dlouhovek/, /starsi/, /geriatr/, /pecovatel/],
   prevence: [/prevence/, /prevention/, /unava/, /sezonni/, /dusevni-pohoda/, /pad-neni/],
   aktuality: [/rozhovor/, /interview/, /aktualit/, /\bnews\b/, /pribeh/],
@@ -226,7 +232,7 @@ body{margin:0;font:18px/1.55 Georgia,"Times New Roman",serif;background:#f6f1e7;
 <meta name="application-name" content="ViaLongeVita"/>
 <meta name="description" content="${esc(lead)}"/>
 <link rel="canonical" href="https://vialongevita.com${listHref}"/>
-<meta name="vlv-qa" content="rubrika-shell-2026-12-06"/>
+<meta name="vlv-qa" content="rubrika-shell-2026-12-10"/>
 <style id="data-vlv-article-chrome">${css}</style>
 </head>
 <body>

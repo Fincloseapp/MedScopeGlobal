@@ -1,0 +1,20 @@
+{
+  "id": "/en/vialongevita/protokoly?app=vlv",
+  "name": "ViaLongeVita",
+  "short_name": "ViaLongeVita",
+  "description": "Movement protocols and the ViaLongeVita Flow journal for a long, healthy life.",
+  "lang": "en",
+  "dir": "ltr",
+  "start_url": "/en/vialongevita/protokoly?source=pwa",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0B0F17",
+  "theme_color": "#0B0F17",
+  "categories": ["health", "fitness", "lifestyle"],
+  "icons": [
+    { "src": "/assets/vialongevita/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/assets/vialongevita/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/assets/vialongevita/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

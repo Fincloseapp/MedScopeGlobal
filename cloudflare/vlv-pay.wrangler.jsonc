@@ -2,6 +2,9 @@
   "name": "vialongevita-pay",
   "main": "vlv-pay.js",
   "compatibility_date": "2026-10-31",
+  "vars": {
+    "DIARY_URL": "https://jidlo.vialongevita.com"
+  },
   "compatibility_flags": [
     "nodejs_compat"
   ],
@@ -282,6 +285,50 @@
     },
     {
       "pattern": "www.vialongevita.com/gdpr",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "vialongevita.com/stahnout",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "vialongevita.com/aplikace",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "vialongevita.com/app",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "vialongevita.com/download",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "vialongevita.com/install",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "www.vialongevita.com/stahnout",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "www.vialongevita.com/download",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "vialongevita.com/stahnout*",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "vialongevita.com/aplikace*",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "vialongevita.com/download*",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "vialongevita.com/install*",
       "zone_name": "vialongevita.com"
     }
   ],
