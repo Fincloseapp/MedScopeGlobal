@@ -957,6 +957,8 @@ function subscribePage(locale, env) {
 <ul class="vlv-sub-value">
 <li>${cs ? "Talíř — běžná jídla z fotky za ~10 sekund, bez kuchyňské váhy." : "Plate — everyday meals from a photo in ~10 seconds, no kitchen scale."}</li>
 <li>${cs ? "Deník — návyky vedle Talíře v jedné aplikaci." : "Journal — habits beside the Plate in one app."}</li>
+<li>${cs ? "Osobní průvodce ViaLongeVita — krátké expertní tipy Metody Štíhlý talíř." : "ViaLongeVita personal guide — short expert tips from the Slim Plate Method."}</li>
+<li>${cs ? "Kontrola cukrů a tuků — zelený stav „cukr pod kontrolou“ a bezpečné spalování tuku." : "Sugar and fat control — “sugar under control” and a safe fat-use setting."}</li>
 <li>${cs ? "Zrušení jedním kliknutím před koncem zkušební doby i později." : "Cancel in one click before the trial ends, or later."}</li>
 </ul>
 ${talirDemoHtml(locale, env)}

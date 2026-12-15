@@ -41,6 +41,8 @@ export function computePlan(state) {
     carbs = Math.max(0, Math.round((kcal - protein * 4 - fat * 9) / 4));
   }
   const fiber = clamp(Math.round((kcal / 1000) * 14), 25, 35);
+  // Soft daily free-sugar guide (~10 % of energy), never a punishment number.
+  const sugar = clamp(Math.round((kcal * 0.1) / 4), 25, 50);
   const gap = weight - target;
   let weeks = null;
   if (state.goal === "lose" && gap > 0 && pace > 0.05) weeks = Math.ceil(gap / pace);
@@ -51,6 +53,7 @@ export function computePlan(state) {
     fat,
     carbs,
     fiber,
+    sugar,
     tdee: Math.round(tdee),
     bmr: Math.round(bmr),
     pace,
@@ -179,13 +182,43 @@ function copyFor(cs) {
       result: "Váš denní cíl (zdarma)",
       kcal: "kcal denně",
       protein: "bílkoviny",
+      sugar: "Cukry (g)",
+      fatLabel: "Tuky (g)",
+      sugarOk: "Cukr pod kontrolou",
+      sugarSoft:
+        "Cukr je výš než denní pohoda — vyrovnejte ho vlákninou nebo bílkovinou (okurka, tvarohový snack, vejce).",
+      fatBurn:
+        "Jste v bezpečném nastavení kcal a tuků, aby tělo využívalo uložený tuk — včetně břicha — bez ztráty svalů.",
+      cheerProtein: "Skvělá práce! Svaly jsou chráněné — tělo dnes pálí čistý tuk.",
+      cheerSugar: "Cukr pod kontrolou! Stabilní energie bez odpolední únavy a chutí na sladké.",
+      cheerPace: "Tímto tempem máš za 14 dní přibližně 1 kg tuku dole.",
       paceLose: "Tempo asi 0,5 kg týdně — k cílové váze zhruba za {w} týdnů, bez hladu.",
       paceGain: "Mírný přírůstek kolem {p} kg týdně — bez zbytečných extrémů.",
       paceKeep: "Držíte váhu a energii u svého běžného dne — bez drastických omezení.",
       unlockTitle: "Uložit plán a odemknout Talíř",
       unlockLead:
-        "3 dny zdarma v aplikaci ViaLongeVita (Talíř + Deník). Pak předvolený roční tarif 1 490 Kč, nebo 199 Kč/měsíc. Plná databáze českých porcí, večerní doporučení a protokoly dlouhověkosti jsou v PRO.",
+        "3 dny zdarma v aplikaci ViaLongeVita (Talíř + Deník + Osobní průvodce a kontrola cukrů a tuků). Pak předvolený roční tarif 1 490 Kč, nebo 199 Kč/měsíc. Plná databáze českých porcí, večerní doporučení a protokoly dlouhověkosti jsou v PRO.",
       save: "Uložit plán a vyzkoušet 3 dny zdarma →",
+      guideTitle: "Osobní průvodce ViaLongeVita",
+      guideLead: "Krátká ukázka Metody Štíhlý talíř — zdarma. Vyberte, co vás teď nejvíc zajímá.",
+      guideCta: "Spustit můj osobní plán (3 dny zdarma) →",
+      guide: [
+        [
+          "belly",
+          "Chci shodit břicho bez hladovění",
+          "Metoda Štíhlý talíř drží ranní kotvu 30 g bílkovin a bezpečný denní cíl, aby tělo sahalo po uloženém tuku — včetně břicha — bez hladu a ztráty pevnosti.",
+        ],
+        [
+          "sweet",
+          "Honí mě večer chuť na sladké",
+          "Večerní pojistka doplní chybějící bílkoviny a vlákninu dřív, než sáhnete po sladkém. Cukr držíte pod kontrolou a energie zůstane rovná do rána.",
+        ],
+        [
+          "resto",
+          "Obědvám v restauraci a chci hubnout",
+          "Normální český oběd není zákaz. 10sekundový vizuální talíř započítá porci a upraví zbytek dne — včetně večerní pojistky — aby plán držel.",
+        ],
+      ],
       errGoal: "Nejdřív zvolte cíl.",
       errBody: "Doplňte pohlaví, věk, míry a aktivitu.",
       meals: [
@@ -288,13 +321,43 @@ function copyFor(cs) {
     result: "Your daily target (free)",
     kcal: "kcal / day",
     protein: "protein",
+    sugar: "Sugars (g)",
+    fatLabel: "Fats (g)",
+    sugarOk: "Sugar under control",
+    sugarSoft:
+      "Sugar is above the comfortable daily range — balance it with fiber or protein (cucumber, a quark snack, or an egg).",
+    fatBurn:
+      "You are in a safe calorie and fat setting so the body can use stored fat, including belly fat, without losing muscle.",
+    cheerProtein: "Great work. Muscle stays protected, and the body is using pure fat today.",
+    cheerSugar: "Sugar under control. Steady energy without the afternoon slump or sweet cravings.",
+    cheerPace: "At this pace you are about 1 kg of fat down in 14 days.",
     paceLose: "About 0.5 kg a week — roughly {w} weeks to your target, without hunger.",
     paceGain: "A gentle gain of about {p} kg a week — no extremes.",
     paceKeep: "You hold weight and energy for a normal day — no harsh cuts.",
     unlockTitle: "Save the plan and unlock the Plate",
     unlockLead:
-      "3 days free in the ViaLongeVita app (Plate + Journal). Then the preselected yearly plan at 1,490 CZK, or 199 CZK/month. The full Czech portion database, evening tip, and longevity protocols stay in PRO.",
+      "3 days free in the ViaLongeVita app (Plate + Journal + Personal guide and sugar and fat control). Then the preselected yearly plan at 1,490 CZK, or 199 CZK/month. The full Czech portion database, evening tip, and longevity protocols stay in PRO.",
     save: "Save plan and try 3 days free →",
+    guideTitle: "ViaLongeVita personal guide",
+    guideLead: "A short free demo of the Slim Plate Method. Pick what matters most right now.",
+    guideCta: "Start my personal plan (3 days free) →",
+    guide: [
+      [
+        "belly",
+        "I want to lose the belly without going hungry",
+        "The Slim Plate Method keeps a 30 g morning protein anchor and a safe daily target so the body taps stored fat — including the belly — without hunger or losing firmness.",
+      ],
+      [
+        "sweet",
+        "I crave sweets in the evening",
+        "The evening lock fills missing protein and fiber before you reach for sweets. Sugar stays under control and energy stays steady until morning.",
+      ],
+      [
+        "resto",
+        "I eat lunch at a restaurant and want to lose weight",
+        "A normal Czech lunch is not banned. The 10-second visual plate logs the portion and adjusts the rest of the day — including the evening lock — so the plan still holds.",
+      ],
+    ],
     errGoal: "Choose a goal first.",
     errBody: "Add sex, age, measures, and activity.",
     meals: [
@@ -317,6 +380,14 @@ function planWizardScript(cs, diary) {
     errBody: t.errBody,
     protein: t.protein,
     kcal: t.kcal,
+    sugar: t.sugar,
+    fatLabel: t.fatLabel,
+    sugarOk: t.sugarOk,
+    sugarSoft: t.sugarSoft,
+    fatBurn: t.fatBurn,
+    cheerProtein: t.cheerProtein,
+    cheerSugar: t.cheerSugar,
+    cheerPace: t.cheerPace,
   };
   return `<script>
 (function(){
@@ -360,11 +431,12 @@ function planWizardScript(cs, diary) {
       carbs=Math.max(0,Math.round((kcal-protein*4-fat*9)/4));
     }
     var fiber=clamp(Math.round((kcal/1000)*14),25,35);
+    var sugar=clamp(Math.round((kcal*0.1)/4),25,50);
     var gap=weight-target;
     var weeks=null;
     if(state.goal==='lose' && gap>0 && pace>0.05) weeks=Math.ceil(gap/pace);
     if(state.goal==='gain' && gap<0 && pace<-0.05) weeks=Math.ceil(Math.abs(gap/pace));
-    return {kcal:kcal,protein:protein,fat:fat,carbs:carbs,fiber:fiber,tdee:Math.round(tdee),bmr:Math.round(bmr),pace:pace,weeks:weeks,birthYear:(new Date()).getFullYear()-age,age:age,height:height,weight:weight,target:target};
+    return {kcal:kcal,protein:protein,fat:fat,carbs:carbs,fiber:fiber,sugar:sugar,tdee:Math.round(tdee),bmr:Math.round(bmr),pace:pace,weeks:weeks,birthYear:(new Date()).getFullYear()-age,age:age,height:height,weight:weight,target:target};
   };
   var state={goal:'',sex:'',activity:'',age:35,height:170,weight:78,target:72};
   var box=document.getElementById('vlv-talir-result');
@@ -429,12 +501,33 @@ function planWizardScript(cs, diary) {
   }
   function render(r){
     var macros=root.querySelector('[data-plan-macros]');
+    var sugarEl=root.querySelector('[data-plan-sugar]');
+    var fatEl=root.querySelector('[data-plan-fat]');
+    var cheer=root.querySelector('[data-plan-cheer]');
     var paceEl=root.querySelector('[data-plan-pace]');
     var cta=root.querySelector('[data-plan-cta]');
     if(macros){
       macros.innerHTML=
         '<div class="vlv-plan-macro is-hero"><b>'+r.kcal+'</b><span>'+T.kcal+'</span></div>'+
-        '<div class="vlv-plan-macro is-hero"><b>'+r.protein+' g</b><span>'+T.protein+'</span></div>';
+        '<div class="vlv-plan-macro is-hero"><b>'+r.protein+' g</b><span>'+T.protein+'</span></div>'+
+        '<div class="vlv-plan-macro"><b>'+r.sugar+'</b><span>'+T.sugar+'</span></div>'+
+        '<div class="vlv-plan-macro"><b>'+r.fat+'</b><span>'+T.fatLabel+'</span></div>';
+    }
+    if(sugarEl){
+      // Plan sugar is the healthy daily guide — green OK. Soft tip only if a meal push goes over.
+      var sugarOver=Number(r.sugar)>50;
+      sugarEl.innerHTML=sugarOver
+        ?('<p class="vlv-plan-soft">'+T.sugarSoft+'</p>')
+        :('<span class="vlv-plan-ok">'+T.sugarOk+'</span>');
+    }
+    if(fatEl){
+      fatEl.innerHTML='<p>'+T.fatBurn+'</p>';
+    }
+    if(cheer){
+      cheer.innerHTML=
+        '<p class="vlv-plan-cheer">'+T.cheerProtein+'</p>'+
+        '<p class="vlv-plan-cheer">'+T.cheerSugar+'</p>'+
+        '<p class="vlv-plan-cheer">'+T.cheerPace+'</p>';
     }
     if(paceEl){
       var p=fmt(Math.abs(r.pace));
@@ -457,12 +550,14 @@ function planWizardScript(cs, diary) {
         fat: String(r.fat),
         carbs: String(r.carbs),
         fiber: String(r.fiber),
+        sugar: String(r.sugar),
         weeks: r.weeks!=null?String(r.weeks):'',
         trial: '1',
         openCheckout: '1',
         source: 'magazine'
       });
       cta.href=diary+(diary.indexOf('?')>=0?'&':'?')+q.toString();
+      document.querySelectorAll('[data-guide-cta]').forEach(function(a){ a.href=cta.href; });
     }
   }
   syncPitch();
@@ -483,6 +578,21 @@ function planWizardScript(cs, diary) {
   });
   if(back2) back2.addEventListener('click', function(){ err(''); showStep(1); });
   if(back3) back3.addEventListener('click', function(){ err(''); showStep(2); });
+  var guide=document.getElementById('vlv-personal-guide');
+  if(guide && guide.getAttribute('data-bound')!=='1'){
+    guide.setAttribute('data-bound','1');
+    var ans=guide.querySelector('[data-guide-answer]');
+    guide.querySelectorAll('[data-guide-q]').forEach(function(btn){
+      btn.addEventListener('click', function(){
+        guide.querySelectorAll('[data-guide-q]').forEach(function(b){ b.classList.remove('is-on'); });
+        btn.classList.add('is-on');
+        if(ans){
+          ans.hidden=false;
+          ans.querySelector('[data-guide-text]').textContent=btn.getAttribute('data-guide-a')||'';
+        }
+      });
+    });
+  }
 })();
 </script>`;
 }
@@ -544,22 +654,52 @@ const BOX_CSS = `<style>
 .vlv-plan-nav{display:flex;flex-wrap:wrap;gap:.55rem;margin-top:1rem}
 .vlv-plan .btn,.vlv-plan-nav .btn{display:inline-block;margin-top:0;background:#1c140c;color:#fbf7ef;border:0;padding:.75rem 1rem;font:700 .95rem/1.2 system-ui,sans-serif;text-decoration:none;cursor:pointer}
 .vlv-plan-macros{display:grid;gap:.75rem;margin-top:.9rem;grid-template-columns:1fr 1fr}
+@media(min-width:720px){.vlv-plan-macros{grid-template-columns:repeat(4,minmax(0,1fr))}}
 .vlv-plan-macro{padding:1rem .85rem;border:1px solid #d9cbb6;background:#fffdf8;text-align:center}
 .vlv-plan-macro.is-hero{background:#fff;border-color:#8a6a2f}
 .vlv-plan-macro b{display:block;font:700 clamp(1.45rem,5vw,1.85rem)/1.15 Georgia,serif;color:#1c140c}
 .vlv-plan-macro span{display:block;margin-top:.35rem;font:.78rem/1.25 system-ui,sans-serif;letter-spacing:.03em;text-transform:uppercase;color:#5c4d3a}
+.vlv-plan-sugar,.vlv-plan-fat{margin:.75rem 0 0;padding:.85rem .95rem;border:1px solid #d9cbb6;background:#fff}
+.vlv-plan-ok{display:inline-block;padding:.35rem .65rem;border:1px solid #6f8f5c;background:#eef5ea;color:#2f5d3a;font:700 .82rem/1.2 system-ui,sans-serif}
+.vlv-plan-soft{margin:.55rem 0 0;font:.9rem/1.45 Georgia,serif;color:#3d3226}
+.vlv-plan-fat p{margin:0;font:.95rem/1.45 Georgia,serif;color:#1c140c}
+.vlv-plan-cheer-list{margin:.85rem 0 0;display:grid;gap:.45rem}
+.vlv-plan-cheer{margin:0;padding:.7rem .85rem;border-left:3px solid #6f8f5c;background:#eef5ea;font:.95rem/1.45 Georgia,serif;color:#1c140c}
 .vlv-plan-pace{margin:.85rem 0 0;font:1.02rem/1.5 Georgia,serif;color:#1c140c}
 .vlv-plan-unlock{margin:1.15rem 0 0;padding:1.05rem 1rem;border:1px solid #c4a35a;background:#f3ecdf}
 .vlv-plan-unlock strong{display:block;font:700 1.05rem/1.3 Georgia,serif}
 .vlv-plan-unlock p{margin:.4rem 0 0;font:.92rem/1.45 Georgia,serif;color:#3d3226}
 .vlv-plan-err{margin:.65rem 0 0;font:.9rem/1.4 system-ui,sans-serif;color:#8a3b2f;display:none}
 .vlv-plan-err.is-on{display:block}
+.vlv-guide{margin:1.75rem 0 0;padding:1.15rem 1.05rem;border:1px solid #d9cbb6;background:#fff}
+.vlv-guide h2{margin:0;font:1.28rem/1.25 Georgia,serif}
+.vlv-guide .lead{margin:.45rem 0 0;font:.95rem/1.45 Georgia,serif;color:#3d3226}
+.vlv-guide-btns{display:grid;gap:.55rem;margin-top:.9rem}
+.vlv-guide-btns button{appearance:none;text-align:left;border:1px solid #d9cbb6;background:#fbf7ef;color:#1c140c;padding:.85rem 1rem;font:600 .95rem/1.35 system-ui,sans-serif;cursor:pointer}
+.vlv-guide-btns button.is-on{border-color:#8a6a2f;background:#efe2c4}
+.vlv-guide-answer{margin:.85rem 0 0;padding:.95rem 1rem;border-left:3px solid #8a6a2f;background:#f3ecdf}
+.vlv-guide-answer p{margin:0;font:1rem/1.5 Georgia,serif;color:#1c140c}
+.vlv-guide-answer .btn{display:inline-block;margin-top:.85rem;background:#1c140c;color:#fbf7ef;border:0;padding:.75rem 1rem;font:700 .95rem/1.2 system-ui,sans-serif;text-decoration:none}
 </style>`;
+
+function withCheckout(diary) {
+  const base = String(diary || "https://jidlo.vialongevita.com").trim() || "https://jidlo.vialongevita.com";
+  try {
+    const u = new URL(base);
+    if (!u.searchParams.has("openCheckout")) u.searchParams.set("openCheckout", "1");
+    if (!u.searchParams.has("trial")) u.searchParams.set("trial", "1");
+    if (!u.searchParams.has("source")) u.searchParams.set("source", "magazine");
+    return u.toString();
+  } catch {
+    const join = base.includes("?") ? "&" : "?";
+    return `${base}${join}openCheckout=1&trial=1&source=magazine`;
+  }
+}
 
 export function talirDemoHtml(locale, diary) {
   const cs = locale !== "en";
   const t = copyFor(cs);
-  const href = String(diary || "https://jidlo.vialongevita.com");
+  const href = withCheckout(diary);
   const how = t.how
     .map(
       (row, i) =>
@@ -634,6 +774,9 @@ ${BOX_CSS}
 <div class="vlv-plan-step" data-step="3">
 <p style="margin:0;font:700 .95rem/1.3 Georgia,serif">${t.result}</p>
 <div class="vlv-plan-macros" data-plan-macros></div>
+<div class="vlv-plan-sugar" data-plan-sugar></div>
+<div class="vlv-plan-fat" data-plan-fat></div>
+<div class="vlv-plan-cheer-list" data-plan-cheer></div>
 <p class="vlv-plan-pace" data-plan-pace></p>
 <div class="vlv-plan-unlock">
 <strong>${t.unlockTitle}</strong>
@@ -646,6 +789,25 @@ ${BOX_CSS}
 </div>
 <p class="vlv-plan-err" data-plan-err role="alert"></p>
 </div>
+<aside class="vlv-guide" id="vlv-personal-guide" data-vlv-guide="1">
+<h2>${t.guideTitle}</h2>
+<p class="lead">${t.guideLead}</p>
+<div class="vlv-guide-btns" role="group" aria-label="${t.guideTitle}">
+${t.guide
+  .map(([id, label, answer]) => {
+    const a = String(answer)
+      .replace(/&/g, "&amp;")
+      .replace(/"/g, "&quot;")
+      .replace(/</g, "&lt;");
+    return `<button type="button" data-guide-q="${id}" data-guide-a="${a}">${label}</button>`;
+  })
+  .join("")}
+</div>
+<div class="vlv-guide-answer" data-guide-answer hidden>
+<p data-guide-text></p>
+<a class="btn" data-guide-cta href="${href}">${t.guideCta}</a>
+</div>
+</aside>
 <div class="vlv-talir-block" style="margin-top:1.6rem">
 <h2 style="margin:0;font:1.45rem/1.25 Georgia,serif">${t.storiesTitle}</h2>
 <div class="vlv-talir-stories">${stories}</div>
