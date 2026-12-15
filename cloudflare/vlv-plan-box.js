@@ -129,7 +129,7 @@ function copyFor(cs) {
       fat: "Tuky",
       carbs: "Sacharidy",
       fiber: "Vláknina",
-      paceLose: "Zhubneš {p} kg týdně — cílové váhy dosáhneš přibližně za {w} týdnů",
+      paceLose: "Zhubneš 0,5 kg týdně — cílové váhy dosáhneš přibližně za {w} týdnů",
       paceGain: "Nabereš přibližně {p} kg týdně. Přírůstek je mírný, ne náraz.",
       paceKeep: "Váhu a energii držíš u svého výdeje. Žádný tvrdý deficit.",
       curve: "Křivka tempa",
@@ -155,20 +155,20 @@ function copyFor(cs) {
     demoLead: "Four sample meals — sharp photo, grams, kcal, and protein/fiber meters.",
     meters: "Protein · Fiber",
     tip: "<strong>Great start!</strong> You still need about 35 g of protein today.",
-    planTitle: "Create your weight-loss plan",
-    planLead: "The same three diary steps — goal, measures, recommended daily intake.",
-    step1: "1. Goal",
-    goals: [
-      ["lose", "Lose weight"],
-      ["maintain", "Keep weight and energy"],
-      ["gain", "Build muscle"],
-    ],
-    next: "Next step",
-    back: "Back",
-    step2: "2. Measures and activity",
-    sexLabel: "Sex",
-    woman: "Woman",
-    man: "Man",
+      planTitle: "Build your weight-loss plan",
+      planLead: "The same three diary steps — goal, measures, recommended daily intake.",
+      step1: "1. Goal",
+      goals: [
+        ["lose", "Lose weight"],
+        ["maintain", "Maintain weight & energy"],
+        ["gain", "Build muscle"],
+      ],
+      next: "Next step",
+      back: "Back",
+      step2: "2. Measures and activity",
+      sexLabel: "Sex",
+      woman: "Female",
+      man: "Male",
     age: "Age",
     height: "Height (cm)",
     weight: "Current weight (kg)",
@@ -186,7 +186,7 @@ function copyFor(cs) {
     fat: "Fat",
     carbs: "Carbs",
     fiber: "Fiber",
-    paceLose: "You'll lose {p} kg a week — you'll reach the target weight in about {w} weeks",
+    paceLose: "You'll lose about 0.5 kg a week — roughly {w} weeks to your target",
     paceGain: "You'll gain about {p} kg a week. The surplus stays gentle.",
     paceKeep: "You keep weight and energy at your expenditure. No hard deficit.",
     curve: "Pace curve",
@@ -225,7 +225,47 @@ function planWizardScript(cs, diary) {
   var diary=${JSON.stringify(diary)};
   var cs=${cs ? "true" : "false"};
   var T=${JSON.stringify(text)};
-  var compute=${computePlan.toString()};
+  // Plain function body — never computePlan.toString() (Workers/esbuild injects __name).
+  var compute=function(state){
+    function clamp(n,a,b){return Math.min(b,Math.max(a,n));}
+    var sex=state.sex==='m'?'m':'f';
+    var age=clamp(Math.round(Number(state.age)),18,90);
+    var height=clamp(Number(state.height),130,220);
+    var weight=clamp(Number(state.weight),40,250);
+    var target=clamp(Number(state.target),40,250);
+    var factors={sedentary:1.2,light:1.375,moderate:1.55,active:1.725};
+    var factor=factors[state.activity]||1.55;
+    var bmr=10*weight+6.25*height-5*age+(sex==='m'?5:-161);
+    var tdee=bmr*factor;
+    var floor=sex==='f'?1200:1500;
+    var kcal=tdee;
+    if(state.goal==='lose') kcal=Math.max(floor,tdee-(0.5*7700)/7);
+    else if(state.goal==='gain') kcal=tdee+250;
+    kcal=Math.round(kcal);
+    var pace=((tdee-kcal)*7)/7700;
+    var proteinPerKg=1.6;
+    if(state.goal==='lose') proteinPerKg=2;
+    else if(state.goal==='gain') proteinPerKg=1.8;
+    var protein=Math.round(proteinPerKg*weight);
+    var fat=(state.goal==='lose'?0.8:1)*weight;
+    var minFat=(kcal*0.25)/9;
+    var maxFat=(kcal*0.35)/9;
+    if(fat<minFat) fat=minFat;
+    if(state.goal!=='gain' && fat>maxFat) fat=maxFat;
+    fat=Math.round(fat);
+    var carbs=Math.round((kcal-protein*4-fat*9)/4);
+    if(carbs<0){
+      var over=protein*4+fat*9-kcal;
+      fat=Math.max(0,fat-Math.ceil(over/9));
+      carbs=Math.max(0,Math.round((kcal-protein*4-fat*9)/4));
+    }
+    var fiber=clamp(Math.round((kcal/1000)*14),25,35);
+    var gap=weight-target;
+    var weeks=null;
+    if(state.goal==='lose' && gap>0 && pace>0.05) weeks=Math.ceil(gap/pace);
+    if(state.goal==='gain' && gap<0 && pace<-0.05) weeks=Math.ceil(Math.abs(gap/pace));
+    return {kcal:kcal,protein:protein,fat:fat,carbs:carbs,fiber:fiber,tdee:Math.round(tdee),bmr:Math.round(bmr),pace:pace,weeks:weeks,birthYear:(new Date()).getFullYear()-age,age:age,height:height,weight:weight,target:target};
+  };
   var state={goal:'',sex:'',activity:'',age:35,height:170,weight:78,target:72};
   var box=document.getElementById('vlv-talir-result');
   document.querySelectorAll('#talir-demo [data-meal]').forEach(function(btn){
@@ -334,6 +374,7 @@ function planWizardScript(cs, diary) {
         fiber: String(r.fiber),
         weeks: r.weeks!=null?String(r.weeks):'',
         trial: '1',
+        openCheckout: '1',
         source: 'magazine'
       });
       cta.href=diary+(diary.indexOf('?')>=0?'&':'?')+q.toString();
@@ -370,7 +411,7 @@ const BOX_CSS = `<style>
 .vlv-talir-grid{display:grid;gap:.85rem;margin:1rem 0 0}
 @media(min-width:720px){.vlv-talir-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(min-width:980px){.vlv-talir-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
-.vlv-talir-meal{display:block;width:100%;text-align:left;padding:0;border:1px solid #d9cbb6;background:#fbf7ef;color:inherit;font:inherit}
+.vlv-talir-meal{display:block;width:100%;text-align:left;padding:0;border:1px solid #d9cbb6;background:#fbf7ef;color:inherit;font:inherit;cursor:pointer}
 .vlv-talir-meal img{display:block;width:100%;height:auto;object-fit:cover;aspect-ratio:4/3;background:#efe6d6}
 .vlv-talir-meal .body{padding:.85rem .9rem 1rem}
 .vlv-talir-meal strong{display:block;font:700 1rem/1.25 Georgia,serif}
