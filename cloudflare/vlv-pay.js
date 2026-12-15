@@ -50,7 +50,7 @@ function deskLabelFromSlug(slug, locale) {
   if (/prevence|prevention|wearable|sezonni|pad-neni|biohack/.test(s)) return cs ? "Prevence" : "Prevention";
   if (/aktualit|novink|news|cdc/.test(s)) return cs ? "Aktuality" : "News";
   if (/rozhovor|interview/.test(s)) return cs ? "Rozhovory" : "Interviews";
-  return cs ? "Časopis" : "Magazine";
+  return cs ? "Magazín" : "Magazine";
 }
 
 function isNutritionContent(html, pathHint = "") {
@@ -322,7 +322,7 @@ function vlvChromeHeader(locale = "cs", env) {
   const diary = diaryUrl(env);
   return `<header class="vlv-site-header" data-vlv-chrome="1">
 <div class="vlv-brandbar">${vlvHeaderLogo(lang, true)}</div>
-<nav aria-label="ViaLongeVita"><a href="${home}">${cs ? "Časopis" : "Magazine"}</a><a href="${home}/protokoly">${cs ? "Návod" : "Guide"}</a><a href="/${lang}/predplatne">${cs ? "Předplatné" : "Subscribe"}</a><a href="/${lang}/inzerce">${cs ? "Inzerce" : "Advertise"}</a><a href="/${lang}">${cs ? "Číslo" : "Issue"}</a><a href="${cs ? "/cs/stahnout" : "/en/download"}">${cs ? "Stáhnout" : "Download"}</a><a href="${diary}" data-vlv-diary-nav="1" target="_blank" rel="noopener noreferrer">${diaryNavLabel(cs ? "cs" : "en")}</a></nav>
+<nav aria-label="ViaLongeVita"><a href="${home}">${cs ? "Magazín" : "Magazine"}</a><a href="${home}/protokoly">${cs ? "Návod" : "Guide"}</a><a href="/${lang}/predplatne">${cs ? "Předplatné" : "Subscribe"}</a><a href="/${lang}/inzerce">${cs ? "Inzerce" : "Advertise"}</a><a href="/${lang}">${cs ? "Číslo" : "Issue"}</a><a href="${cs ? "/cs/stahnout" : "/en/download"}">${cs ? "Stáhnout" : "Download"}</a><a href="${diary}" data-vlv-diary-nav="1" target="_blank" rel="noopener noreferrer">${diaryNavLabel(cs ? "cs" : "en")}</a></nav>
 </header>`;
 }
 
@@ -335,7 +335,7 @@ function vlvChromeFooter(locale = "cs") {
 <p class="vlv-domain"><a href="https://vialongevita.com/${lang}">vialongevita.com</a></p>
 <p class="vlv-social"><a href="https://www.tiktok.com/tag/vialongevita">TikTok #vialongevita</a> · <a href="https://www.tiktok.com/@vialongevita">@vialongevita</a></p>
 <nav aria-label="${cs ? "Vydavatel a právo" : "Publisher & legal"}">
-<a href="${home}">${cs ? "Časopis" : "Magazine"}</a>
+<a href="${home}">${cs ? "Magazín" : "Magazine"}</a>
 <a href="/${lang}/privacy">${cs ? "Ochrana soukromí" : "Privacy"}</a>
 <a href="/${lang}/terms">${cs ? "Obchodní podmínky" : "Terms"}</a>
 <a href="/${lang}/inzerce">${cs ? "Inzerce" : "Advertise"}</a>
@@ -2412,7 +2412,7 @@ function articleRubrika(slug, locale) {
   if (/prevence|prevention|wearable|biohack/.test(s)) return cs ? "Prevence" : "Prevention";
   if (/rozhovor|interview|infarkt/.test(s)) return cs ? "Rozhovory" : "Interviews";
   if (/novinky|cdc|aktual/.test(s)) return cs ? "Aktuality" : "News";
-  return cs ? "Časopis" : "Magazine";
+  return cs ? "Magazín" : "Magazine";
 }
 
 function articleCoverForSlug(slug) {
@@ -2646,6 +2646,9 @@ function rewriteVisibleCopy(text) {
     .replaceAll("ViaLongeVita Flow", "ViaLongeVita")
     .replaceAll("vialongevita flow", "ViaLongeVita")
     .replaceAll("MediFlow", "ViaLongeVita")
+    .replaceAll("Časopis", "Magazín")
+    .replaceAll("Hledat v časopise", "Hledat v magazínu")
+    .replaceAll("Zpět na časopis", "Zpět na magazín")
     .replaceAll("Jídelní deník", "Můj talíř")
     .replaceAll("Food diary", "My plate")
     .replaceAll("Magazín Redakce od 25 Kč.", "ViaLongeVita PRO: 3 dny zdarma, pak 199 Kč / měsíc nebo 1 490 Kč / rok.")
@@ -3409,7 +3412,7 @@ async function serveSearchPage(request, env, path) {
     .map((it) => `<li><a href="${it.href}"><strong>${htmlEscape(it.title)}</strong>${it.desks.length ? `<span>${it.desks.map((d) => (cs ? d.cs : d.en)).join(" · ")}</span>` : ""}</a></li>`)
     .join("");
   const t = cs
-    ? { title: "Hledat v časopise", ph: "Spánek, pohyb, jídlo, stárnutí…", btn: "Hledat", none: "Tomuto dotazu neodpovídá žádný článek. Zkuste rubriku:", found: (n) => `${n} ${n === 1 ? "článek" : n < 5 ? "články" : "článků"}`, desks: "Rubriky", all: "Všechny články" }
+    ? { title: "Hledat v magazínu", ph: "Spánek, pohyb, jídlo, stárnutí…", btn: "Hledat", none: "Tomuto dotazu neodpovídá žádný článek. Zkuste rubriku:", found: (n) => `${n} ${n === 1 ? "článek" : n < 5 ? "články" : "článků"}`, desks: "Rubriky", all: "Všechny články" }
     : { title: "Search the magazine", ph: "Sleep, movement, food, aging…", btn: "Search", none: "No article matches this search. Try a desk:", found: (n) => `${n} ${n === 1 ? "article" : "articles"}`, desks: "Desks", all: "All articles" };
   const body = `<main class="vlv-search"><p class="vlv-kicker">ViaLongeVita</p><h1>${t.title}</h1>
 <form method="get" action="/${lang}/search" role="search"><input type="search" name="q" value="${htmlEscape(q)}" placeholder="${t.ph}" aria-label="${t.title}"/><input type="hidden" name="z" value="vlv"/><button type="submit">${t.btn}</button></form>
