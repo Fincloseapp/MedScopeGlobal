@@ -384,6 +384,7 @@ function addVlvDownloadNavLink(html, locale, env) {
         next += `<a href="${href}">${en ? "Download" : "Stáhnout"}</a>`;
       }
       next = next.replace(/https?:\/\/vialongevita-jidlo\.pages\.dev\/?/gi, `${diary}/`);
+      next = next.replace(/>Časopis</g, ">Magazín<").replace(/>Casopis</gi, ">Magazín<");
       next = next.replace(/>Jídelní deník</g, `>${diaryLabel}<`).replace(/>Food diary</g, `>${diaryLabel}<`);
       if (!/data-vlv-diary-nav|jidlo\.vialongevita\.com|Můj talíř|My plate|Jídelní deník|Food diary/.test(next)) {
         next += `<a href="${diary}" data-vlv-diary-nav="1" target="_blank" rel="noopener noreferrer">${diaryLabel}</a>`;
@@ -495,6 +496,11 @@ function fixVlvArticleChrome(html, localeHint, env) {
     "/cs/article/verejnost-prevence-2026-09-07-sezonni-unava-na-podzim-svetlo-pohyb-a-dusevni-pohoda-prakticky-cesky-pruvodce"
   );
   out = injectNutritionDiaryCta(out, locale, diary);
+  // MagAZINE shells still ship Časopis in the header; UX copy is Magazín.
+  out = out.replace(/>Časopis</g, ">Magazín<");
+  out = out.replace(/>Casopis</gi, ">Magazín<");
+  out = out.replace(/Hledat v časopise/g, "Hledat v magazínu");
+  out = out.replace(/Zpět na časopis/g, "Zpět na magazín");
   return collapseDuplicateFooters(out, vlvChromeFooter(locale));
 }
 function page(title, body, locale = "cs", env) {
