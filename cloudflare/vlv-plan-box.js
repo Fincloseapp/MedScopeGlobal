@@ -1,7 +1,7 @@
 /**
- * Homepage / subscribe weight-plan box. Pure Mifflin–St Jeor in the browser.
- * Same pace as the diary: about 0.5 kg/week, energy floor 1200/1500 kcal.
- * No network call. Meal photos are absolute magazine URLs.
+ * Homepage / subscribe weight-plan box. Science-based intake in the browser
+ * (~0.5 kg/week, energy floor 1200/1500 kcal). Visitor copy stays plain —
+ * no formula names. Meal photos are absolute magazine URLs.
  */
 
 const PLATE = "https://vialongevita.com/assets/covers/plate.webp";
@@ -88,18 +88,29 @@ ${img(photo, alt)}
 function copyFor(cs) {
   if (cs) {
     return {
-      howTitle: "Jak s talířem pracovat (1–2–3)",
+      howTitle: "Jak s Talířem pracovat (1–2–3)",
       how: [
-        ["Cíl nastaví kcal a bílkoviny", "Bez hladovění: Mifflin–St Jeor drží tempo kolem 0,5 kg týdně a drží spodní hranici energie."],
-        ["Klepněte na česká jídla s fotkou", "Uvidíte gramy, kcal a co ještě zbývá do denního talíře — bílkovina i vláknina."],
-        ["Křivka váhy + tip k večeři", "Jednoduchý graf tempa a tip z protokolu, ať večer držíte bílkovinu bez těžkého jídla."],
+        [
+          "Vědecký výpočet denního cíle",
+          "Spočítáme příjem tak, abyste hubli asi 0,5 kg týdně — bez hladu a bez extrémů.",
+        ],
+        [
+          "Jídlo z fotky za ~10 sekund",
+          "Snídaně, oběd v restauraci nebo rohlík se šunkou — bez kuchyňské váhy.",
+        ],
+        [
+          "Chytrý tip k večeři",
+          "Jednoduchý tip, jak večer doplnit bílkoviny bez těžkého jídla.",
+        ],
       ],
-      demoTitle: "Jak funguje Talíř dlouhověkosti (za 10 sekund denně)",
-      demoLead: "Čtyři ukázková jídla — ostrá fotka, gramy, kcal a měřiče bílkovin i vlákniny.",
+      demoTitle: "Talíř — jídla podle fotky",
+      demoLead:
+        "Běžná česká jídla: snídaně, oběd, večeře i svačina. Klepněte a uvidíte kcal a bílkoviny.",
       meters: "Bílkovina · Vláknina",
-      tip: "<strong>Skvělý start!</strong> Chybí už jen 35 g bílkovin pro dnešní den.",
-      planTitle: "Vytvoř svůj plán na hubnutí",
-      planLead: "Tři stejné kroky jako v Talíři — cíl, míry, doporučený denní příjem.",
+      tip: "<strong>Chytrý tip k večeři:</strong> chybí ještě asi 35 g bílkovin — sáhněte po tvarohu, vejcích nebo šunce, ne po těžké omáčce.",
+      planTitle: "Spočítat můj plán zdarma",
+      planLead:
+        "Tři krátké kroky. Vědecký výpočet nastaví denní kcal a bílkoviny tak, abyste hubli asi 0,5 kg týdně bez hladu.",
       step1: "1. Cíl",
       goals: [
         ["lose", "Zhubnout"],
@@ -116,88 +127,176 @@ function copyFor(cs) {
       height: "Výška (cm)",
       weight: "Současná váha (kg)",
       target: "Cílová váha (kg)",
-      activity: "Aktivita",
+      activity: "Jak vypadá váš běžný den?",
       acts: [
-        ["sedentary", "Sedavý"],
-        ["light", "Lehký"],
-        ["moderate", "Střední"],
-        ["active", "Aktivní"],
+        ["sedentary", "Sedavý — většinu dne sezení, krátké cesty pěšky"],
+        ["light", "Lehká — práce vsedě + krátké procházky nebo 1× týdně pohyb"],
+        ["moderate", "Střední — kancelářská práce + 2–3× týdně svižná chůze nebo sport"],
+        ["active", "Vysoká — fyzická práce nebo sport téměř každý den"],
       ],
-      result: "Tvůj doporučený denní příjem",
-      kcal: "kcal",
-      protein: "Bílkoviny",
-      fat: "Tuky",
-      carbs: "Sacharidy",
-      fiber: "Vláknina",
-      paceLose: "Zhubneš 0,5 kg týdně — cílové váhy dosáhneš přibližně za {w} týdnů",
-      paceGain: "Nabereš přibližně {p} kg týdně. Přírůstek je mírný, ne náraz.",
-      paceKeep: "Váhu a energii držíš u svého výdeje. Žádný tvrdý deficit.",
-      curve: "Křivka tempa",
-      save: "Uložit můj plán a otevřít Talíř (3 dny zdarma) →",
-      errGoal: "Nejdřív zvol cíl.",
-      errBody: "Doplň pohlaví, věk, míry a aktivitu.",
+      result: "Váš denní cíl (zdarma)",
+      kcal: "kcal denně",
+      protein: "bílkoviny",
+      paceLose: "Tempo asi 0,5 kg týdně — k cílové váze zhruba za {w} týdnů, bez hladu.",
+      paceGain: "Mírný přírůstek kolem {p} kg týdně — bez zbytečných extrémů.",
+      paceKeep: "Držíte váhu a energii u svého běžného dne — bez drastických omezení.",
+      unlockTitle: "Uložit plán a odemknout Talíř",
+      unlockLead:
+        "3 dny zdarma v aplikaci ViaLongeVita (Talíř + Deník). Pak 199 Kč/měsíc nebo 1 490 Kč/rok.",
+      save: "Uložit plán a vyzkoušet 3 dny zdarma →",
+      errGoal: "Nejdřív zvolte cíl.",
+      errBody: "Doplňte pohlaví, věk, míry a aktivitu.",
       meals: [
-        ["breakfast", "/assets/covers/food-2.webp", "Snídaně", "Snídaně", "Vejce, kváskový chléb a zelenina", "320", "420", 28, 8],
-        ["lunch", "/assets/covers/food-3.webp", "Oběd", "Oběd", "Losos nebo kuře se středomořskou zeleninou", "450", "520", 42, 9],
-        ["dinner", "/assets/covers/food-4.webp", "Večeře", "Večeře", "Tvaroh s ořechy — lehký večerní talíř", "280", "380", 32, 4],
-        ["snack", "/assets/covers/produce.webp", "Svačina", "Svačina", "Jablko, řecký jogurt a hrst ořechů", "220", "260", 14, 6],
+        [
+          "breakfast",
+          "/assets/covers/food-2.webp",
+          "Snídaně",
+          "Snídaně",
+          "Rohlík se šunkou, sýrem a okurkou",
+          "280",
+          "390",
+          24,
+          3,
+        ],
+        [
+          "lunch",
+          "/assets/covers/food-3.webp",
+          "Oběd",
+          "Oběd v restauraci",
+          "Svíčková s knedlíkem — běžný český oběd",
+          "520",
+          "640",
+          38,
+          5,
+        ],
+        [
+          "dinner",
+          "/assets/covers/food-4.webp",
+          "Večeře",
+          "Večeře",
+          "Tvaroh s ovocem — lehký tip k večeři",
+          "280",
+          "320",
+          28,
+          4,
+        ],
+        [
+          "snack",
+          "/assets/covers/produce.webp",
+          "Svačina",
+          "Svačina",
+          "Jablko a hrst ořechů cestou z práce",
+          "180",
+          "220",
+          6,
+          5,
+        ],
       ],
     };
   }
   return {
-    howTitle: "How to use the plate (1–2–3)",
+    howTitle: "How to use the Plate (1–2–3)",
     how: [
-      ["Goal sets kcal and protein", "No crash diet: Mifflin–St Jeor keeps pace near 0.5 kg/week and respects a safe energy floor."],
-      ["Tap meals with photos", "See grams, kcal, and what remains on today's plate — protein and fiber included."],
-      ["Weight curve + dinner tip", "A simple pace chart plus a protocol tip so dinner keeps protein without a heavy plate."],
-    ],
-    demoTitle: "How Longevity Plate works (10 seconds a day)",
-    demoLead: "Four sample meals — sharp photo, grams, kcal, and protein/fiber meters.",
-    meters: "Protein · Fiber",
-    tip: "<strong>Great start!</strong> You still need about 35 g of protein today.",
-      planTitle: "Build your weight-loss plan",
-      planLead: "The same three diary steps — goal, measures, recommended daily intake.",
-      step1: "1. Goal",
-      goals: [
-        ["lose", "Lose weight"],
-        ["maintain", "Maintain weight & energy"],
-        ["gain", "Build muscle"],
+      [
+        "A science-based daily target",
+        "We set intake so you lose about 0.5 kg a week — without hunger or extremes.",
       ],
-      next: "Next step",
-      back: "Back",
-      step2: "2. Measures and activity",
-      sexLabel: "Sex",
-      woman: "Female",
-      man: "Male",
+      [
+        "Meals from a photo in ~10 seconds",
+        "Breakfast, a restaurant lunch, or a ham roll — no kitchen scale.",
+      ],
+      [
+        "Smart dinner tip",
+        "A simple tip to hit protein in the evening without a heavy plate.",
+      ],
+    ],
+    demoTitle: "Plate — meals from a photo",
+    demoLead: "Everyday meals: breakfast, lunch, dinner, snack. Tap to see kcal and protein.",
+    meters: "Protein · Fiber",
+    tip: "<strong>Smart dinner tip:</strong> you still need about 35 g of protein — choose quark, eggs, or ham, not a heavy sauce.",
+    planTitle: "Calculate my plan free",
+    planLead:
+      "Three short steps. A science-based calculation sets daily kcal and protein so you lose about 0.5 kg a week without hunger.",
+    step1: "1. Goal",
+    goals: [
+      ["lose", "Lose weight"],
+      ["maintain", "Keep weight & energy"],
+      ["gain", "Build muscle"],
+    ],
+    next: "Next step",
+    back: "Back",
+    step2: "2. Measures and activity",
+    sexLabel: "Sex",
+    woman: "Female",
+    man: "Male",
     age: "Age",
     height: "Height (cm)",
     weight: "Current weight (kg)",
     target: "Target weight (kg)",
-    activity: "Activity",
+    activity: "What does a normal day look like?",
     acts: [
-      ["sedentary", "Sedentary"],
-      ["light", "Light"],
-      ["moderate", "Moderate"],
-      ["active", "Active"],
+      ["sedentary", "Sedentary — mostly sitting, short walks only"],
+      ["light", "Light — desk work + short walks or movement 1× a week"],
+      ["moderate", "Moderate — office work + brisk walking or sport 2–3× a week"],
+      ["active", "High — physical work or sport almost every day"],
     ],
-    result: "Your recommended daily intake",
-    kcal: "kcal",
-    protein: "Protein",
-    fat: "Fat",
-    carbs: "Carbs",
-    fiber: "Fiber",
-    paceLose: "You'll lose about 0.5 kg a week — roughly {w} weeks to your target",
-    paceGain: "You'll gain about {p} kg a week. The surplus stays gentle.",
-    paceKeep: "You keep weight and energy at your expenditure. No hard deficit.",
-    curve: "Pace curve",
-    save: "Save my plan and open the Plate (3 days free) →",
+    result: "Your daily target (free)",
+    kcal: "kcal / day",
+    protein: "protein",
+    paceLose: "About 0.5 kg a week — roughly {w} weeks to your target, without hunger.",
+    paceGain: "A gentle gain of about {p} kg a week — no extremes.",
+    paceKeep: "You hold weight and energy for a normal day — no harsh cuts.",
+    unlockTitle: "Save the plan and unlock the Plate",
+    unlockLead:
+      "3 days free in the ViaLongeVita app (Plate + Journal). Then 199 CZK/month or 1,490 CZK/year.",
+    save: "Save plan and try 3 days free →",
     errGoal: "Choose a goal first.",
     errBody: "Add sex, age, measures, and activity.",
     meals: [
-      ["breakfast", "/assets/covers/food-2.webp", "Breakfast", "Breakfast", "Eggs, sourdough, and vegetables", "320", "420", 28, 8],
-      ["lunch", "/assets/covers/food-3.webp", "Lunch", "Lunch", "Salmon or chicken with Mediterranean vegetables", "450", "520", 42, 9],
-      ["dinner", "/assets/covers/food-4.webp", "Dinner", "Dinner", "Quark with nuts — a light evening plate", "280", "380", 32, 4],
-      ["snack", "/assets/covers/produce.webp", "Snack", "Snack", "Apple, Greek yogurt, and a handful of nuts", "220", "260", 14, 6],
+      [
+        "breakfast",
+        "/assets/covers/food-2.webp",
+        "Breakfast",
+        "Breakfast",
+        "Roll with ham, cheese, and cucumber",
+        "280",
+        "390",
+        24,
+        3,
+      ],
+      [
+        "lunch",
+        "/assets/covers/food-3.webp",
+        "Lunch",
+        "Restaurant lunch",
+        "Czech svíčková with dumplings — an ordinary lunch",
+        "520",
+        "640",
+        38,
+        5,
+      ],
+      [
+        "dinner",
+        "/assets/covers/food-4.webp",
+        "Dinner",
+        "Dinner",
+        "Quark with fruit — a light dinner tip",
+        "280",
+        "320",
+        28,
+        4,
+      ],
+      [
+        "snack",
+        "/assets/covers/produce.webp",
+        "Snack",
+        "Snack",
+        "Apple and a handful of nuts on the way home",
+        "180",
+        "220",
+        6,
+        5,
+      ],
     ],
   };
 }
@@ -212,9 +311,6 @@ function planWizardScript(cs, diary) {
     errGoal: t.errGoal,
     errBody: t.errBody,
     protein: t.protein,
-    fat: t.fat,
-    carbs: t.carbs,
-    fiber: t.fiber,
     kcal: t.kcal,
   };
   return `<script>
@@ -225,7 +321,6 @@ function planWizardScript(cs, diary) {
   var diary=${JSON.stringify(diary)};
   var cs=${cs ? "true" : "false"};
   var T=${JSON.stringify(text)};
-  // Plain function body — never computePlan.toString() (Workers/esbuild injects __name).
   var compute=function(state){
     function clamp(n,a,b){return Math.min(b,Math.max(a,n));}
     var sex=state.sex==='m'?'m':'f';
@@ -317,45 +412,18 @@ function planWizardScript(cs, diary) {
   }
   function render(r){
     var macros=root.querySelector('[data-plan-macros]');
-    var meters=root.querySelector('[data-plan-meters]');
     var paceEl=root.querySelector('[data-plan-pace]');
-    var curve=root.querySelector('[data-plan-curve]');
     var cta=root.querySelector('[data-plan-cta]');
     if(macros){
       macros.innerHTML=
-        '<div class="vlv-plan-macro"><b>'+r.kcal+'</b><span>'+T.kcal+'</span></div>'+
-        '<div class="vlv-plan-macro"><b>'+r.protein+' g</b><span>'+T.protein+'</span></div>'+
-        '<div class="vlv-plan-macro"><b>'+r.fat+' g</b><span>'+T.fat+'</span></div>'+
-        '<div class="vlv-plan-macro"><b>'+r.carbs+' g</b><span>'+T.carbs+'</span></div>'+
-        '<div class="vlv-plan-macro"><b>'+r.fiber+' g</b><span>'+T.fiber+'</span></div>';
-    }
-    if(meters){
-      var maxK=Math.max(r.tdee, r.kcal, 1);
-      meters.innerHTML=
-        '<div class="meter"><i style="width:'+Math.round((r.kcal/maxK)*100)+'%"></i><em>'+T.kcal+' '+r.kcal+'</em></div>'+
-        '<div class="meter p"><i style="width:'+Math.min(100, Math.round((r.protein/180)*100))+'%"></i><em>'+T.protein+' '+r.protein+' g</em></div>'+
-        '<div class="meter f"><i style="width:'+Math.min(100, Math.round((r.fat/100)*100))+'%"></i><em>'+T.fat+' '+r.fat+' g</em></div>'+
-        '<div class="meter c"><i style="width:'+Math.min(100, Math.round((r.carbs/350)*100))+'%"></i><em>'+T.carbs+' '+r.carbs+' g</em></div>'+
-        '<div class="meter fi"><i style="width:'+Math.min(100, Math.round((r.fiber/35)*100))+'%"></i><em>'+T.fiber+' '+r.fiber+' g</em></div>';
+        '<div class="vlv-plan-macro is-hero"><b>'+r.kcal+'</b><span>'+T.kcal+'</span></div>'+
+        '<div class="vlv-plan-macro is-hero"><b>'+r.protein+' g</b><span>'+T.protein+'</span></div>';
     }
     if(paceEl){
-      var p=fmt(r.pace);
+      var p=fmt(Math.abs(r.pace));
       if(state.goal==='lose' && r.weeks) paceEl.textContent=T.paceLose.replace('{p}', p).replace('{w}', String(r.weeks));
       else if(state.goal==='gain' && r.weeks) paceEl.textContent=T.paceGain.replace('{p}', p);
       else paceEl.textContent=T.paceKeep;
-    }
-    if(curve){
-      var start=r.weight, end=state.goal==='maintain'?start:r.target;
-      var pts=[];
-      for(var i=0;i<=12;i++){
-        var w=start+(end-start)*(i/12);
-        var x=16+(288*(i/12));
-        var minY=Math.min(start,end)-2, maxY=Math.max(start,end)+2;
-        var y=100-((w-minY)/((maxY-minY)||1))*80;
-        pts.push(x.toFixed(1)+','+y.toFixed(1));
-      }
-      var goalY=100-((end-(Math.min(start,end)-2))/(((Math.max(start,end)+2)-(Math.min(start,end)-2))||1))*80;
-      curve.innerHTML='<line x1="16" y1="'+goalY.toFixed(1)+'" x2="304" y2="'+goalY.toFixed(1)+'" stroke="#d9cbb6" stroke-dasharray="4 4"/><polyline fill="none" stroke="#8a6a2f" stroke-width="2.5" points="'+pts.join(' ')+'"/><circle cx="16" cy="'+pts[0].split(',')[1]+'" r="3.5" fill="#8a6a2f"/><circle cx="304" cy="'+pts[pts.length-1].split(',')[1]+'" r="3.5" fill="#8a6a2f"/>';
     }
     if(cta){
       var q=new URLSearchParams({
@@ -430,29 +498,25 @@ const BOX_CSS = `<style>
 .vlv-plan-step{display:none;margin-top:1rem}
 .vlv-plan-step.is-on{display:block}
 .vlv-plan-chips{display:flex;flex-wrap:wrap;gap:.45rem;margin-top:.65rem}
-.vlv-plan-chip{appearance:none;border:1px solid #d9cbb6;background:#fffdf8;color:#1c140c;padding:.55rem .75rem;font:600 .88rem/1.2 system-ui,sans-serif;cursor:pointer}
+.vlv-plan-chip{appearance:none;border:1px solid #d9cbb6;background:#fffdf8;color:#1c140c;padding:.65rem .85rem;font:600 .88rem/1.35 system-ui,sans-serif;cursor:pointer;text-align:left;max-width:100%}
 .vlv-plan-chip.is-on{border-color:#8a6a2f;background:#efe2c4}
+.vlv-plan-chips[aria-label*="den"],.vlv-plan-chips[aria-label*="day"],.vlv-plan-chips[aria-label*="Aktivita"],.vlv-plan-chips[aria-label*="Activity"],.vlv-plan-chips[aria-label*="vypadá"],.vlv-plan-chips[aria-label*="look"]{display:grid;grid-template-columns:1fr;gap:.45rem}
+@media(min-width:640px){.vlv-plan-chips[aria-label*="den"],.vlv-plan-chips[aria-label*="day"],.vlv-plan-chips[aria-label*="Aktivita"],.vlv-plan-chips[aria-label*="Activity"],.vlv-plan-chips[aria-label*="vypadá"],.vlv-plan-chips[aria-label*="look"]{grid-template-columns:1fr 1fr}}
 .vlv-plan-fields{display:grid;gap:.7rem;margin-top:.75rem}
 @media(min-width:640px){.vlv-plan-fields{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .vlv-plan-fields label{display:block;font:.82rem/1.3 system-ui,sans-serif;color:#5c4d3a}
 .vlv-plan-fields input{display:block;width:100%;margin-top:.28rem;padding:.55rem .65rem;border:1px solid #d9cbb6;background:#fff;font:1rem/1.3 Georgia,serif;color:#1c140c;box-sizing:border-box}
 .vlv-plan-nav{display:flex;flex-wrap:wrap;gap:.55rem;margin-top:1rem}
 .vlv-plan .btn,.vlv-plan-nav .btn{display:inline-block;margin-top:0;background:#1c140c;color:#fbf7ef;border:0;padding:.75rem 1rem;font:700 .95rem/1.2 system-ui,sans-serif;text-decoration:none;cursor:pointer}
-.vlv-plan-macros{display:grid;gap:.55rem;margin-top:.9rem}
-@media(min-width:640px){.vlv-plan-macros{grid-template-columns:repeat(5,minmax(0,1fr))}}
-.vlv-plan-macro{padding:.7rem .65rem;border:1px solid #d9cbb6;background:#fffdf8;text-align:center}
-.vlv-plan-macro b{display:block;font:700 1.15rem/1.2 Georgia,serif}
-.vlv-plan-macro span{display:block;margin-top:.25rem;font:.72rem/1.2 system-ui,sans-serif;letter-spacing:.04em;text-transform:uppercase;color:#5c4d3a}
-.vlv-plan-meters{margin-top:.85rem;display:grid;gap:.4rem}
-.vlv-plan-meters .meter{position:relative;height:1.45rem;border:1px solid #d9cbb6;background:#fff;overflow:hidden}
-.vlv-plan-meters .meter i{display:block;height:100%;background:#c4a35a}
-.vlv-plan-meters .meter.p i{background:#8a6a2f}
-.vlv-plan-meters .meter.f i{background:#b07a3a}
-.vlv-plan-meters .meter.c i{background:#9a8a4a}
-.vlv-plan-meters .meter.fi i{background:#6f8f5c}
-.vlv-plan-meters .meter em{position:absolute;inset:0;display:flex;align-items:center;padding:0 .45rem;font:600 .72rem/1 system-ui,sans-serif;color:#1c140c}
-.vlv-plan-pace{margin:.85rem 0 0;font:1rem/1.45 Georgia,serif;color:#1c140c}
-.vlv-plan-curve{display:block;width:100%;max-width:28rem;height:auto;margin:.75rem 0 0;border:1px solid #d9cbb6;background:#fff}
+.vlv-plan-macros{display:grid;gap:.75rem;margin-top:.9rem;grid-template-columns:1fr 1fr}
+.vlv-plan-macro{padding:1rem .85rem;border:1px solid #d9cbb6;background:#fffdf8;text-align:center}
+.vlv-plan-macro.is-hero{background:#fff;border-color:#8a6a2f}
+.vlv-plan-macro b{display:block;font:700 clamp(1.45rem,5vw,1.85rem)/1.15 Georgia,serif;color:#1c140c}
+.vlv-plan-macro span{display:block;margin-top:.35rem;font:.78rem/1.25 system-ui,sans-serif;letter-spacing:.03em;text-transform:uppercase;color:#5c4d3a}
+.vlv-plan-pace{margin:.85rem 0 0;font:1.02rem/1.5 Georgia,serif;color:#1c140c}
+.vlv-plan-unlock{margin:1.15rem 0 0;padding:1.05rem 1rem;border:1px solid #c4a35a;background:#f3ecdf}
+.vlv-plan-unlock strong{display:block;font:700 1.05rem/1.3 Georgia,serif}
+.vlv-plan-unlock p{margin:.4rem 0 0;font:.92rem/1.45 Georgia,serif;color:#3d3226}
 .vlv-plan-err{margin:.65rem 0 0;font:.9rem/1.4 system-ui,sans-serif;color:#8a3b2f;display:none}
 .vlv-plan-err.is-on{display:block}
 </style>`;
@@ -518,12 +582,14 @@ ${BOX_CSS}
 <div class="vlv-plan-step" data-step="3">
 <p style="margin:0;font:700 .95rem/1.3 Georgia,serif">${t.result}</p>
 <div class="vlv-plan-macros" data-plan-macros></div>
-<div class="vlv-plan-meters" data-plan-meters aria-hidden="true"></div>
 <p class="vlv-plan-pace" data-plan-pace></p>
-<svg class="vlv-plan-curve" viewBox="0 0 320 120" role="img" aria-label="${t.curve}" data-plan-curve></svg>
-<div class="vlv-plan-nav">
+<div class="vlv-plan-unlock">
+<strong>${t.unlockTitle}</strong>
+<p>${t.unlockLead}</p>
+<div class="vlv-plan-nav" style="margin-top:.85rem">
 <button type="button" class="btn" style="background:#fffdf8;color:#1c140c;border:1px solid #1c140c" data-plan-back="3">${t.back}</button>
 <a class="btn" data-plan-cta href="${href}">${t.save}</a>
+</div>
 </div>
 </div>
 <p class="vlv-plan-err" data-plan-err role="alert"></p>

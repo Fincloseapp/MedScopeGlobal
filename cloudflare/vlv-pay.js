@@ -65,7 +65,7 @@ function diaryNavLabel(locale) {
 }
 
 function diaryProductName(locale) {
-  return locale === "en" ? "Longevity Plate" : "Talíř dlouhověkosti";
+  return locale === "en" ? "Plate" : "Talíř";
 }
 
 function diaryCtaHtml(locale, diary) {
@@ -928,29 +928,33 @@ function subscribePage(locale, env) {
   const year = `/api/vlv/checkout?locale=${locale}&interval=year&next=/${locale}/predplatne`;
   const login = `/${locale}/prihlaseni?next=/${locale}`;
   const diary = diaryUrl(env);
-  const plate = diaryProductName(locale);
+  const magazine = cs ? `/${locale}` : `/${locale}`;
   const protoImg = "/assets/vialongevita/protocols/exercises/female/bridge-1.jpg";
   const diaryImg = "/assets/covers/food.webp";
   return page(
-    "ViaLongeVita PRO",
-    `<h1>ViaLongeVita PRO</h1>
-<p>${cs ? `Úvod, problém a základní fakta v článcích zůstávají zdarma. Praktická část a ${plate} se odemknou s PRO.` : `Intro, problem, and basic facts stay free. The practical part and ${plate} unlock with PRO.`}</p>
+    cs ? "Aplikace ViaLongeVita PRO" : "ViaLongeVita PRO app",
+    `<h1>${cs ? "Aplikace ViaLongeVita PRO" : "ViaLongeVita PRO app"}</h1>
+<p>${
+      cs
+        ? "Magazín — ověřené články zdarma. Aplikace ViaLongeVita je placená PRO verze (3 dny zdarma) se dvěma nástroji: <strong>Talíř</strong> (jídla podle fotky) a <strong>Deník</strong> (návyky)."
+        : "The magazine — verified articles, free. The ViaLongeVita app is the paid PRO product (3 days free) with two tools: <strong>Plate</strong> (meals from a photo) and <strong>Journal</strong> (habits)."
+    }</p>
 <p class="ok"><strong>${cs ? "3 dny zdarma" : "3 days free"}</strong> · ${cs ? "pak" : "then"} <strong>199 Kč</strong> ${cs ? "měsíčně" : "/ month"} · ${cs ? "nebo" : "or"} <strong>1&nbsp;490 Kč</strong> ${cs ? "ročně" : "/ year"}</p>
 <p class="ok" style="border-color:#8a6a2f"><strong>${cs ? "Roční tarif" : "Yearly plan"}</strong> — ${cs ? "ušetříte skoro 900 Kč oproti měsíční platbě." : "saves almost 900 CZK versus paying monthly."}</p>
 <ul class="vlv-sub-value">
-<li>${cs ? "Celé praktické části článků a protokoly krok za krokem." : "Full practical article sections and step-by-step protocols."}</li>
-<li>${cs ? `${plate} — české jídla, bílkovina, vláknina a energie.` : `${plate} — everyday meals, protein, fiber, and energy.`}</li>
+<li>${cs ? "Talíř — běžná jídla z fotky za ~10 sekund, bez kuchyňské váhy." : "Plate — everyday meals from a photo in ~10 seconds, no kitchen scale."}</li>
+<li>${cs ? "Deník — návyky vedle Talíře v jedné aplikaci." : "Journal — habits beside the Plate in one app."}</li>
 <li>${cs ? "Zrušení jedním kliknutím před koncem zkušební doby i později." : "Cancel in one click before the trial ends, or later."}</li>
 </ul>
 ${talirDemoHtml(locale, env)}
 <div class="vlv-sub-previews" aria-label="${cs ? "Náhled hodnoty" : "Value preview"}">
-<a class="vlv-sub-card" href="/${locale}/vialongevita/protokoly"><img src="${protoImg}" alt="" width="480" height="360" loading="lazy"/><strong>${cs ? "Náhled protokolu" : "Protocol preview"}</strong><span>${cs ? "Cviky a denní plán v Návodu na dlouhověkost." : "Exercises and daily plan in the longevity guide."}</span></a>
-<a class="vlv-sub-card" href="${diary}" target="_blank" rel="noopener noreferrer"><img src="${diaryImg}" alt="" width="480" height="360" loading="lazy" style="object-fit:contain;background:#efe6d6"/><strong>${cs ? `Náhled: ${plate}` : `Preview: ${plate}`}</strong><span>${cs ? "PRO odemyká plný talíř vedle časopisu." : "PRO unlocks the full plate beside the magazine."}</span></a>
+<a class="vlv-sub-card" href="/${locale}/vialongevita/protokoly"><img src="${protoImg}" alt="" width="480" height="360" loading="lazy"/><strong>${cs ? "Magazín zdarma" : "Free magazine"}</strong><span>${cs ? "Ověřené principy ke čtení hned — bez platby." : "Verified principles to read now — no payment."}</span></a>
+<a class="vlv-sub-card" href="${diary}" target="_blank" rel="noopener noreferrer"><img src="${diaryImg}" alt="" width="480" height="360" loading="lazy" style="object-fit:contain;background:#efe6d6"/><strong>${cs ? "Talíř + Deník" : "Plate + Journal"}</strong><span>${cs ? "PRO odemyká aplikaci vedle magazínu." : "PRO unlocks the app beside the magazine."}</span></a>
 </div>
 <p><a class="btn" href="${month}">${cs ? "Vyzkoušet 3 dny zdarma" : "Try 3 days free"}</a></p>
 <p><a class="btn" href="${year}" style="background:#fffdf8;color:#1c140c;border:1px solid #1c140c">${cs ? "PRO ročně — 1 490 Kč (ušetříte ~900 Kč)" : "PRO yearly — 1,490 CZK (save ~900 CZK)"}</a></p>
 <p class="muted">${cs ? "Poté 199 Kč/měsíc nebo 1 490 Kč/rok. Zrušíte jedním kliknutím kdykoli před koncem zkušební doby." : "Then 199 CZK/month or 1,490 CZK/year. Cancel in one click any time before the trial ends."}</p>
-<p class="muted"><a href="${login}">${cs ? "Už mám PRO — přihlásit se" : "I already have PRO — sign in"}</a> · <a href="/${locale}">${cs ? "Zpět na časopis" : "Back to magazine"}</a> · <a href="${diary}" target="_blank" rel="noopener noreferrer">${diaryNavLabel(locale)}</a></p>`,
+<p class="muted"><a href="${login}">${cs ? "Už mám PRO — přihlásit se" : "I already have PRO — sign in"}</a> · <a href="${magazine}">${cs ? "Číst magazín" : "Read the magazine"}</a> · <a href="${diary}" target="_blank" rel="noopener noreferrer">${diaryNavLabel(locale)}</a></p>`,
     locale,
     env
   );
@@ -2430,7 +2434,7 @@ function freeIntroParagraphs(title, rubrika, locale) {
       return [
         `${t} nezačíná „superfood“ z e-shopu, ale talířem, který zvládnete ve všední den bez extremů.`,
         "Problém české kuchyně často není samotná energie, ale chybějící bílkovina, vláknina a rytmus jídel. Základní fakta z veřejného zdraví jsou střízlivá: zelenina, luštěniny, ryby nebo libové maso a méně ultra-zpracovaných svačin.",
-        "Níže je praktický protokol — porce, nákupní checklist a příklady na týden. Úvod zůstává zdarma; kroky a Talíř dlouhověkosti otevře PRO.",
+        "Níže je praktický protokol — porce, nákupní checklist a příklady na týden. Úvod zůstává zdarma; kroky a Talíř otevře PRO.",
       ];
     }
     if (rubrika === "Spánek") {
@@ -2444,26 +2448,26 @@ function freeIntroParagraphs(title, rubrika, locale) {
       return [
         `${t} — pohyb nemusí znamenat posilovnu. Stačí pravidelnost, kterou udržíte i v práci a na cestách.`,
         "Problém je spíš sedavý den než chybějící motivace. Základní fakta WHO: 150–300 minut střední zátěže a síla alespoň dvakrát týdně.",
-        "Níže je krokový protokol (chůze, most, rovnováha). Úvod zdarma; celý plán a Talíř dlouhověkosti v PRO.",
+        "Níže je krokový protokol (chůze, most, rovnováha). Úvod zdarma; celý plán a Talíř v PRO.",
       ];
     }
     return [
       `${t} shrnuje, co z veřejného zdraví opravdu posouvá zdravé roky — bez zázraků a bez paniky.`,
       "Nejdřív problém a základní fakta v běžné řeči. Teprve potom praktické kroky, které jdou zopakovat zítra ráno.",
-      "Úvod zůstává otevřený. Celý protokol, checklist a Talíř dlouhověkosti odemyká ViaLongeVita PRO.",
+      "Úvod zůstává otevřený. Celý protokol, checklist a Talíř odemyká ViaLongeVita PRO.",
     ];
   }
   if (rubrika === "Nutrition") {
     return [
       `${t} does not start with a trendy supplement — it starts with a plate you can cook on a weekday.`,
       "The usual problem is not calories alone, but missing protein, fiber, and a steady meal rhythm. The basic facts are plain: vegetables, legumes, fish or lean meat, fewer ultra-processed snacks.",
-      "Below is the practical protocol — portions, a shopping checklist, and weekly examples. The opening stays free; steps and the Longevity Plate unlock with PRO.",
+        "Below is the practical protocol — portions, a shopping checklist, and weekly examples. The opening stays free; steps and the Plate unlock with PRO.",
     ];
   }
   return [
     `${t} keeps the longevity signal simple: what actually moves healthspan, without hype.`,
     "First the problem and basic facts in plain language. Then the practical steps you can repeat tomorrow morning.",
-    "The opening stays free. The full protocol, checklist, and Longevity Plate unlock with ViaLongeVita PRO.",
+    "The opening stays free. The full protocol, checklist, and Plate unlock with ViaLongeVita PRO.",
   ];
 }
 
@@ -2522,8 +2526,8 @@ function continueBox(path, locale, env) {
 <p style="margin:0;font:700 11px/1.4 system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#8a6a2f">ViaLongeVita PRO</p>
 <h2 style="margin:.5rem 0 0;font:1.55rem/1.25 Georgia,serif">${
     cs
-      ? "Odemkněte celý protokol a svůj Talíř dlouhověkosti"
-      : "Unlock the full protocol and your Longevity Plate"
+      ? "Odemkněte celý protokol a svůj Talíř"
+      : "Unlock the full protocol and your Plate"
   }</h2>
 <ul style="margin:1rem 0 0;padding-left:1.15rem;font:1.02rem/1.5 Georgia,serif;color:#3d3226">
 <li>${cs ? "Kompletní krokový protokol článku" : "The article’s complete step-by-step protocol"}</li>
@@ -2639,21 +2643,32 @@ function injectTalirDemo(html, locale, env) {
 function rewriteVisibleCopy(text) {
   return String(text || "")
     .replaceAll("\u00a0", " ")
+    .replaceAll("ViaLongeVita Flow", "ViaLongeVita")
+    .replaceAll("vialongevita flow", "ViaLongeVita")
+    .replaceAll("MediFlow", "ViaLongeVita")
     .replaceAll("Jídelní deník", "Můj talíř")
     .replaceAll("Food diary", "My plate")
     .replaceAll("Magazín Redakce od 25 Kč.", "ViaLongeVita PRO: 3 dny zdarma, pak 199 Kč / měsíc nebo 1 490 Kč / rok.")
-    .replaceAll("Články tohoto čísla jsou ke čtení hned.", "Úvod, problém a základní fakta jsou zdarma. Praktickou část a Talíř dlouhověkosti odemyká ViaLongeVita PRO.")
-    .replaceAll("Úvod, problém a základní fakta jsou zdarma. Praktickou část odemyká PRO.", "Úvod, problém a základní fakta jsou zdarma. Praktickou část a Talíř dlouhověkosti odemyká PRO.")
+    .replaceAll("Články tohoto čísla jsou ke čtení hned.", "Úvod, problém a základní fakta jsou zdarma. Praktickou část a Talíř odemyká ViaLongeVita PRO.")
+    .replaceAll("Úvod, problém a základní fakta jsou zdarma. Praktickou část odemyká PRO.", "Úvod, problém a základní fakta jsou zdarma. Praktickou část a Talíř odemyká PRO.")
+    .replaceAll("Úvod, problém a základní fakta jsou zdarma. Praktickou část a Talíř dlouhověkosti odemyká ViaLongeVita PRO.", "Úvod, problém a základní fakta jsou zdarma. Praktickou část a Talíř odemyká ViaLongeVita PRO.")
+    .replaceAll("Úvod, problém a základní fakta jsou zdarma. Praktickou část a Talíř dlouhověkosti odemyká PRO.", "Úvod, problém a základní fakta jsou zdarma. Praktickou část a Talíř odemyká PRO.")
     .replaceAll("Články v čísle zůstávají otevřené.", "Úvod zůstává zdarma. Praktický protokol, dávkování a checklist jsou v PRO.")
-    .replaceAll("Předplatné otevírá protokol a deník.", "ViaLongeVita PRO odemyká praktické části článků, protokoly a Talíř dlouhověkosti. 3 dny zdarma, pak 199 Kč / měsíc nebo 1 490 Kč / rok.")
-    .replaceAll("ViaLongeVita PRO odemyká praktické části článků, protokoly a jídelní deník.", "ViaLongeVita PRO odemyká praktické části článků, protokoly a Talíř dlouhověkosti.")
+    .replaceAll("Předplatné otevírá protokol a deník.", "ViaLongeVita PRO odemyká praktické části článků, protokoly a Talíř. 3 dny zdarma, pak 199 Kč / měsíc nebo 1 490 Kč / rok.")
+    .replaceAll("ViaLongeVita PRO odemyká praktické části článků, protokoly a jídelní deník.", "ViaLongeVita PRO odemyká praktické části článků, protokoly a Talíř.")
+    .replaceAll("ViaLongeVita PRO odemyká praktické části článků, protokoly a Talíř dlouhověkosti.", "ViaLongeVita PRO odemyká praktické části článků, protokoly a Talíř.")
+    .replaceAll("Talíř dlouhověkosti", "Talíř")
+    .replaceAll("Longevity Plate", "Plate")
     .replaceAll("Cena je 25 Kč měsíčně nebo 250 Kč ročně. Zrušit jde kdykoli.", "ViaLongeVita PRO: 3 dny zdarma, pak 199 Kč měsíčně nebo 1 490 Kč ročně (ušetříte skoro 900 Kč). Zrušit jde v zákaznickém portálu před koncem zkušební doby i později.")
     .replaceAll("Cena je 25 Kč měsíčně nebo 250 Kč ročně. Zrušit jde kdykoli. Úhrada se řídí obchodními podmínkami.", "ViaLongeVita PRO: 3 dny zdarma, pak 199 Kč měsíčně nebo 1 490 Kč ročně (ušetříte skoro 900 Kč). Zrušit jde v zákaznickém portálu před koncem zkušební doby i později. Úhrada se řídí obchodními podmínkami.")
-    .replaceAll("Stories in this issue are free to read.", "Intro, problem, and basic facts stay free. Practical sections and the Longevity Plate unlock with ViaLongeVita PRO.")
-    .replaceAll("Intro, problem, and basic facts stay free. Practical sections unlock with PRO.", "Intro, problem, and basic facts stay free. Practical sections and the Longevity Plate unlock with PRO.")
+    .replaceAll("Stories in this issue are free to read.", "Intro, problem, and basic facts stay free. Practical sections and the Plate unlock with ViaLongeVita PRO.")
+    .replaceAll("Intro, problem, and basic facts stay free. Practical sections unlock with PRO.", "Intro, problem, and basic facts stay free. Practical sections and the Plate unlock with PRO.")
+    .replaceAll("Intro, problem, and basic facts stay free. Practical sections and the Longevity Plate unlock with ViaLongeVita PRO.", "Intro, problem, and basic facts stay free. Practical sections and the Plate unlock with ViaLongeVita PRO.")
+    .replaceAll("Intro, problem, and basic facts stay free. Practical sections and the Longevity Plate unlock with PRO.", "Intro, problem, and basic facts stay free. Practical sections and the Plate unlock with PRO.")
     .replaceAll("Stories in the issue stay open.", "The opening stays free. Step protocol, dosing, and checklist are in PRO.")
-    .replaceAll("The subscription opens the protocol and the journal.", "ViaLongeVita PRO unlocks practical sections, protocols, and the Longevity Plate. 3 days free, then 199 CZK / month or 1,490 CZK / year.")
-    .replaceAll("ViaLongeVita PRO unlocks practical sections, protocols, and the food diary.", "ViaLongeVita PRO unlocks practical sections, protocols, and the Longevity Plate.")
+    .replaceAll("The subscription opens the protocol and the journal.", "ViaLongeVita PRO unlocks practical sections, protocols, and the Plate. 3 days free, then 199 CZK / month or 1,490 CZK / year.")
+    .replaceAll("ViaLongeVita PRO unlocks practical sections, protocols, and the food diary.", "ViaLongeVita PRO unlocks practical sections, protocols, and the Plate.")
+    .replaceAll("ViaLongeVita PRO unlocks practical sections, protocols, and the Longevity Plate.", "ViaLongeVita PRO unlocks practical sections, protocols, and the Plate.")
     .replaceAll("The price is US$1 a month or US$10 a year. Cancel any time.", "ViaLongeVita PRO: 3 days free, then 199 CZK / month or 1,490 CZK / year (save almost 900 CZK). Cancel in the customer portal before the trial ends, or later.")
     .replaceAll("The price is US$1 a month or US$10 a year. Cancel any time. Payment follows the publisher’s terms.", "ViaLongeVita PRO: 3 days free, then 199 CZK / month or 1,490 CZK / year (save almost 900 CZK). Cancel in the customer portal before the trial ends, or later. Payment follows the publisher’s terms.");
 }
@@ -3004,6 +3019,47 @@ function wireHomeNewsletter(html, locale) {
   return html + script;
 }
 
+/** Home hero: brand-led title, plain benefit subtitle, plan + magazine CTAs. */
+function wireHomeHero(html, lang) {
+  const L = lang === "en" ? "en" : "cs";
+  const cs = L === "cs";
+  const t = cs
+    ? {
+        h1: "Zdraví podložené vědou. Bez vážení jídla a zbytečných extrémů.",
+        sub: "Přečtěte si ověřené principy v magazínu a přeneste je do praxe v jedné aplikaci. Spočítejte si svůj denní cíl a skládejte jídla během 10 sekund podle fotek.",
+        feature: "Chytrý tip k večeři",
+        featureLead: "V Talíři uvidíte, co ještě chybí do denního cíle — bez kuchyňské váhy.",
+        primary: "Spočítat můj plán zdarma",
+        secondary: "Číst magazín",
+        magazine: "/cs/clanky",
+      }
+    : {
+        h1: "Science-backed health. No food weighing and no pointless extremes.",
+        sub: "Read verified principles in the magazine and put them into practice in one app. Calculate your daily target and build meals in about 10 seconds from photos.",
+        feature: "Smart dinner tip",
+        featureLead: "In the Plate you see what is still missing from today’s target — no kitchen scale.",
+        primary: "Calculate my plan free",
+        secondary: "Read the magazine",
+        magazine: "/en/articles",
+      };
+  const block = `<div data-vlv-home-hero="1" style="margin:1rem 0 1.35rem;max-width:40rem">
+<p style="margin:0 0 .85rem;font:1.05rem/1.55 Georgia,serif;color:#3d3226">${t.sub}</p>
+<p style="margin:0 0 1rem;padding:.75rem .9rem;border-left:3px solid #8a6a2f;background:#f3ecdf;font:.95rem/1.45 Georgia,serif;color:#1c140c"><strong>${t.feature}</strong> — ${t.featureLead}</p>
+<p style="display:flex;flex-wrap:wrap;gap:.65rem;margin:0">
+<a href="#vlv-plan-wizard" style="display:inline-flex;align-items:center;justify-content:center;padding:.85rem 1.25rem;border-radius:999px;background:#1c140c;color:#fbf7ef;font:700 .95rem/1.2 system-ui,sans-serif;text-decoration:none">${t.primary}</a>
+<a href="${t.magazine}" style="display:inline-flex;align-items:center;justify-content:center;padding:.85rem 1.25rem;border-radius:999px;border:1px solid #1c140c;background:#fffdf8;color:#1c140c;font:700 .95rem/1.2 system-ui,sans-serif;text-decoration:none">${t.secondary}</a>
+</p>
+</div>`;
+  let out = String(html || "");
+  out = out.replace(/<h1\b[^>]*>[\s\S]*?<\/h1>/i, `<h1>${t.h1}</h1>`);
+  if (/data-vlv-home-hero="1"/.test(out)) {
+    out = out.replace(/<div data-vlv-home-hero="1"[\s\S]*?<\/div>/i, block);
+  } else {
+    out = out.replace(/<\/h1>/i, `</h1>${block}`);
+  }
+  return out;
+}
+
 function stripNextHydration(html) {
   return String(html || "")
     .replace(/<link\b[^>]*\brel=["'](?:preload|modulepreload)["'][^>]*\bas=["']script["'][^>]*>/gi, "")
@@ -3045,6 +3101,7 @@ async function serveVlvHomeShell(request, env, locale) {
   let html = fixVlvArticleChrome(honestCopy(raw), lang, env);
   html = applyLocaleTikTok(html, lang);
   html = stripNextHydration(html);
+  html = wireHomeHero(html, lang);
   html = wireHomeNewsletter(html, lang);
   html = wireHomeInstall(html, lang);
   html = injectTalirDemo(html, lang, env);
@@ -3148,14 +3205,14 @@ function installPagePath(path) {
 const VLV_INSTALL_HEAD = (lang) =>
   `<link rel="manifest" href="/vialongevita/${lang === "en" ? "manifest-en" : "manifest"}.webmanifest"/><meta name="theme-color" content="#070d18"/><link rel="apple-touch-icon" href="/assets/vialongevita/apple-touch-icon.png"/><meta name="apple-mobile-web-app-capable" content="yes"/><meta name="mobile-web-app-capable" content="yes"/><meta name="apple-mobile-web-app-title" content="ViaLongeVita"/>`;
 
-// Shared client: registers the Flow SW, keeps the deferred install prompt, and wires every [data-vlv-install].
+// Shared client: registers the install SW, keeps the deferred install prompt, and wires every [data-vlv-install].
 function vlvInstallScript(lang) {
   const L = lang === "en" ? "en" : "cs";
   const fallback = L === "en" ? "/en/download" : "/cs/stahnout";
   const msg =
     L === "en"
-      ? { done: "Installed — open ViaLongeVita from your home screen.", ios: "On iPhone: tap Share, then Add to Home Screen.", other: "Use your browser menu: Install app / Add to Home screen." }
-      : { done: "Nainstalováno — ViaLongeVita otevřete z plochy.", ios: "Na iPhonu: klepněte na Sdílet a pak Přidat na plochu.", other: "V menu prohlížeče zvolte Nainstalovat aplikaci / Přidat na plochu." };
+      ? { done: "Ready — open ViaLongeVita from your home screen.", ios: "iPhone: 1) Share → 2) Add to Home Screen → 3) Add.", other: "Android: 1) three dots → 2) Add to Home screen → 3) confirm." }
+      : { done: "Hotovo — ViaLongeVita otevřete z plochy.", ios: "iPhone: 1) Sdílet → 2) Přidat na plochu → 3) Přidat.", other: "Android: 1) tři tečky → 2) Přidat na plochu → 3) potvrďte." };
   return `<script data-vlv-install-js="1">(function(){var deferred=null,M=${JSON.stringify(msg)},FB=${JSON.stringify(fallback)};
 function isIos(){return /iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);}
 function standalone(){return (window.matchMedia&&matchMedia("(display-mode: standalone)").matches)||navigator.standalone===true;}
@@ -3181,31 +3238,31 @@ function installPage(locale) {
   const qr = cs ? "/assets/vialongevita/qr-stahnout-cs.svg" : "/assets/vialongevita/qr-download-en.svg";
   const t = cs
     ? {
-        title: "Stáhnout aplikaci ViaLongeVita",
-        kicker: "Aplikace",
-        lead: "Protokoly a deník ViaLongeVita Flow na ploše telefonu. Instaluje se přímo z vialongevita.com — bez App Store a Google Play.",
-        btn: "Stáhnout",
+        title: "Mít aplikaci ViaLongeVita po ruce",
+        kicker: "Aplikace ViaLongeVita",
+        lead: "Přidejte si aplikaci na plochu — bez App Store i Google Play a bez zaplnění telefonu. Talíř (jídla podle fotky) a Deník (návyky) máte hned u sebe.",
+        btn: "Přidat na plochu",
         qrTitle: "QR kód pro telefon",
-        qrText: "Naskenujte fotoaparátem telefonu. Otevře se tato stránka a nabídne instalaci.",
-        helpTitle: "Jak nainstalovat",
-        android: "<strong>Android (Chrome):</strong> klepněte na Stáhnout → Nainstalovat. Nebo menu ⋮ → Nainstalovat aplikaci / Přidat na plochu.",
-        ios: "<strong>iPhone a iPad (Safari):</strong> klepněte na Sdílet (čtverec se šipkou) → Přidat na plochu → Přidat.",
-        desktop: "<strong>Počítač (Chrome / Edge):</strong> Stáhnout, nebo ikona instalace vpravo v adresním řádku.",
-        open: "Otevřít protokoly v prohlížeči",
+        qrText: "Naskenujte fotoaparátem. Otevře se tato stránka a uvidíte tři kroky.",
+        helpTitle: "Tři kroky",
+        android: "<strong>Android:</strong> 1) klepněte na tři tečky v prohlížeči → 2) Přidat na plochu / Nainstalovat aplikaci → 3) potvrďte.",
+        ios: "<strong>iPhone a iPad (Safari):</strong> 1) Sdílet (čtverec se šipkou) → 2) Přidat na plochu → 3) Přidat.",
+        desktop: "<strong>Počítač (Chrome / Edge):</strong> tlačítko výše, nebo ikona instalace v adresním řádku.",
+        open: "Otevřít magazín v prohlížeči",
         alt: "QR kód: vialongevita.com/cs/stahnout",
       }
     : {
-        title: "Download the ViaLongeVita app",
-        kicker: "App",
-        lead: "Protocols and the ViaLongeVita Flow journal on your phone’s home screen. Installs straight from vialongevita.com — no App Store or Google Play needed.",
-        btn: "Download",
+        title: "Keep the ViaLongeVita app at hand",
+        kicker: "ViaLongeVita app",
+        lead: "Add the app to your home screen — without the App Store or Google Play, and without filling your phone. Plate (meals from a photo) and Journal (habits) stay one tap away.",
+        btn: "Add to Home Screen",
         qrTitle: "QR code for your phone",
-        qrText: "Scan with your phone camera. It opens this page and offers to install.",
-        helpTitle: "How to install",
-        android: "<strong>Android (Chrome):</strong> tap Download → Install. Or menu ⋮ → Install app / Add to Home screen.",
-        ios: "<strong>iPhone and iPad (Safari):</strong> tap Share (square with arrow) → Add to Home Screen → Add.",
-        desktop: "<strong>Computer (Chrome / Edge):</strong> Download, or the install icon on the right of the address bar.",
-        open: "Open the protocols in your browser",
+        qrText: "Scan with your camera. This page opens with three short steps.",
+        helpTitle: "Three steps",
+        android: "<strong>Android:</strong> 1) tap the three dots in the browser → 2) Add to Home screen / Install app → 3) confirm.",
+        ios: "<strong>iPhone and iPad (Safari):</strong> 1) Share (square with arrow) → 2) Add to Home Screen → 3) Add.",
+        desktop: "<strong>Computer (Chrome / Edge):</strong> the button above, or the install icon in the address bar.",
+        open: "Open the magazine in your browser",
         alt: "QR code: vialongevita.com/en/download",
       };
   const html = `<!doctype html><html lang="${lang}" data-site="vialongevita"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>${t.title} | ViaLongeVita</title><meta name="description" content="${t.lead}"/><link rel="canonical" href="${url}"/><link rel="alternate" hreflang="cs" href="https://vialongevita.com/cs/stahnout"/><link rel="alternate" hreflang="en" href="https://vialongevita.com/en/download"/>${VLV_INSTALL_HEAD(lang)}<meta name="vlv-qa" content="app-download-2026-12-11"/>
@@ -3237,7 +3294,7 @@ html[data-vlv-os="ios"] li[data-os="ios"],html[data-vlv-os="android"] li[data-os
 <p class="vlv-install-status" data-vlv-install-status="1" role="status" aria-live="polite" hidden></p>
 <div class="vlv-install-grid">
 <section class="vlv-install-card" id="qr" aria-label="${t.qrTitle}"><h2>${t.qrTitle}</h2><img class="vlv-install-qr" src="${qr}" alt="${t.alt}" width="200" height="200"/><p style="margin:0 0 .5rem;font-size:.95rem">${t.qrText}</p><a class="vlv-install-url" href="${url}">${url.replace("https://", "")}</a></section>
-<section class="vlv-install-card" id="vlv-install-help" aria-label="${t.helpTitle}"><h2>${t.helpTitle}</h2><ul><li data-os="android">${t.android}</li><li data-os="ios">${t.ios}</li><li data-os="desktop">${t.desktop}</li></ul><p style="margin:1rem 0 0"><a href="/${lang}/vialongevita/protokoly">${t.open}</a></p></section>
+<section class="vlv-install-card" id="vlv-install-help" aria-label="${t.helpTitle}"><h2>${t.helpTitle}</h2><ul><li data-os="android">${t.android}</li><li data-os="ios">${t.ios}</li><li data-os="desktop">${t.desktop}</li></ul><p style="margin:1rem 0 0"><a href="/${lang}">${t.open}</a></p></section>
 </div></main>${vlvChromeFooter(lang)}${vlvInstallScript(lang)}</body></html>`;
   return new Response(html, {
     status: 200,
@@ -3259,8 +3316,8 @@ function wireHomeInstall(html, lang) {
     const href = L === "en" ? "/en/download" : "/cs/stahnout";
     const card =
       L === "en"
-        ? `<aside data-vlv-home-install="1" style="display:flex;flex-wrap:wrap;align-items:center;gap:.75rem 1rem;margin:1rem auto;max-width:72rem;padding:.9rem 1.25rem;border:1px solid rgba(176,141,62,.4);border-radius:14px;background:#fff;font:1rem/1.4 system-ui,sans-serif"><img src="/assets/vialongevita/icon-192.png" alt="" width="40" height="40" style="border-radius:10px"/><span style="flex:1 1 14rem"><strong>ViaLongeVita app</strong> — protocols and Flow on your home screen.</span><a href="${href}" data-vlv-install="1" style="padding:.6rem 1.2rem;border-radius:999px;background:#070d18;color:#f6f1e7;text-decoration:none;font-weight:700">Download</a><a href="${href}#qr" style="color:#8a6a2f">QR code</a></aside>`
-        : `<aside data-vlv-home-install="1" style="display:flex;flex-wrap:wrap;align-items:center;gap:.75rem 1rem;margin:1rem auto;max-width:72rem;padding:.9rem 1.25rem;border:1px solid rgba(176,141,62,.4);border-radius:14px;background:#fff;font:1rem/1.4 system-ui,sans-serif"><img src="/assets/vialongevita/icon-192.png" alt="" width="40" height="40" style="border-radius:10px"/><span style="flex:1 1 14rem"><strong>Aplikace ViaLongeVita</strong> — protokoly a Flow na ploše telefonu.</span><a href="${href}" data-vlv-install="1" style="padding:.6rem 1.2rem;border-radius:999px;background:#070d18;color:#f6f1e7;text-decoration:none;font-weight:700">Stáhnout</a><a href="${href}#qr" style="color:#8a6a2f">QR kód</a></aside>`;
+        ? `<aside data-vlv-home-install="1" style="display:flex;flex-wrap:wrap;align-items:center;gap:.75rem 1rem;margin:1rem auto;max-width:72rem;padding:.9rem 1.25rem;border:1px solid rgba(176,141,62,.4);border-radius:14px;background:#fff;font:1rem/1.4 system-ui,sans-serif"><img src="/assets/vialongevita/icon-192.png" alt="" width="40" height="40" style="border-radius:10px"/><span style="flex:1 1 14rem"><strong>ViaLongeVita app</strong> — keep Plate and Journal at hand without the App Store or Google Play.</span><a href="${href}" data-vlv-install="1" style="padding:.6rem 1.2rem;border-radius:999px;background:#070d18;color:#f6f1e7;text-decoration:none;font-weight:700">Add to Home Screen</a><a href="${href}#qr" style="color:#8a6a2f">QR code</a></aside>`
+        : `<aside data-vlv-home-install="1" style="display:flex;flex-wrap:wrap;align-items:center;gap:.75rem 1rem;margin:1rem auto;max-width:72rem;padding:.9rem 1.25rem;border:1px solid rgba(176,141,62,.4);border-radius:14px;background:#fff;font:1rem/1.4 system-ui,sans-serif"><img src="/assets/vialongevita/icon-192.png" alt="" width="40" height="40" style="border-radius:10px"/><span style="flex:1 1 14rem"><strong>Aplikace ViaLongeVita</strong> — Talíř a Deník po ruce, bez App Store i Google Play.</span><a href="${href}" data-vlv-install="1" style="padding:.6rem 1.2rem;border-radius:999px;background:#070d18;color:#f6f1e7;text-decoration:none;font-weight:700">Přidat na plochu</a><a href="${href}#qr" style="color:#8a6a2f">QR kód</a></aside>`;
     if (/<nav class="vlv-desks"[\s\S]*?<\/nav>/i.test(out)) {
       out = out.replace(/(<nav class="vlv-desks"[\s\S]*?<\/nav>)/i, `$1${card}`);
     } else if (/<main\b[^>]*>/i.test(out)) {
