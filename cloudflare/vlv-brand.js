@@ -74,11 +74,36 @@ function detectLang(html, hint) {
   return hint === "en" ? "en" : "cs";
 }
 
+/**
+ * AdSense Auto ads: the client script URL already enables page-level ads.
+ * A second push({ enable_page_level_ads: true }) throws TagError in the browser.
+ */
+export function dedupeAdsense(html) {
+  let out = String(html || "");
+  // Script URL already has ?client=ca-pub-… (Auto ads). Extra push({google_ad_client…})
+  // throws TagError ("Only one…" / "already have ads"). Nested overlays:{} breaks [^}]*.
+  out = out.replace(
+    /<script\b[^>]*>\s*\(window\.adsbygoogle\s*=\s*window\.adsbygoogle\s*\|\|\s*\[\]\)\.push\(\{[\s\S]*?google_ad_client[\s\S]*?\}\);\s*<\/script>/gi,
+    ""
+  );
+  out = out.replace(
+    /\(window\.adsbygoogle\s*=\s*window\.adsbygoogle\s*\|\|\s*\[\]\)\.push\(\{[\s\S]*?google_ad_client[\s\S]*?\}\);?/gi,
+    ""
+  );
+  out = out.replace(
+    /\(window\.adsbygoogle=window\.adsbygoogle\|\|\[\]\)\.push\(\{google_ad_client:\\+"ca-pub-[^"\\]+\\+",[\s\S]*?\}\);?/g,
+    ""
+  );
+  return out;
+}
+
 /** Drop machine-ops notes if a shell or upstream ever includes them. Visitors get the magazine, not a workstation status. */
 export function scrubVisitorHtml(html) {
-  return String(html || "").replace(
-    /davidzeg|agent\s+worker\s+start|cloudflared|trycloudflare|\bngrok\b|127\.0\.0\.1|\blocalhost(?::\d+)?\b/gi,
-    ""
+  return dedupeAdsense(
+    String(html || "").replace(
+      /davidzeg|agent\s+worker\s+start|cloudflared|trycloudflare|\bngrok\b|127\.0\.0\.1|\blocalhost(?::\d+)?\b/gi,
+      ""
+    )
   );
 }
 
