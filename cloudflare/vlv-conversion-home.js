@@ -143,8 +143,12 @@ export function reshapeHomeLayout(html, locale, demoHtml) {
   out = out.replace(/<li>\s*<a href="\/(?:cs|en)\/search\?q=[^"]*z=vlv">(?:Jídlo|Food)<\/a>\s*<\/li>\s*/gi, "");
   out = out.replace(/<span class="sr-only">\s*(Dlouhověkost|Longevity)\s*<\/span>/gi, "");
   out = out.replace(/>Nutrition</g, ">Nutrition and the slim plate<");
-  out = out.replace(/>Návod na dlouhověkost</g, ">Domácí cvičení a protokoly<");
-  out = out.replace(/>Longevity guide</g, ">Home exercise & protocols<");
+  out = out
+    .replace(/>Návod na dlouhověkost</g, ">Domácí cvičení a protokoly<")
+    .replace(/>Návod</g, ">Domácí cvičení a protokoly<")
+    .replace(/>Domácí cvičení</g, ">Domácí cvičení a protokoly<")
+    .replace(/>Longevity guide</g, ">Home exercise & protocols<")
+    .replace(/>Home exercise</g, ">Home exercise & protocols<");
   out = out.replace(/posílení svalů\.\s*zlepšení stability/gi, "posílení svalů, zlepšení stability");
   out = out.replace(/posílení svalů\. zlepšení stability/gi, "posílení svalů, zlepšení stability");
   out = out.replace(/Ověřeno lékařskou redakcí[^<]*/gi, "");

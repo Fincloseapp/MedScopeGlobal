@@ -126,7 +126,7 @@ function buildPage(locale, items) {
         .join("")
     : `<p class="vlv-list-empty">${empty}</p>`;
 
-  const header = `<header class="vlv-site-header" data-vlv-chrome="1"><div class="vlv-brandbar"><a href="${home}" class="vlv-wordmark" aria-label="ViaLongeVita"><svg viewBox="0 0 32 32" aria-hidden="true" width="32" height="32"><circle cx="16" cy="16" r="14" fill="#c9a227"></circle><path d="M8 17h4l2-5 3 10 2-5h5" fill="none" stroke="#070d18" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg><span><strong>ViaLongeVita</strong><small>vialongevita.com</small></span></a></div><nav aria-label="ViaLongeVita"><a href="${home}">${cs ? "Časopis" : "Magazine"}</a><a href="${home}/protokoly">${cs ? "Návod" : "Guide"}</a><a href="/${lang}/clanky" class="is-active">${cs ? "Články" : "Articles"}</a><a href="/${lang}/predplatne">${cs ? "Předplatné" : "Subscribe"}</a><a href="/${lang}/partneri">${cs ? "Tržiště" : "Market"}</a><a href="/${lang}">${cs ? "Číslo" : "Issue"}</a></nav></header>`;
+  const header = `<header class="vlv-site-header" data-vlv-chrome="1"><div class="vlv-brandbar"><a href="${home}" class="vlv-wordmark" aria-label="ViaLongeVita"><svg viewBox="0 0 32 32" aria-hidden="true" width="32" height="32"><circle cx="16" cy="16" r="14" fill="#c9a227"></circle><path d="M8 17h4l2-5 3 10 2-5h5" fill="none" stroke="#070d18" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"></path></svg><span><strong>ViaLongeVita</strong><small>vialongevita.com</small></span></a></div><nav aria-label="ViaLongeVita"><a href="${home}">${cs ? "Časopis" : "Magazine"}</a><a href="${home}/protokoly">${cs ? "Domácí cvičení a protokoly" : "Home exercise & protocols"}</a><a href="/${lang}/clanky" class="is-active">${cs ? "Články" : "Articles"}</a><a href="/${lang}/predplatne">${cs ? "Předplatné" : "Subscribe"}</a><a href="/${lang}/partneri">${cs ? "Tržiště" : "Market"}</a><a href="/${lang}">${cs ? "Číslo" : "Issue"}</a></nav></header>`;
 
   // EN listing canonical is /en/articles
   const listHref = cs ? `/${lang}/clanky` : `/${lang}/articles`;
@@ -169,7 +169,7 @@ body{margin:0;font:18px/1.55 Georgia,"Times New Roman",serif;background:#f6f1e7;
 .vlv-list-more a{color:#8a6a2f}`;
 
   const more = cs
-    ? `<p class="vlv-list-more"><a href="/${lang}">Aktuální číslo</a> · <a href="/${lang}/predplatne">Předplatné</a> · <a href="${home}/protokoly">Návod</a></p>`
+    ? `<p class="vlv-list-more"><a href="/${lang}">Aktuální číslo</a> · <a href="/${lang}/predplatne">Předplatné</a> · <a href="${home}/protokoly">Domácí cvičení a protokoly</a></p>`
     : `<p class="vlv-list-more"><a href="/${lang}">Current issue</a> · <a href="/${lang}/predplatne">Subscribe</a> · <a href="${home}/protokoly">Guide</a></p>`;
 
   return `<!doctype html>

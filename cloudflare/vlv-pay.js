@@ -3,7 +3,13 @@
  * Subscription is tied to the payer e-mail (password after payment).
  * Max 2 devices signed in at once. Secrets never live in this file.
  */
-import { brandVlvResponse, vlvHeaderLogo } from "./vlv-brand.js";
+import {
+  brandVlvResponse,
+  rewriteProtocolNavLabels,
+  vlvHeaderLogo,
+  VLV_PROTO_NAV_CS,
+  VLV_PROTO_NAV_EN,
+} from "./vlv-brand.js";
 import { talirDemoHtml as buildTalirDemo } from "./vlv-plan-box.js";
 import {
   assetV,
@@ -358,7 +364,7 @@ function vlvChromeHeader(locale = "cs", env) {
   const diary = diaryUrl(env);
   return `<header class="vlv-site-header" data-vlv-chrome="1">
 <div class="vlv-brandbar">${vlvHeaderLogo(lang, true)}</div>
-<nav aria-label="ViaLongeVita"><a href="${mag}">${cs ? "Magazín" : "Magazine"}</a><a href="${mag}/protokoly">${cs ? "Domácí cvičení" : "Home exercise"}</a><a href="${origin}/${lang}/${cs ? "partneri" : "partners"}">${cs ? "Tržiště" : "Market"}</a><a href="${mag}/salon">${cs ? "Kvízy" : "Quizzes"}</a><a href="${origin}/${lang}/predplatne">${cs ? "Předplatné" : "Subscribe"}</a><a href="${origin}/${lang}/inzerce">${cs ? "Inzerce" : "Advertise"}</a><a href="${origin}/${lang}">${cs ? "Číslo" : "Issue"}</a><a href="${cs ? `${origin}/cs/stahnout` : `${origin}/en/download`}">${cs ? "Stáhnout" : "Download"}</a><a href="${diary}" data-vlv-diary-nav="1" target="_blank" rel="noopener noreferrer">${diaryNavLabel(cs ? "cs" : "en")}</a></nav>
+<nav aria-label="ViaLongeVita"><a href="${mag}">${cs ? "Magazín" : "Magazine"}</a><a href="${mag}/protokoly">${cs ? VLV_PROTO_NAV_CS : VLV_PROTO_NAV_EN}</a><a href="${origin}/${lang}/${cs ? "partneri" : "partners"}">${cs ? "Tržiště" : "Market"}</a><a href="${mag}/salon">${cs ? "Kvízy" : "Quizzes"}</a><a href="${origin}/${lang}/predplatne">${cs ? "Předplatné" : "Subscribe"}</a><a href="${origin}/${lang}/inzerce">${cs ? "Inzerce" : "Advertise"}</a><a href="${origin}/${lang}">${cs ? "Číslo" : "Issue"}</a><a href="${cs ? `${origin}/cs/stahnout` : `${origin}/en/download`}">${cs ? "Stáhnout" : "Download"}</a><a href="${diary}" data-vlv-diary-nav="1" target="_blank" rel="noopener noreferrer">${diaryNavLabel(cs ? "cs" : "en")}</a></nav>
 </header>`;
 }
 
@@ -394,8 +400,10 @@ const VLV_CHROME_CSS = `.vlv-site-header{position:sticky;top:0;z-index:40;displa
 .vlv-wordmark span{display:flex;flex-direction:column;line-height:1.15}
 .vlv-wordmark strong{font:700 1rem/1.1 Georgia,"Times New Roman",serif}
 .vlv-wordmark small{font:.68rem/1.2 system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;opacity:.78}
-.vlv-site-header nav{display:flex;flex-wrap:wrap;gap:.65rem 1rem}
-.vlv-site-header nav a{color:inherit;text-decoration:none;letter-spacing:.06em;text-transform:uppercase;font-size:.72rem;font-family:system-ui,sans-serif}
+.vlv-site-header nav{display:flex;flex-wrap:wrap;align-items:center;gap:.55rem .85rem}
+.vlv-site-header nav a{color:inherit;text-decoration:none;letter-spacing:.04em;text-transform:uppercase;font-size:.7rem;font-family:system-ui,sans-serif;max-width:100%;line-height:1.25}
+@media (max-width:720px){.vlv-site-header nav{gap:.45rem .7rem}.vlv-site-header nav a{font-size:.64rem;letter-spacing:.03em}}
+@media (max-width:420px){.vlv-site-header nav a{font-size:.6rem;letter-spacing:.02em}}
 .vlv-site-footer{margin-top:2.5rem;padding:1.75rem 1.25rem 2.75rem;border-top:1px solid rgba(28,20,12,.14);background:#f3ecdf;color:#5c4a32;font:0.9rem/1.45 system-ui,sans-serif}
 .vlv-site-footer a{color:#8a6a2f}
 .vlv-footer-brand{margin:0 0 .35rem;font:700 1.05rem/1.2 Georgia,"Times New Roman",serif;color:#1c140c}
@@ -543,10 +551,7 @@ function fixVlvArticleChrome(html, localeHint, env) {
   out = out.replace(/>Casopis</gi, ">Magazín<");
   out = out.replace(/Hledat v časopise/g, "Hledat v magazínu");
   out = out.replace(/Zpět na časopis/g, "Zpět na magazín");
-  out = out.replace(/>Návod na dlouhověkost</g, ">Domácí cvičení a protokoly<");
-  out = out.replace(/>Longevity guide</g, ">Home exercise & protocols<");
-  out = out.replace(/>Pohybové protokoly</g, ">Domácí cvičení a protokoly<");
-  out = out.replace(/>Movement protocols</gi, ">Home exercise & protocols<");
+  out = rewriteProtocolNavLabels(out);
   out = out.replace(
     /Pro dlouhý život ve zdraví/g,
     "Jednoduché 10minutové sestavy pro sílu, klouby a stabilitu — doma bez posilovny"
@@ -3054,8 +3059,8 @@ function magazineDownPage(locale, path) {
   const cs = lang === "cs";
   const title = cs ? "Aktuální číslo" : "Current issue";
   const body = cs
-    ? `<p>ViaLongeVita</p><h1>${title}</h1><p>Články, návod a talíř jsou uložené na webu.</p><p><a href="/${lang}">Otevřít číslo</a> · <a href="/${lang}/vialongevita/protokoly">Návod</a> · <a href="/${lang}/predplatne">Předplatné</a> · <a href="/${lang}/partneri">Tržiště</a></p>`
-    : `<p>ViaLongeVita</p><h1>${title}</h1><p>Articles, the guide, and the plate are saved on the site.</p><p><a href="/${lang}">Open the issue</a> · <a href="/${lang}/vialongevita/protokoly">Guide</a> · <a href="/${lang}/predplatne">Subscribe</a> · <a href="/${lang}/partners">Partners</a></p>`;
+    ? `<p>ViaLongeVita</p><h1>${title}</h1><p>Články, cvičení a talíř jsou uložené na webu.</p><p><a href="/${lang}">Otevřít číslo</a> · <a href="/${lang}/vialongevita/protokoly">${VLV_PROTO_NAV_CS}</a> · <a href="/${lang}/predplatne">Předplatné</a> · <a href="/${lang}/partneri">Tržiště</a></p>`
+    : `<p>ViaLongeVita</p><h1>${title}</h1><p>Articles, the guide, and the plate are saved on the site.</p><p><a href="/${lang}">Open the issue</a> · <a href="/${lang}/vialongevita/protokoly">${VLV_PROTO_NAV_EN}</a> · <a href="/${lang}/predplatne">Subscribe</a> · <a href="/${lang}/partners">Partners</a></p>`;
   return htmlResponse(
     `<!doctype html><html lang="${lang}" data-site="vialongevita"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>${title} | ViaLongeVita</title><style>body{margin:0;font:18px/1.55 Georgia,serif;background:#f6f1e7;color:#1c140c}main{max-width:40rem;margin:auto;padding:2.5rem 1.25rem}a{color:#8a6a2f}</style></head><body><main>${body}</main></body></html>`,
     { "x-vlv-gate": "fallback", "x-vlv-magazine": "down", "x-vlv-path": String(path || "").slice(0, 120) },
@@ -3097,8 +3102,8 @@ async function serveListingShell(request, env, locale, kind) {
   }
   if (!html || html.length < 100) {
     html = cs
-      ? `<!doctype html><html lang="cs" data-site="vialongevita"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>Články | ViaLongeVita</title></head><body>${vlvChromeHeader("cs")}<main style="max-width:40rem;margin:auto;padding:2.5rem 1.25rem"><p>ViaLongeVita</p><h1>Články čísla</h1><p>Otevřete aktuální číslo — články jsou uložené u vydání.</p><p><a href="/cs">Aktuální číslo</a> · <a href="/cs/predplatne">Předplatné</a> · <a href="/cs/vialongevita/protokoly">Návod</a></p></main>${vlvChromeFooter("cs")}</body></html>`
-      : `<!doctype html><html lang="en" data-site="vialongevita"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>Articles | ViaLongeVita</title></head><body>${vlvChromeHeader("en")}<main style="max-width:40rem;margin:auto;padding:2.5rem 1.25rem"><p>ViaLongeVita</p><h1>Issue articles</h1><p>Open the current issue — the articles are saved with it.</p><p><a href="/en">Current issue</a> · <a href="/en/predplatne">Subscribe</a> · <a href="/en/vialongevita/protokoly">Guide</a></p></main>${vlvChromeFooter("en")}</body></html>`;
+      ? `<!doctype html><html lang="cs" data-site="vialongevita"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>Články | ViaLongeVita</title></head><body>${vlvChromeHeader("cs")}<main style="max-width:40rem;margin:auto;padding:2.5rem 1.25rem"><p>ViaLongeVita</p><h1>Články čísla</h1><p>Otevřete aktuální číslo — články jsou uložené u vydání.</p><p><a href="/cs">Aktuální číslo</a> · <a href="/cs/predplatne">Předplatné</a> · <a href="/cs/vialongevita/protokoly">${VLV_PROTO_NAV_CS}</a></p></main>${vlvChromeFooter("cs")}</body></html>`
+      : `<!doctype html><html lang="en" data-site="vialongevita"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>Articles | ViaLongeVita</title></head><body>${vlvChromeHeader("en")}<main style="max-width:40rem;margin:auto;padding:2.5rem 1.25rem"><p>ViaLongeVita</p><h1>Issue articles</h1><p>Open the current issue — the articles are saved with it.</p><p><a href="/en">Current issue</a> · <a href="/en/predplatne">Subscribe</a> · <a href="/en/vialongevita/protokoly">${VLV_PROTO_NAV_EN}</a></p></main>${vlvChromeFooter("en")}</body></html>`;
   }
   html = fixVlvArticleChrome(html, lang);
   const headers = new Headers({
