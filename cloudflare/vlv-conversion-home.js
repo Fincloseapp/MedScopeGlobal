@@ -1,9 +1,9 @@
 /**
  * Magazine home conversion layout — hero phone mock, PRO tripwire card, newsletter move, install guide.
- * Cache-bust assets with ?v=20261218b.
+ * Cache-bust assets with ?v=20261218c.
  */
 
-const V = "20261218b";
+const V = "20261218c";
 
 export function assetV(path) {
   const p = String(path || "");
@@ -77,7 +77,7 @@ export function proPriceCardHtml(locale) {
 <p style="margin:0;font:700 1.2rem/1.2 Georgia,serif">${cs ? "1 490 Kč" : "1,490 CZK"} <span style="font:600 .9rem/1.2 system-ui,sans-serif">/ ${cs ? "rok" : "year"}</span></p>
 </div>
 <div>
-<p style="margin:0;font:700 1.05rem/1.2 Georgia,serif">249 Kč <span style="font:600 .85rem/1.2 system-ui,sans-serif">/ ${cs ? "měsíc" : "month"}</span></p>
+<p style="margin:0;font:700 1.05rem/1.2 Georgia,serif">${cs ? "249 Kč" : "249 CZK"} <span style="font:600 .85rem/1.2 system-ui,sans-serif">/ ${cs ? "měsíc" : "month"}</span></p>
 </div>
 </div>
 <p style="margin:1.15rem 0 0"><a href="${year}" style="display:inline-block;background:#c9a227;color:#1c140c;text-decoration:none;padding:.95rem 1.25rem;font:800 .95rem/1.2 system-ui,sans-serif">${tripwireCtaLabel(cs)}</a></p>

@@ -66,7 +66,7 @@ export function computePlan(state) {
   };
 }
 
-const ASSET_V = "20261218b";
+const ASSET_V = "20261218c";
 
 function img(src, alt) {
   const base = src.startsWith("https://") ? src : `https://vialongevita.com${src}`;
