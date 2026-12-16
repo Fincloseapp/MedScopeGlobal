@@ -928,17 +928,20 @@ ${BOX_CSS}
 <p class="lead">${t.guideLead}</p>
 <div class="vlv-guide-btns" role="group" aria-label="${t.guideTitle}">
 ${t.guide
-  .map(([id, label, answer]) => {
+  .map(([id, label, answer], i) => {
     const a = String(answer)
       .replace(/&/g, "&amp;")
       .replace(/"/g, "&quot;")
       .replace(/</g, "&lt;");
-    return `<button type="button" data-guide-q="${id}" data-guide-a="${a}">${label}</button>`;
+    const on = i === 0 ? ' class="is-on"' : "";
+    return `<button type="button" data-guide-q="${id}" data-guide-a="${a}"${on}>${label}</button>`;
   })
   .join("")}
 </div>
-<div class="vlv-guide-answer" data-guide-answer hidden>
-<p data-guide-text></p>
+<div class="vlv-guide-answer" data-guide-answer>
+<p data-guide-text>${String(t.guide[0]?.[2] || "")
+  .replace(/&/g, "&amp;")
+  .replace(/</g, "&lt;")}</p>
 <a class="btn" data-guide-cta href="${href}">${t.guideCta}</a>
 </div>
 </aside>

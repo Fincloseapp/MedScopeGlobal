@@ -62,13 +62,23 @@ export function reshapeHomeLayout(html, locale, demoHtml) {
   // Remove top TikTok promo (footer TikTok links stay).
   out = out.replace(/<section class="vlv-tiktok"[^>]*>[\s\S]*?<\/section>/gi, "");
 
-  // Extract newsletter block that sits right after hero (Další číslo / Next issue by e-mail).
+  // Extract newsletter block (often right after hero). Include privacy line after </form>.
   let newsletter = "";
-  const newsRe = /<div class="">\s*<p class="text-sm font-semibold[^"]*">(?:Další číslo e-mailem|Next issue by e-mail)[\s\S]*?<\/form>\s*<\/div>/i;
+  const newsRe =
+    /<div class="">\s*<p class="text-sm font-semibold[^"]*">(?:Další číslo e-mailem|Next issue by e-mail)[\s\S]*?<\/form>[\s\S]*?<\/div>/i;
   const newsMatch = out.match(newsRe);
   if (newsMatch) {
     newsletter = newsMatch[0];
     out = out.replace(newsRe, "");
+  } else {
+    // Fallback: any hero newsletter form by input id.
+    const newsRe2 =
+      /<div class="">[\s\S]*?(?:Další číslo e-mailem|Next issue by e-mail)[\s\S]*?id=["']nl-vialongevita-hero["'][\s\S]*?<\/form>[\s\S]*?<\/div>/i;
+    const m2 = out.match(newsRe2);
+    if (m2) {
+      newsletter = m2[0];
+      out = out.replace(newsRe2, "");
+    }
   }
 
   // Ensure talir demo sits immediately after hero block.

@@ -2426,7 +2426,8 @@ function articleRubrika(slug, locale) {
   const cs = locale !== "en";
   if (/spanek|sleep|apnoe|chrap/.test(s)) return cs ? "Spánek" : "Sleep";
   if (/pohyb|movement|chuze|sila|yoga|pad|senior|fall/.test(s)) return cs ? "Pohyb" : "Movement";
-  if (/jidlo|vyziva|food|nutrition|talir|glp|who|mediterranean|stredomor/.test(s)) return cs ? "Výživa" : "Nutrition";
+  if (/jidlo|vyziva|food|nutrition|talir|glp|who|mediterranean|stredomor/.test(s))
+    return cs ? "Výživa a Štíhlý talíř" : "Nutrition & Slim plate";
   if (/starnuti|aging/.test(s)) return cs ? "Stárnutí" : "Aging";
   if (/prevence|prevention|wearable|biohack/.test(s)) return cs ? "Prevence" : "Prevention";
   if (/rozhovor|interview|infarkt/.test(s)) return cs ? "Rozhovory" : "Interviews";
@@ -2449,7 +2450,7 @@ function freeIntroParagraphs(title, rubrika, locale) {
   const cs = locale !== "en";
   const t = String(title || "").trim() || (cs ? "Tento článek" : "This article");
   if (cs) {
-    if (rubrika === "Výživa") {
+    if (/Výživa/i.test(rubrika)) {
       return [
         `${t} nezačíná „superfood“ z e-shopu, ale talířem, který zvládnete ve všední den bez extremů.`,
         "Problém české kuchyně často není samotná energie, ale chybějící bílkovina, vláknina a rytmus jídel. Základní fakta z veřejného zdraví jsou střízlivá: zelenina, luštěniny, ryby nebo libové maso a méně ultra-zpracovaných svačin.",
@@ -2476,11 +2477,11 @@ function freeIntroParagraphs(title, rubrika, locale) {
       "Úvod zůstává otevřený. Celý protokol, checklist a Talíř odemyká ViaLongeVita PRO.",
     ];
   }
-  if (rubrika === "Nutrition") {
+  if (/Nutrition/i.test(rubrika)) {
     return [
       `${t} does not start with a trendy supplement — it starts with a plate you can cook on a weekday.`,
       "The usual problem is not calories alone, but missing protein, fiber, and a steady meal rhythm. The basic facts are plain: vegetables, legumes, fish or lean meat, fewer ultra-processed snacks.",
-        "Below is the practical protocol — portions, a shopping checklist, and weekly examples. The opening stays free; steps and the Plate unlock with PRO.",
+      "Below is the practical protocol — portions, a shopping checklist, and weekly examples. The opening stays free; steps and the Plate unlock with PRO.",
     ];
   }
   return [
@@ -2498,60 +2499,109 @@ function readingTimeLabel(paras, locale) {
 
 function relatedArticlesForRubrika(rubrika, locale, currentSlug) {
   const cs = locale !== "en";
-  const pool = [
-    {
-      desk: cs ? "Výživa" : "Nutrition",
-      items: [
+  // EN related must use shells that exist under /_vlv/en (CS slugs 404 → slow magazine fallback).
+  const pool = cs
+    ? [
         {
-          slug: "verejnost-zivotni-styl-2026-09-03-cs-vyziva-stredomorsky-talir",
-          title: cs ? "Středomořský talíř v české kuchyni" : "Mediterranean plate in a Czech kitchen",
+          items: [
+            {
+              slug: "verejnost-zivotni-styl-2026-09-03-cs-vyziva-stredomorsky-talir",
+              title: "Středomořský talíř v české kuchyni",
+            },
+            {
+              slug: "vlv-jidlo-data-pro-zdravi-who-nastroj",
+              title: "Data o jídle pro zdraví (WHO)",
+            },
+            {
+              slug: "verejnost-zivotni-styl-2026-09-03-cs-glp1-odmena-alkohol",
+              title: "GLP-1, odměna a alkohol",
+            },
+          ],
         },
         {
-          slug: "vlv-jidlo-data-pro-zdravi-who-nastroj",
-          title: cs ? "Data o jídle pro zdraví (WHO)" : "Food data for health (WHO)",
+          items: [
+            {
+              slug: "verejnost-zivotni-styl-2026-09-03-cs-spanek-rezim-hygiena",
+              title: "Spánek: režim a hygiena",
+            },
+            {
+              slug: "verejnost-zivotni-styl-2026-09-03-cs-spanek-chrapani-smeny",
+              title: "Chrápání a směny",
+            },
+            {
+              slug: "vlv-spanek-nocni-astma-nove-moznosti-ale-zadne-zazraky",
+              title: "Noční astma: nové možnosti",
+            },
+          ],
         },
         {
-          slug: "verejnost-zivotni-styl-2026-09-03-cs-glp1-odmena-alkohol",
-          title: cs ? "GLP-1, odměna a alkohol" : "GLP-1, reward, and alcohol",
+          items: [
+            {
+              slug: "verejnost-zivotni-styl-2026-09-03-cs-pohyb-chuze-sila",
+              title: "Chůze a síla",
+            },
+            {
+              slug: "verejnost-zivotni-styl-2026-09-03-cs-pohyb-sila-rovnovaha-seniori",
+              title: "Síla a rovnováha u seniorů",
+            },
+            {
+              slug: "verejnost-prevence-2026-09-10-pad-neni-nevyhnutelny-jak-si-seniori-v-cesku-udrzi-silu-a-rovnovahu",
+              title: "Pád není nevyhnutelný",
+            },
+          ],
         },
-      ],
-    },
-    {
-      desk: cs ? "Spánek" : "Sleep",
-      items: [
+      ]
+    : [
         {
-          slug: "verejnost-zivotni-styl-2026-09-03-cs-spanek-rezim-hygiena",
-          title: cs ? "Spánek: režim a hygiena" : "Sleep: schedule and hygiene",
+          items: [
+            {
+              slug: "verejnost-zivotni-styl-2026-09-03-en-glp1-reward-alcohol",
+              title: "GLP-1, reward, and alcohol",
+            },
+            {
+              slug: "verejnost-zivotni-styl-2026-09-03-en-glp1-weight-pcp",
+              title: "GLP-1 and talking with your doctor",
+            },
+            {
+              slug: "verejnost-dlouhovekost-2026-09-03-en-healthspan-sleep-us",
+              title: "Healthspan: sleep first",
+            },
+          ],
         },
         {
-          slug: "verejnost-zivotni-styl-2026-09-03-cs-spanek-chrapani-smeny",
-          title: cs ? "Chrápání a směny" : "Snoring and shift work",
+          items: [
+            {
+              slug: "verejnost-dlouhovekost-2026-09-03-en-healthspan-sleep-us",
+              title: "Healthspan: sleep first",
+            },
+            {
+              slug: "verejnost-prevence-2026-09-03-en-wearables-biohacking-us",
+              title: "Wearables without the hype",
+            },
+            {
+              slug: "verejnost-zivotni-styl-2026-09-03-en-yoga-mobility-us",
+              title: "Yoga and mobility",
+            },
+          ],
         },
         {
-          slug: "vlv-spanek-nocni-astma-nove-moznosti-ale-zadne-zazraky",
-          title: cs ? "Noční astma: nové možnosti" : "Night asthma: new options",
+          items: [
+            {
+              slug: "verejnost-zivotni-styl-2026-09-03-en-movement-strength-us",
+              title: "Walking and strength",
+            },
+            {
+              slug: "verejnost-zivotni-styl-2026-09-03-en-yoga-mobility-us",
+              title: "Yoga and mobility",
+            },
+            {
+              slug: "verejnost-novinky-2026-09-03-en-cdc-fall-prevention",
+              title: "Fall prevention that holds",
+            },
+          ],
         },
-      ],
-    },
-    {
-      desk: cs ? "Pohyb" : "Movement",
-      items: [
-        {
-          slug: "verejnost-zivotni-styl-2026-09-03-cs-pohyb-chuze-sila",
-          title: cs ? "Chůze a síla" : "Walking and strength",
-        },
-        {
-          slug: "verejnost-zivotni-styl-2026-09-03-cs-pohyb-sila-rovnovaha-seniori",
-          title: cs ? "Síla a rovnováha u seniorů" : "Strength and balance for seniors",
-        },
-        {
-          slug: "verejnost-prevence-2026-09-10-pad-neni-nevyhnutelny-jak-si-seniori-v-cesku-udrzi-silu-a-rovnovahu",
-          title: cs ? "Pád není nevyhnutelný" : "A fall is not inevitable",
-        },
-      ],
-    },
-  ];
-  const key = /výživa|nutrition|jidlo|food/i.test(rubrika)
+      ];
+  const key = /výživa|nutrition|jidlo|food|talíř|plate/i.test(rubrika)
     ? 0
     : /spánek|sleep/i.test(rubrika)
       ? 1
