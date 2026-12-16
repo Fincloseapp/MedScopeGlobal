@@ -437,7 +437,10 @@ function addVlvDownloadNavLink(html, locale, env) {
 }
 
 function fixVlvArticleChrome(html, localeHint, env) {
-  let out = String(html || "");
+  // Branding replaces change string lengths. Doing that inside __next_f flight
+  // rows makes the client throw Error("Connection closed.") → Application error.
+  const flight = extractNextFlight(html);
+  let out = flight.html;
   const locale = detectVlvLocale(out, localeHint || "cs");
   const diary = diaryUrl(env);
   out = rewriteDiaryLinks(out, env);
@@ -562,6 +565,7 @@ function fixVlvArticleChrome(html, localeHint, env) {
         : `<ol data-vlv-proto-steps="1" style="margin:1rem 0 1.25rem;padding:1rem 1rem 1rem 1.6rem;border:1px solid #d9cbb6;background:#fffdf8;font:1rem/1.45 Georgia,serif;color:#1c140c"><li>Lehké rozcvičení na dvě minuty.</li><li>Tři cviky na sílu nebo rovnováhu, celkem deset minut.</li><li>Zklidnění a krátký zápis, jak klouby snesly zátěž — součást PRO.</li></ol>`;
     out = out.replace(/(<p class="vlv-protocol-lead">[\s\S]*?<\/p>)/i, `$1${steps}`);
   }
+  out = restoreNextFlight(out, flight.blocks);
   return collapseDuplicateFooters(out, vlvChromeFooter(locale));
 }
 function page(title, body, locale = "cs", env) {
@@ -1033,6 +1037,214 @@ ${talirDemoHtml(locale, env)}
     locale,
     env
   );
+}
+
+function isInzerceFormularPath(pathname) {
+  const path = String(pathname || "").replace(/\/$/, "") || "/";
+  return (
+    path === "/cs/inzerce/formular" ||
+    path === "/en/inzerce/formular" ||
+    path === "/en-us/inzerce/formular" ||
+    path === "/cs/firmy/reklama/nova" ||
+    path === "/en/firmy/reklama/nova"
+  );
+}
+
+/** Native inquiry form — MagAZINE OpenNext + gate rewrites corrupted RSC ("Connection closed."). */
+function inzerceFormularPage(locale, env, { status = "idle", error = "" } = {}) {
+  const cs = locale !== "en";
+  const lang = cs ? "cs" : "en";
+  const action = `/${lang}/inzerce/formular`;
+  const title = cs ? "Poptávka inzerce" : "Advertising inquiry";
+  const lead = cs
+    ? `Po odeslání jde poptávka na <a href="mailto:${FROM_EMAIL}">${FROM_EMAIL}</a>. Ozveme se s nabídkou formátu a ceny.`
+    : `After you send it, the inquiry goes to <a href="mailto:${FROM_EMAIL}">${FROM_EMAIL}</a>. We reply with format and pricing.`;
+  const thanks = cs
+    ? `Děkujeme. Poptávka je uložená a odeslaná na ${FROM_EMAIL}.`
+    : `Thank you. The inquiry is stored and sent to ${FROM_EMAIL}.`;
+  if (status === "ok") {
+    return page(
+      title,
+      `<h1>${title}</h1><div class="ok">${thanks}</div><p><a href="/${lang}/inzerce">${cs ? "Zpět na inzerci" : "Back to advertising"}</a> · <a href="/${lang}">${cs ? "Magazín" : "Magazine"}</a></p>`,
+      lang,
+      env
+    );
+  }
+  const err =
+    status === "error"
+      ? `<div class="err">${escHtml(error || (cs ? "Odeslání se nezdařilo. Zkuste to znovu, nebo napište na " + FROM_EMAIL + "." : "Sending failed. Try again, or write to " + FROM_EMAIL + "."))}</div>`
+      : "";
+  return page(
+    title,
+    `<h1>${title}</h1>
+<p>${lead}</p>
+${err}
+<form method="post" action="${action}" data-vlv-inzerce-form="1">
+<label>${cs ? "Název firmy" : "Company name"} *</label>
+<input name="company" required maxlength="200" autocomplete="organization">
+<label>${cs ? "Kontaktní osoba" : "Contact person"} *</label>
+<input name="contact_person" required maxlength="120" autocomplete="name">
+<label>E-mail *</label>
+<input type="email" name="email" required maxlength="200" autocomplete="email">
+<label>${cs ? "Telefon" : "Phone"}</label>
+<input name="phone" maxlength="40" autocomplete="tel">
+<label>${cs ? "Formát" : "Format"}</label>
+<select name="type" style="width:100%;box-sizing:border-box;padding:.75rem .8rem;border:1px solid #d9cbb6;background:#fffdf8;font:1rem/1.3 Georgia,serif">
+<option value="banner">Banner</option>
+<option value="sponsored_article">${cs ? "Sponzorovaný článek" : "Sponsored article"}</option>
+<option value="newsletter">Newsletter</option>
+<option value="package">${cs ? "Balíček" : "Package"}</option>
+</select>
+<label>${cs ? "Poznámka / text" : "Note / ad text"}</label>
+<textarea name="ad_text" maxlength="4000" rows="5" style="width:100%;box-sizing:border-box;padding:.75rem .8rem;border:1px solid #d9cbb6;background:#fffdf8;font:1rem/1.3 Georgia,serif"></textarea>
+<label>${cs ? "Cílová URL" : "Destination URL"}</label>
+<input type="url" name="url" maxlength="500" placeholder="https://">
+<label style="display:flex;gap:.55rem;align-items:flex-start;font:0.9rem/1.4 system-ui,sans-serif;margin-top:1rem">
+<input type="checkbox" name="gdpr" value="1" required style="width:auto;margin-top:.2rem">
+<span>${cs ? "Souhlasím se zpracováním údajů dle" : "I agree to data processing under"} <a href="/${lang}/privacy">${cs ? "ochrany soukromí" : "privacy"}</a>.</span>
+</label>
+<label style="display:flex;gap:.55rem;align-items:flex-start;font:0.9rem/1.4 system-ui,sans-serif">
+<input type="checkbox" name="vop" value="1" required style="width:auto;margin-top:.2rem">
+<span>${cs ? "Souhlasím s" : "I agree to the"} <a href="/${lang}/terms">${cs ? "obchodními podmínkami" : "terms"}</a>.</span>
+</label>
+<button type="submit">${cs ? "Odeslat poptávku" : "Send inquiry"}</button>
+</form>
+<p class="muted"><a href="/${lang}/inzerce">${cs ? "← Inzerce" : "← Advertising"}</a></p>`,
+    lang,
+    env
+  );
+}
+
+async function storeInzerceLead(env, lead) {
+  if (!env.ACCESS) return { ok: false, error: "kv_missing" };
+  const id = randomId(12);
+  const key = `inzerce:${id}`;
+  await env.ACCESS.put(key, JSON.stringify({ ...lead, id, at: Date.now() }), { expirationTtl: 180 * 86400 });
+  return { ok: true, id, key };
+}
+
+async function sendInzerceLeadMail(env, lead) {
+  const cs = lead.locale !== "en";
+  const subject = cs
+    ? `[ViaLongeVita] Poptávka inzerce — ${lead.company}`
+    : `[ViaLongeVita] Advertising inquiry — ${lead.company}`;
+  const text = [
+    `Company: ${lead.company}`,
+    `Contact: ${lead.contact_person}`,
+    `Email: ${lead.email}`,
+    `Phone: ${lead.phone || "—"}`,
+    `Type: ${lead.type || "—"}`,
+    `URL: ${lead.url || "—"}`,
+    `Note: ${lead.ad_text || "—"}`,
+    `Locale: ${lead.locale}`,
+    `Lead id: ${lead.id || "—"}`,
+  ].join("\n");
+  const html = `<div style="font-family:Georgia,serif;color:#1c140c;background:#f6f1e7;padding:24px"><div style="max-width:32rem;margin:auto;background:#fbf7ef;border:1px solid #d9cbb6;padding:1.5rem"><p style="font:700 11px/1.4 system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#8a6a2f">ViaLongeVita Inzerce</p><h1 style="font-size:1.35rem">${escHtml(subject)}</h1><pre style="white-space:pre-wrap;font:0.95rem/1.45 Georgia,serif">${escHtml(text)}</pre><p style="font-size:.85rem;color:#5c4d3a">${FROM_EMAIL}</p></div></div>`;
+  const cf = await sendViaCfEmail(env, FROM_EMAIL, subject, text, html);
+  if (cf.ok) return cf;
+  const key = String(env.RESEND_API_KEY || "").trim();
+  if (!key) return { ok: false, error: cf.error || "mail_missing", stored: true };
+  const res = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
+    body: JSON.stringify({
+      from: `${FROM_NAME} <${FROM_EMAIL}>`,
+      to: [FROM_EMAIL],
+      reply_to: lead.email,
+      subject,
+      text,
+      html,
+    }),
+  });
+  if (!res.ok) return { ok: false, error: `resend_${res.status}`, stored: true };
+  return { ok: true, via: "resend" };
+}
+
+async function handleInzerceFormular(request, env) {
+  const url = new URL(request.url);
+  const locale = url.pathname.includes("/en") ? "en" : "cs";
+  if (request.method === "GET" || request.method === "HEAD") {
+    const response = inzerceFormularPage(locale, env);
+    if (request.method === "HEAD") return new Response(null, { status: response.status, headers: response.headers });
+    return response;
+  }
+  if (request.method !== "POST") {
+    return new Response("Method Not Allowed", { status: 405 });
+  }
+  let company = "";
+  let contact_person = "";
+  let email = "";
+  let phone = "";
+  let type = "banner";
+  let ad_text = "";
+  let targetUrl = "";
+  let gdpr = false;
+  let vop = false;
+  try {
+    const ct = request.headers.get("content-type") || "";
+    if (ct.includes("application/json")) {
+      const body = await request.json();
+      company = String(body.company || "").trim();
+      contact_person = String(body.contact_person || body.contact || "").trim();
+      email = normEmail(body.email);
+      phone = String(body.phone || "").trim();
+      type = String(body.type || "banner").trim() || "banner";
+      ad_text = String(body.ad_text || body.note || "").trim();
+      targetUrl = String(body.url || "").trim();
+      gdpr = Boolean(body.gdpr);
+      vop = Boolean(body.vop);
+    } else {
+      const form = await request.formData();
+      company = String(form.get("company") || "").trim();
+      contact_person = String(form.get("contact_person") || "").trim();
+      email = normEmail(form.get("email"));
+      phone = String(form.get("phone") || "").trim();
+      type = String(form.get("type") || "banner").trim() || "banner";
+      ad_text = String(form.get("ad_text") || "").trim();
+      targetUrl = String(form.get("url") || "").trim();
+      gdpr = String(form.get("gdpr") || "") === "1" || String(form.get("gdpr") || "") === "on";
+      vop = String(form.get("vop") || "") === "1" || String(form.get("vop") || "") === "on";
+    }
+  } catch {
+    return inzerceFormularPage(locale, env, {
+      status: "error",
+      error: locale === "en" ? "Invalid form data." : "Neplatná data formuláře.",
+    });
+  }
+  if (!company || company.length < 2 || !contact_person || contact_person.length < 2 || !validEmail(email) || !gdpr || !vop) {
+    return inzerceFormularPage(locale, env, {
+      status: "error",
+      error:
+        locale === "en"
+          ? "Fill company, contact, e-mail, and both consents."
+          : "Vyplňte firmu, kontakt, e-mail a oba souhlasy.",
+    });
+  }
+  const lead = {
+    company: company.slice(0, 200),
+    contact_person: contact_person.slice(0, 120),
+    email,
+    phone: phone.slice(0, 40),
+    type: type.slice(0, 60),
+    ad_text: ad_text.slice(0, 4000),
+    url: targetUrl.slice(0, 500),
+    locale,
+    source: "vialongevita-inzerce-formular",
+  };
+  const stored = await storeInzerceLead(env, lead);
+  if (stored.ok) lead.id = stored.id;
+  const mailed = await sendInzerceLeadMail(env, lead);
+  // Lead is accepted when stored OR mailed — never crash the page on mail-only failure.
+  if (!stored.ok && !mailed.ok) {
+    return inzerceFormularPage(locale, env, {
+      status: "error",
+      error:
+        locale === "en"
+          ? `Could not save the inquiry. Write to ${FROM_EMAIL}.`
+          : `Poptávku se nepodařilo uložit. Napište na ${FROM_EMAIL}.`,
+    });
+  }
+  return inzerceFormularPage(locale, env, { status: "ok" });
 }
 
 async function createProtocolStripeSession(env, {
@@ -1515,9 +1727,13 @@ async function billingPortal(request, env) {
   );
 }
 
-/** Public health — account id + flags only, never secret values. */
-async function stripeHealth(env) {
+/** Public health — account id + public branding flags only, never secret values. */
+async function stripeHealth(env, request) {
   const secret = stripeSecret(env);
+  const url = request ? new URL(request.url) : null;
+  const probeCheckout = url?.searchParams.get("probe") === "checkout";
+  const setupPortal = url?.searchParams.get("setup") === "portal";
+  const setupWebhook = url?.searchParams.get("setup") === "webhook";
   const payload = {
     ok: false,
     site: "vialongevita",
@@ -1526,8 +1742,19 @@ async function stripeHealth(env) {
     webhookSecretConfigured: Boolean(stripeWebhookSecret(env)),
     protocolPassSecretConfigured: Boolean(String(env.PROTOCOL_PASS_SECRET || "").trim()),
     publishableKeyConfigured: Boolean(stripePublishableKey(env)),
+    publishableKeyLast4: (() => {
+      const pk = stripePublishableKey(env);
+      return pk ? pk.slice(-4) : null;
+    })(),
     accountId: null,
+    livemode: null,
+    business_profile: { name: null, support_email: null, url: null },
+    company_name: null,
+    statement_descriptor: null,
+    statement_descriptor_prefix: null,
     portal: { activeConfigs: 0, cancelAtPeriodEnd: false },
+    webhooks: { enabled: 0, urls: [] },
+    setup: null,
     plans: {
       cs: {
         month: PLANS.cs.month.amount,
@@ -1542,6 +1769,7 @@ async function stripeHealth(env) {
         trialDays: TRIAL_DAYS,
       },
     },
+    checkout_probe: null,
   };
   if (!secret) {
     return Response.json(payload, { status: 503, headers: { "cache-control": "no-store" } });
@@ -1551,7 +1779,111 @@ async function stripeHealth(env) {
       headers: { authorization: `Bearer ${secret}` },
     });
     const acct = await acctRes.json().catch(() => ({}));
-    if (acctRes.ok) payload.accountId = acct.id || null;
+    if (acctRes.ok) {
+      payload.accountId = acct.id || null;
+      payload.livemode = typeof acct.livemode === "boolean" ? acct.livemode : Boolean(acct.id);
+      payload.business_profile = {
+        name: acct.business_profile?.name || null,
+        support_email: acct.business_profile?.support_email || null,
+        url: acct.business_profile?.url || null,
+      };
+      payload.company_name = acct.company?.name || null;
+      payload.statement_descriptor = acct.settings?.payments?.statement_descriptor || null;
+      payload.statement_descriptor_prefix = acct.settings?.card_payments?.statement_descriptor_prefix || null;
+    }
+    if (setupPortal) {
+      const listRes = await stripeFetch("https://api.stripe.com/v1/billing_portal/configurations?limit=10", {
+        headers: { authorization: `Bearer ${secret}` },
+      });
+      const listed = await listRes.json().catch(() => ({}));
+      const active = (listed.data || []).filter((c) => c.active);
+      let portalId = active[0]?.id || null;
+      let created = false;
+      if (!portalId) {
+        const body = new URLSearchParams();
+        body.set("business_profile[headline]", "ViaLongeVita PRO");
+        body.set("features[customer_update][enabled]", "true");
+        body.set("features[customer_update][allowed_updates][0]", "email");
+        body.set("features[customer_update][allowed_updates][1]", "address");
+        body.set("features[invoice_history][enabled]", "true");
+        body.set("features[payment_method_update][enabled]", "true");
+        body.set("features[subscription_cancel][enabled]", "true");
+        body.set("features[subscription_cancel][mode]", "at_period_end");
+        body.set("features[subscription_cancel][proration_behavior]", "none");
+        body.set("default_return_url", `${ORIGIN}/cs/ucet`);
+        const createRes = await stripeFetch("https://api.stripe.com/v1/billing_portal/configurations", {
+          method: "POST",
+          headers: { authorization: `Bearer ${secret}`, "content-type": "application/x-www-form-urlencoded" },
+          body,
+        });
+        const createdCfg = await createRes.json().catch(() => ({}));
+        portalId = createdCfg.id || null;
+        created = Boolean(portalId);
+        payload.setup = {
+          ...(payload.setup || {}),
+          portal: {
+            ok: createRes.ok,
+            created,
+            id: portalId,
+            error: createdCfg.error?.message || null,
+          },
+        };
+      } else {
+        payload.setup = {
+          ...(payload.setup || {}),
+          portal: { ok: true, created: false, id: portalId, error: null },
+        };
+      }
+    }
+
+    if (setupWebhook) {
+      const WEBHOOK_URL = `${ORIGIN}/api/vlv/stripe-webhook`;
+      const events = [
+        "checkout.session.completed",
+        "customer.subscription.created",
+        "customer.subscription.updated",
+        "customer.subscription.deleted",
+        "invoice.paid",
+        "invoice.payment_failed",
+      ];
+      const listRes = await stripeFetch("https://api.stripe.com/v1/webhook_endpoints?limit=20", {
+        headers: { authorization: `Bearer ${secret}` },
+      });
+      const listed = await listRes.json().catch(() => ({}));
+      // Always recreate so we receive a fresh signing secret to store on the worker.
+      for (const w of listed.data || []) {
+        if (String(w.url || "") === WEBHOOK_URL && w.id) {
+          await stripeFetch(`https://api.stripe.com/v1/webhook_endpoints/${encodeURIComponent(w.id)}`, {
+            method: "DELETE",
+            headers: { authorization: `Bearer ${secret}` },
+          }).catch(() => null);
+        }
+      }
+      const body = new URLSearchParams();
+      body.set("url", WEBHOOK_URL);
+      body.set("description", "ViaLongeVita pay (live)");
+      events.forEach((e, i) => body.set(`enabled_events[${i}]`, e));
+      const createRes = await stripeFetch("https://api.stripe.com/v1/webhook_endpoints", {
+        method: "POST",
+        headers: { authorization: `Bearer ${secret}`, "content-type": "application/x-www-form-urlencoded" },
+        body,
+      });
+      const createdWh = await createRes.json().catch(() => ({}));
+      // Signing secret is only returned once — store via wrangler; never echo in human replies.
+      payload.setup = {
+        ...(payload.setup || {}),
+        webhook: {
+          ok: createRes.ok,
+          created: Boolean(createdWh.id),
+          id: createdWh.id || null,
+          url: createdWh.url || WEBHOOK_URL,
+          secret_returned: Boolean(createdWh.secret),
+          signing_secret: createdWh.secret || null,
+          error: createdWh.error?.message || null,
+        },
+      };
+    }
+
     const cfgRes = await stripeFetch("https://api.stripe.com/v1/billing_portal/configurations?limit=5&active=true", {
       headers: { authorization: `Bearer ${secret}` },
     });
@@ -1561,6 +1893,77 @@ async function stripeHealth(env) {
     payload.portal.cancelAtPeriodEnd = configs.some(
       (c) => c.features?.subscription_cancel?.enabled && c.features?.subscription_cancel?.mode === "at_period_end"
     );
+
+    const whRes = await stripeFetch("https://api.stripe.com/v1/webhook_endpoints?limit=20", {
+      headers: { authorization: `Bearer ${secret}` },
+    });
+    const whJson = await whRes.json().catch(() => ({}));
+    const enabledWh = (whJson.data || []).filter((w) => w.status === "enabled");
+    payload.webhooks.enabled = enabledWh.length;
+    payload.webhooks.urls = enabledWh.map((w) => w.url);
+    payload.webhooks.vlv_pay = enabledWh.some((w) => String(w.url || "").includes("/api/vlv/stripe-webhook"));
+
+    if (probeCheckout) {
+      // Unpaid year session — returns line items the customer sees; never completes payment.
+      const body = new URLSearchParams();
+      body.set("mode", "subscription");
+      body.set("locale", "cs");
+      body.set("success_url", `${ORIGIN}/cs/predplatne?payment=ok`);
+      body.set("cancel_url", `${ORIGIN}/cs/predplatne`);
+      body.set("payment_method_collection", "always");
+      body.set("line_items[0][quantity]", "1");
+      body.set("line_items[0][price_data][currency]", "czk");
+      body.set("line_items[0][price_data][unit_amount]", String(PLANS.cs.year.amount));
+      body.set("line_items[0][price_data][product_data][name]", PLANS.cs.year.name);
+      body.set("line_items[0][price_data][recurring][interval]", "year");
+      body.set("line_items[1][quantity]", "1");
+      body.set("line_items[1][price_data][currency]", "czk");
+      body.set("line_items[1][price_data][unit_amount]", String(TRIPWIRE_AMOUNT));
+      body.set(
+        "line_items[1][price_data][product_data][name]",
+        "ViaLongeVita PRO — 14denní zkušební přístup (Metoda Štíhlý talíř)",
+      );
+      body.set("subscription_data[trial_period_days]", String(TRIAL_DAYS));
+      body.set("subscription_data[metadata][source]", "vialongevita");
+      body.set("metadata[source]", "vialongevita");
+      body.set("metadata[audit]", "stripe-health-probe");
+      const sessRes = await stripeFetch("https://api.stripe.com/v1/checkout/sessions", {
+        method: "POST",
+        headers: { authorization: `Bearer ${secret}`, "content-type": "application/x-www-form-urlencoded" },
+        body,
+      });
+      const sess = await sessRes.json().catch(() => ({}));
+      if (sessRes.ok && sess.id) {
+        const fullRes = await stripeFetch(
+          `https://api.stripe.com/v1/checkout/sessions/${encodeURIComponent(sess.id)}?expand[]=line_items.data.price.product`,
+          { headers: { authorization: `Bearer ${secret}` } },
+        );
+        const full = await fullRes.json().catch(() => ({}));
+        payload.checkout_probe = {
+          ok: fullRes.ok,
+          session_id: sess.id,
+          status: full.status || sess.status || null,
+          payment_status: full.payment_status || sess.payment_status || null,
+          amount_total: full.amount_total ?? sess.amount_total ?? null,
+          amount_total_czk:
+            full.amount_total != null || sess.amount_total != null
+              ? `${((full.amount_total ?? sess.amount_total) / 100).toFixed(2)} CZK`
+              : null,
+          line_items: (full.line_items?.data || []).map((li) => ({
+            name: li.description || (typeof li.price?.product === "object" ? li.price.product.name : null),
+            unit_amount: li.price?.unit_amount ?? null,
+            amount_total: li.amount_total ?? null,
+            recurring: li.price?.recurring?.interval || null,
+          })),
+          month_plan_czk: `${(PLANS.cs.month.amount / 100).toFixed(2)} CZK`,
+        };
+      } else {
+        payload.checkout_probe = {
+          ok: false,
+          error: sess.error?.message || "session_create_failed",
+        };
+      }
+    }
     payload.ok = Boolean(payload.accountId) && payload.webhookSecretConfigured && payload.portal.activeConfigs > 0;
   } catch {
     payload.ok = false;
@@ -2950,10 +3353,31 @@ function rewriteVisibleCopy(text) {
     .replaceAll("muscle strength. improving balance", "muscle strength, improving balance");
 }
 
+/** Pull Next RSC / hydration scripts out before length-changing HTML rewrites. */
+function extractNextFlight(html) {
+  const blocks = [];
+  const out = String(html || "").replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, (block) => {
+    if (!/__next_f|__next_s|__NEXT_DATA__/.test(block)) return block;
+    const i = blocks.length;
+    blocks.push(block);
+    return `<!--VLV_NEXT_FLIGHT_${i}-->`;
+  });
+  return { html: out, blocks };
+}
+
+function restoreNextFlight(html, blocks) {
+  if (!blocks || !blocks.length) return String(html || "");
+  return String(html || "").replace(/<!--VLV_NEXT_FLIGHT_(\d+)-->/g, (_, raw) => {
+    const i = Number(raw);
+    return Number.isFinite(i) && blocks[i] ? blocks[i] : "";
+  });
+}
+
 function rewriteStalePricingEverywhere(html) {
   // JSON-LD / offer copy lives in <script> and is skipped by honestCopy's text pass.
-  // Only exact legacy tripwire strings — safe for scripts and visible HTML.
-  return String(html || "")
+  // Never touch Next flight scripts — length changes abort the client with "Connection closed."
+  const { html: shell, blocks } = extractNextFlight(html);
+  const rewritten = String(shell || "")
     .replaceAll(
       "ViaLongeVita 14 dní zdarma. ViaLongeVita PRO: 3 dny zdarma, pak 199 Kč / měsíc nebo 1 490 Kč / rok.",
       "Magazín ViaLongeVita je zdarma. ViaLongeVita PRO: 14 dní za 49 Kč, pak 1 490 Kč / rok nebo 249 Kč / měsíc."
@@ -2978,6 +3402,7 @@ function rewriteStalePricingEverywhere(html) {
       "OrdiZapis 14 days free. Editorial from 25 CZK.",
       "The ViaLongeVita magazine is free. ViaLongeVita PRO: 14 days for 49 CZK, then 1,490 CZK / year or 249 CZK / month."
     );
+  return restoreNextFlight(rewritten, blocks);
 }
 
 function honestCopy(html) {
@@ -4039,7 +4464,7 @@ const vlvPayWorker = {
       return billingPortal(request, env);
     }
     if ((request.method === "GET" || request.method === "HEAD") && path === "/api/vlv/stripe-health") {
-      return stripeHealth(env);
+      return stripeHealth(env, request);
     }
     // MagAZINE pricing hreflang points at /sk|/pl|/de|/en-us/predplatne — those either
     // hit OpenNext 1101/1102 or 404. Keep subscribe on the native cs/en edge shell.
@@ -4077,6 +4502,13 @@ const vlvPayWorker = {
       const response = subscribePage(locale, env);
       if (request.method === "HEAD") return new Response(null, { status: response.status, headers: response.headers });
       return response;
+    }
+    // Native inzerce form — MagAZINE OpenNext + gate HTML rewrites crashed client RSC ("Connection closed.").
+    if (
+      (request.method === "GET" || request.method === "HEAD" || request.method === "POST") &&
+      isInzerceFormularPath(path)
+    ) {
+      return handleInzerceFormular(request, env);
     }
     if (request.method === "POST" && path === "/api/newsletter/subscribe") return newsletterSubscribe(request, env);
     if ((request.method === "GET" || request.method === "POST") && path === "/api/vlv/cron/magazine-mail") {
