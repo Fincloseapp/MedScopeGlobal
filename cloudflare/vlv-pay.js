@@ -138,13 +138,16 @@ function softenMediaPlayers(html, locale) {
 
 function mergeFoodNutritionDesks(html, locale) {
   let out = String(html || "");
-  out = out.replace(/<li>\s*<a href="\/(?:cs|en)\/rubrika\/jidlo">(?:Jídlo|Food)<\/a>\s*<\/li>\s*/gi, "");
-  out = out.replace(/<a class="vlv-search-chip" href="\/(?:cs|en)\/rubrika\/jidlo">(?:Jídlo|Food)<\/a>\s*/gi, "");
+  // Drop standalone Jídlo / Food desk entries (including ones already pointed at /vyziva).
+  out = out.replace(/<li>\s*<a href="\/(?:cs|en)\/rubrika\/(?:jidlo|vyziva)">(?:Jídlo|Food)<\/a>\s*<\/li>\s*/gi, "");
+  out = out.replace(/<li>\s*<a href="\/(?:cs|en)\/search\?q=[^"]*z=vlv">(?:Jídlo|Food)<\/a>\s*<\/li>\s*/gi, "");
+  out = out.replace(/<a class="vlv-search-chip" href="\/(?:cs|en)\/rubrika\/(?:jidlo|vyziva)">(?:Jídlo|Food)<\/a>\s*/gi, "");
+  out = out.replace(/<a class="vlv-search-chip" href="\/(?:cs|en)\/search\?q=[^"]*z=vlv">(?:Jídlo|Food)<\/a>\s*/gi, "");
   if (/class="vlv-desks"/.test(out) && !/\/(?:cs|en)\/rubrika\/vyziva/.test(out)) {
     if (locale === "en") {
       out = out.replace(
         /(<li><a href="\/en\/rubrika\/pohyb">Movement<\/a><\/li>)/i,
-        '$1<li><a href="/en/rubrika/vyziva">Nutrition & Slim plate</a></li>'
+        '$1<li><a href="/en/rubrika/vyziva">Nutrition and the slim plate</a></li>'
       );
     } else {
       out = out.replace(
@@ -153,7 +156,18 @@ function mergeFoodNutritionDesks(html, locale) {
       );
     }
   }
+  // Keep one nutrition desk label.
+  out = out.replace(/>Nutrition & Slim plate</g, ">Nutrition and the slim plate<");
+  out = out.replace(/>Výživa</g, locale === "en" ? ">Nutrition and the slim plate<" : ">Výživa a Štíhlý talíř<");
   return out;
+}
+
+function stripDuplicateDeskBadges(html) {
+  // Visible eyebrow already names the desk; drop the sr-only twin on article cards.
+  return String(html || "").replace(
+    /<span class="sr-only">\s*(Dlouhověkost|Longevity|Prevence|Prevention|Výživa(?: a Štíhlý talíř)?|Nutrition(?: and the slim plate|&amp; Slim plate|& Slim plate)?|Spánek|Sleep|Pohyb|Movement|Aktuality|News|Zdravé stárnutí|Healthy aging)\s*<\/span>/gi,
+    ""
+  );
 }
 
 function rewriteAudienceBadges(html, locale) {
@@ -170,6 +184,7 @@ function rewriteAudienceBadges(html, locale) {
     (full, open, _aud, close, rest, slug) => open + deskLabelFromSlug(slug, locale) + close + rest
   );
   out = out.replace(new RegExp('<span class="sr-only">\\s*(' + audience + ")\\s*</span>", "gi"), "");
+  out = stripDuplicateDeskBadges(out);
   return out;
 }
 
@@ -2475,7 +2490,7 @@ function articleRubrika(slug, locale) {
   if (/spanek|sleep|apnoe|chrap/.test(s)) return cs ? "Spánek" : "Sleep";
   if (/pohyb|movement|chuze|sila|yoga|pad|senior|fall/.test(s)) return cs ? "Pohyb" : "Movement";
   if (/jidlo|vyziva|food|nutrition|talir|glp|who|mediterranean|stredomor/.test(s))
-    return cs ? "Výživa a Štíhlý talíř" : "Nutrition & Slim plate";
+    return cs ? "Výživa a Štíhlý talíř" : "Nutrition and the slim plate";
   if (/starnuti|aging/.test(s)) return cs ? "Stárnutí" : "Aging";
   if (/prevence|prevention|wearable|biohack/.test(s)) return cs ? "Prevence" : "Prevention";
   if (/rozhovor|interview|infarkt/.test(s)) return cs ? "Rozhovory" : "Interviews";
@@ -2899,7 +2914,11 @@ function rewriteVisibleCopy(text) {
     .replaceAll("The price is US$1 a month or US$10 a year. Cancel any time.", "ViaLongeVita PRO: 14 days for 49 CZK, then 249 CZK / month or 1,490 CZK / year (save 50%). Cancel in the customer portal before the 14 days end, or later.")
     .replaceAll("The price is US$1 a month or US$10 a year. Cancel any time. Payment follows the publisher’s terms.", "ViaLongeVita PRO: 14 days for 49 CZK, then 249 CZK / month or 1,490 CZK / year (save 50%). Cancel in the customer portal before the 14 days end, or later. Payment follows the publisher’s terms.")
     .replaceAll("posílení svalů. zlepšení stability", "posílení svalů, zlepšení stability")
-    .replaceAll("posílení svalů.zlepšení stability", "posílení svalů, zlepšení stability");
+    .replaceAll("posílení svalů.zlepšení stability", "posílení svalů, zlepšení stability")
+    .replaceAll("posílení svalů. zlepšení", "posílení svalů, zlepšení")
+    .replaceAll("strengthening muscles. improving stability", "strengthening muscles, improving stability")
+    .replaceAll("strengthening muscles.improving stability", "strengthening muscles, improving stability")
+    .replaceAll("muscle strength. improving balance", "muscle strength, improving balance");
 }
 
 function rewriteStalePricingEverywhere(html) {
@@ -3661,7 +3680,7 @@ const VLV_DESKS = [
   { slug: "spanek", cs: "Spánek", en: "Sleep", words: "spanek spat sleep noc night insomnie" },
   { slug: "pohyb", cs: "Pohyb", en: "Movement", words: "pohyb cviceni sport movement exercise fitness chuze" },
   // Jídlo + Výživa merged into one reader-facing desk (Výživa / Nutrition).
-  { slug: "vyziva", cs: "Výživa a Štíhlý talíř", en: "Nutrition & Slim plate", words: "vyziva nutrition protein vitamin jidlo strava food diet jist talir" },
+  { slug: "vyziva", cs: "Výživa a Štíhlý talíř", en: "Nutrition and the slim plate", words: "vyziva nutrition protein vitamin jidlo strava food diet jist talir" },
   { slug: "starnuti", cs: "Zdravé stárnutí", en: "Healthy aging", words: "starnuti dlouhovekost longevity aging ageing healthspan senior" },
   { slug: "prevence", cs: "Prevence", en: "Prevention", words: "prevence prevention screening" },
   { slug: "aktuality", cs: "Aktuality", en: "News", words: "aktuality novinky news" },

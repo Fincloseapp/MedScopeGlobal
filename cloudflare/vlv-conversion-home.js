@@ -1,9 +1,9 @@
 /**
  * Magazine home conversion layout — hero phone mock, PRO tripwire card, newsletter move, install guide.
- * Cache-bust assets with ?v=20261218c.
+ * Cache-bust assets with ?v=20261218d.
  */
 
-const V = "20261218c";
+const V = "20261218d";
 
 export function assetV(path) {
   const p = String(path || "");
@@ -137,7 +137,11 @@ export function reshapeHomeLayout(html, locale, demoHtml) {
     }
   }
 
-  out = out.replace(/>Výživa</g, cs ? ">Výživa a Štíhlý talíř<" : ">Nutrition & Slim plate<");
+  out = out.replace(/>Výživa</g, cs ? ">Výživa a Štíhlý talíř<" : ">Nutrition and the slim plate<");
+  out = out.replace(/>Nutrition & Slim plate</g, ">Nutrition and the slim plate<");
+  out = out.replace(/<li>\s*<a href="\/(?:cs|en)\/rubrika\/(?:jidlo|vyziva)">(?:Jídlo|Food)<\/a>\s*<\/li>\s*/gi, "");
+  out = out.replace(/<li>\s*<a href="\/(?:cs|en)\/search\?q=[^"]*z=vlv">(?:Jídlo|Food)<\/a>\s*<\/li>\s*/gi, "");
+  out = out.replace(/<span class="sr-only">\s*(Dlouhověkost|Longevity)\s*<\/span>/gi, "");
   out = out.replace(/>Nutrition</g, ">Nutrition & Slim plate<");
   out = out.replace(/>Návod na dlouhověkost</g, ">Domácí cvičení a protokoly<");
   out = out.replace(/>Longevity guide</g, ">Home exercise & protocols<");

@@ -66,7 +66,7 @@ export function computePlan(state) {
   };
 }
 
-const ASSET_V = "20261218c";
+const ASSET_V = "20261218d";
 
 function img(src, alt) {
   const base = src.startsWith("https://") ? src : `https://vialongevita.com${src}`;
@@ -86,16 +86,21 @@ function meal(id, photo, alt, title, detail, grams, kcal, protein, fiber, labels
   const pW = Math.min(100, Math.round((protein / 140) * 100));
   const fW = Math.min(100, Math.round((fiber / 30) * 100));
   const kj = Math.round(Number(kcal) * 4.184);
+  // Snack keeps one nutrition line in detail (no repeated grams/kcal under the title).
+  const nutritionOnly = id === "snack" || /kcal\s*\/\s*\d+\s*kJ/i.test(String(detail || ""));
+  const meta = nutritionOnly
+    ? ""
+    : `<span class="vlv-talir-meta">${grams}&nbsp;g · <span data-energy-kcal>${kcal}&nbsp;kcal</span><span data-energy-kj hidden>${kj}&nbsp;kJ</span></span>
+<div class="vlv-talir-meters" aria-label="${labels}">
+<div class="meter"><i style="width:${pW}%"></i><em>${labels.split(" · ")[0]} ${protein}&nbsp;g</em></div>
+<div class="meter fiber"><i style="width:${fW}%"></i><em>${labels.split(" · ")[1]} ${fiber}&nbsp;g</em></div>
+</div>`;
   return `<article class="vlv-talir-meal" data-meal="${id}" data-meal-title="${escAttr(title)}" data-meal-kcal="${escAttr(kcal)}" data-meal-kj="${escAttr(kj)}" data-meal-protein="${escAttr(protein)}" data-meal-detail="${escAttr(detail)}" tabindex="0" role="listitem">
 ${img(photo, alt)}
 <div class="body">
 <strong>${title}</strong>
 <span>${detail}</span>
-<span class="vlv-talir-meta">${grams}&nbsp;g · <span data-energy-kcal>${kcal}&nbsp;kcal</span><span data-energy-kj hidden>${kj}&nbsp;kJ</span></span>
-<div class="vlv-talir-meters" aria-label="${labels}">
-<div class="meter"><i style="width:${pW}%"></i><em>${labels.split(" · ")[0]} ${protein}&nbsp;g</em></div>
-<div class="meter fiber"><i style="width:${fW}%"></i><em>${labels.split(" · ")[1]} ${fiber}&nbsp;g</em></div>
-</div>
+${meta}
 </div>
 </article>`;
 }
@@ -229,14 +234,14 @@ function copyFor(cs) {
       guideLead: "Krátká ukázka Metody Štíhlý talíř — zdarma. Vyberte, co vás teď nejvíc zajímá.",
       guideCta: "Odemknout můj plán na 14 dní za 49 Kč →",
       proteinGap:
-        "Váš osobní cíl je {p} g bílkovin denně. Běžným českým jídelníčkem přijmete jen kolem 75 g. Právě tato mezera {g} g způsobuje odpolední únavu, ztrátu svalů a večerní chutě. Odemkněte si vizuální databázi českých jídel, která tento rozdíl srovná za 10 sekund denně — na 14 dní za 49 Kč.",
+        "Váš osobní cíl je {p} g bílkovin denně. Běžným jídelníčkem přijmete jen kolem 75 g — právě tento rozdíl způsobuje odpolední únavu a večerní chutě. Odemkněte vizuální databázi českých jídel na 14 dní za 49 Kč.",
       energyToggleKcal: "kcal",
       energyToggleKj: "kJ",
       guide: [
         [
           "belly",
           "Chci shodit břicho bez hladovění",
-          "Metoda Štíhlý talíř drží ranní kotvu 30 g bílkovin a bezpečný denní cíl, aby tělo sahalo po uloženém tuku — včetně břicha — bez hladu a ztráty pevnosti.",
+          "Metoda Štíhlý talíř drží ranní kotvu — přesný ranní poměr živin z vašeho plánu — a bezpečný denní cíl, aby tělo sahalo po uloženém tuku — včetně břicha — bez hladu a ztráty pevnosti.",
         ],
         [
           "sweet",
@@ -259,8 +264,8 @@ function copyFor(cs) {
           "snack",
           "/assets/covers/yogurt.jpg",
           "Svačina",
-          "Svačina",
-          "Řecký jogurt s borůvkami a vlašskými ořechy (200 g · 210 kcal / 879 kJ · Bílkovina 16 g · Vláknina 4 g)",
+          "Řecký jogurt s borůvkami a vlašskými ořechy",
+          "200 g · 210 kcal / 879 kJ · Bílkovina 16 g · Vláknina 4 g",
           "200",
           "210",
           16,
@@ -396,14 +401,14 @@ function copyFor(cs) {
     guideLead: "A short free demo of the Slim Plate Method. Pick what matters most right now.",
     guideCta: "Unlock my plan for 14 days at 49 CZK →",
     proteinGap:
-      "Your personal target is {p} g of protein a day. A typical Czech diet only delivers about 75 g. That {g} g gap drives afternoon fatigue, muscle loss, and evening cravings. Unlock the visual Czech meal database that closes the gap in 10 seconds a day — 14 days for 49 CZK.",
+      "Your personal target is {p} g of protein a day. A typical diet only delivers about 75 g — that gap drives afternoon fatigue and evening cravings. Unlock the visual Czech meal database for 14 days at 49 CZK.",
     energyToggleKcal: "kcal",
     energyToggleKj: "kJ",
     guide: [
       [
         "belly",
         "I want to lose the belly without going hungry",
-        "The Slim Plate Method keeps a 30 g morning protein anchor and a safe daily target so the body taps stored fat — including the belly — without hunger or losing firmness.",
+        "The Slim Plate Method keeps a morning anchor — the exact morning nutrient ratio from your plan — and a safe daily target so the body taps stored fat — including the belly — without hunger or losing firmness.",
       ],
       [
         "sweet",
@@ -426,8 +431,8 @@ function copyFor(cs) {
         "snack",
         "/assets/covers/yogurt.jpg",
         "Snack",
-        "Snack",
-        "Greek yogurt with blueberries and walnuts (200 g · 210 kcal / 879 kJ · protein 16 g · fiber 4 g)",
+        "Greek yogurt with blueberries and walnuts",
+        "200 g · 210 kcal / 879 kJ · Protein 16 g · Fiber 4 g",
         "200",
         "210",
         16,
