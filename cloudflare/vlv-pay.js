@@ -2710,7 +2710,7 @@ function visitorOpsLeak(html) {
   );
 }
 
-async function fromMagazine(request, env, accessMode) {
+async function fromMagazine(request, env, accessMode, timeoutMs = 1200) {
   if (!env.MAGAZINE) return null;
   try {
     const headers = new Headers(request.headers);
@@ -2718,7 +2718,8 @@ async function fromMagazine(request, env, accessMode) {
       headers.set("x-vlv-access", accessMode);
     }
     const pending = env.MAGAZINE.fetch(new Request(request.url, { method: request.method || "GET", headers })).catch(() => null);
-    const timeout = new Promise((resolve) => setTimeout(() => resolve(null), 1200));
+    const waitMs = Number.isFinite(timeoutMs) ? timeoutMs : 1200;
+    const timeout = new Promise((resolve) => setTimeout(() => resolve(null), waitMs));
     const res = await Promise.race([pending, timeout]);
     if (!res) return null;
     const type = res.headers.get("content-type") || "";
@@ -2733,6 +2734,33 @@ async function fromMagazine(request, env, accessMode) {
   } catch {
     return null;
   }
+}
+
+function isLegalPath(pathname) {
+  const path = String(pathname || "").replace(/\/$/, "") || "/";
+  return path === "/cs/privacy" || path === "/en/privacy" || path === "/cs/terms" || path === "/en/terms";
+}
+
+/** Legal pages are server HTML. Next hydration on this host replaces them with "Application error". */
+function calmLegalHtml(html) {
+  return String(html || "")
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "")
+    .replace(/<link\b[^>]*\bas=["']script["'][^>]*>/gi, "")
+    .replace(/<p[^>]*>\s*T\?\?e\?\?\?\?ov\?\?[\s\S]*?<\/p>/gi, "");
+}
+
+function legalDownPage(locale) {
+  const lang = locale === "en" ? "en" : "cs";
+  const cs = lang === "cs";
+  const title = cs ? "Právní text" : "Legal text";
+  const body = cs
+    ? `<h1>${title}</h1><p>Stránku se teď nepodařilo otevřít. Napište na <a href="mailto:info@vialongevita.com">info@vialongevita.com</a>.</p><p><a href="/cs">Zpět na magazín</a></p>`
+    : `<h1>${title}</h1><p>This page did not open. Write to <a href="mailto:info@vialongevita.com">info@vialongevita.com</a>.</p><p><a href="/en">Back to the magazine</a></p>`;
+  return htmlResponse(
+    `<!doctype html><html lang="${lang}" data-site="vialongevita"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>${title} | ViaLongeVita</title><style>body{margin:0;font:18px/1.55 Georgia,serif;background:#f6f1e7;color:#1c140c}main{max-width:40rem;margin:auto;padding:2.5rem 1.25rem}a{color:#8a6a2f}</style></head><body><main>${body}</main></body></html>`,
+    { "x-vlv-gate": "legal-down" },
+    { cacheable: false }
+  );
 }
 
 function magazineDownPage(locale, path) {
@@ -2882,9 +2910,11 @@ async function gatePage(request, env, ctx) {
     if (listing) return listing;
   }
 
-  const upstream = await fromMagazine(request, env, article ? (access.open ? "open" : "lock") : null);
+  const legal = isLegalPath(path);
+  const upstream = await fromMagazine(request, env, article ? (access.open ? "open" : "lock") : null, legal ? 6000 : 1200);
   const type = upstream ? upstream.headers.get("content-type") || "" : "";
   if (!upstream || !upstream.ok || !type.includes("text/html")) {
+    if (legal) return legalDownPage(locale);
     // MagAZINE 1101/500 or missing binding — never forward CF error pages for HTML routes.
     if (isVlvHomePath(path)) {
       const home = await serveVlvHomeShell(request, env, locale);
@@ -2938,7 +2968,9 @@ async function gatePage(request, env, ctx) {
   if (!article) {
     const homePath = isVlvHomePath(path);
     // Always strip MSG host/footer chrome on every gated magazine shell (home, legal, etc.).
-    const rewritten = fixVlvArticleChrome(honestCopy(html), locale);
+    const rewritten = legal
+      ? calmLegalHtml(fixVlvArticleChrome(honestCopy(html), locale))
+      : fixVlvArticleChrome(honestCopy(html), locale);
     // Home must never be CDN-cached: MSG catch-all can poison query-string URLs.
     if (homePath) {
       return htmlResponse(rewritten, { "x-vlv-gate": "copy", "x-vlv-home": "gate" }, { cacheable: false });
@@ -3746,6 +3778,12 @@ const vlvPayWorker = {
       const locale = path.startsWith("/en") ? "en" : "cs";
       const home = await serveVlvHomeShell(request, env, locale);
       if (home) return home;
+    }
+
+    // Home nav "Zboží a služby" still points at /vialongevita/trziste, which is only the issue stub.
+    if ((request.method === "GET" || request.method === "HEAD") && /^\/(cs|en)\/vialongevita\/trziste$/.test(path)) {
+      const dest = path.startsWith("/en/") ? `${ORIGIN}/en/partners` : `${ORIGIN}/cs/partneri`;
+      return Response.redirect(dest, 302);
     }
 
     // Partner market — static VLV shell only (never MAGAZINE OpenNext 1101).
