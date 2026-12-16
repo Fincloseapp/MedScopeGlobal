@@ -71,10 +71,17 @@ function img(src, alt) {
   return `<img src="${abs}" alt="${alt}" width="480" height="360" loading="lazy" decoding="async" data-vlv-plate-img="1" onerror="this.onerror=null;this.src='${PLATE}'"/>`;
 }
 
+function escAttr(value) {
+  return String(value)
+    .replace(/&/g, "&amp;")
+    .replace(/"/g, "&quot;")
+    .replace(/</g, "&lt;");
+}
+
 function meal(id, photo, alt, title, detail, grams, kcal, protein, fiber, labels) {
   const pW = Math.min(100, Math.round((protein / 140) * 100));
   const fW = Math.min(100, Math.round((fiber / 30) * 100));
-  return `<article class="vlv-talir-meal" data-meal="${id}" role="listitem">
+  return `<article class="vlv-talir-meal" data-meal="${id}" data-meal-title="${escAttr(title)}" data-meal-kcal="${escAttr(kcal)}" data-meal-protein="${escAttr(protein)}" data-meal-detail="${escAttr(detail)}" tabindex="0" role="listitem">
 ${img(photo, alt)}
 <div class="body">
 <strong>${title}</strong>
@@ -100,7 +107,7 @@ function copyFor(cs) {
         ],
         [
           "10sekundový vizuální talíř",
-          "Skládáš jídla podle fotek českých porcí — bez kuchyňské váhy a otroctví tabulek.",
+          "Skládáš jídla podle fotek běžných porcí — bez kuchyňské váhy a otroctví tabulek.",
         ],
         [
           "Večerní pojistka dlouhověkosti",
@@ -113,20 +120,20 @@ function copyFor(cs) {
         [
           "07:30",
           "Snídaně (3 kliknutí / 5 s)",
-          "Rohlík se šunkou, sýrem a okurkou",
+          "Vejce na toastu s avokádem a špenátem",
           "Splněno 24 g bílkovin. Energie stabilní do oběda.",
         ],
         [
           "12:30",
-          "Oběd v restauraci (5 s)",
-          "Svíčková s knedlíkem (běžná porce)",
-          "Žádný zákaz! Program automaticky upraví zbytek dne.",
+          "Oběd (5 s)",
+          "Mísa s vejcem, avokádem a zeleninou",
+          "Běžný talíř, žádný zákaz. Program upraví zbytek dne.",
         ],
         [
           "18:00",
           "Večerní pojistka (kliknutí na tip)",
-          "Chytrý tip před večeří",
-          "Chybí ti 28 g bílkovin a 4 g vlákniny. Dej si tvaroh s ovocem nebo vejce se zeleninou — budeš spát hluboce a ráno bude váha níž.",
+          "Šunka, sýr a zelenina",
+          "Doplní bílkoviny a vlákninu k večeři. Ráno bude váha klidnější.",
         ],
       ],
       storiesTitle: "První zkušenosti čtenářů ViaLongeVita",
@@ -144,9 +151,9 @@ function copyFor(cs) {
         "Metoda Štíhlý talíř ViaLongeVita™ — originální metodika a software redakce ViaLongeVita (Al Synaptica Research Institute s.r.o.). Všechna práva vyhrazena.",
       demoTitle: "Talíř — jídla podle fotky",
       demoLead:
-        "Běžná česká jídla: snídaně, oběd, večeře i svačina. Klepněte a uvidíte kcal a bílkoviny.",
+        "Snídaně, oběd, večeře i svačina podle fotky. Klepněte a uvidíte kcal a bílkoviny toho jídla.",
       meters: "Bílkovina · Vláknina",
-      tip: "<strong>Večerní pojistka:</strong> chybí ještě asi 35 g bílkovin — sáhněte po tvarohu, vejcích nebo šunce, ne po těžké omáčce.",
+      mealTap: "{title}: {kcal} kcal a {protein} g bílkovin. {detail}",
       planTitle: "Spočítat můj plán zdarma",
       planLead:
         "Tři krátké kroky Metody Štíhlý talíř. Vědecký výpočet nastaví denní kcal a bílkoviny tak, abyste hubli asi 0,5 kg týdně bez hladu.",
@@ -167,7 +174,7 @@ function copyFor(cs) {
         "Zastav zpomalování metabolismu, zbav se odpolední únavy a chutí na sladké. Hubni 0,5 kg týdně bez hladovění a ztráty pevnosti.",
       pitchMTitle: "Pro muže (40+)",
       pitchM:
-        "Shoď břicho a udrž si sílu, i když obědváš v restauraci. Žádné zrní — běžná česká jídla s jasným plánem pro energii a zdravé srdce.",
+        "Shoď břicho a udrž si sílu, i když obědváš v restauraci. Žádné extrémní diety — běžná jídla s jasným plánem pro energii a zdravé srdce.",
       age: "Věk",
       height: "Výška (cm)",
       weight: "Současná váha (kg)",
@@ -189,11 +196,22 @@ function copyFor(cs) {
         "Cukr je výš než denní pohoda — vyrovnejte ho vlákninou nebo bílkovinou (okurka, tvarohový snack, vejce).",
       fatBurn:
         "Jste v bezpečném nastavení kcal a tuků, aby tělo využívalo uložený tuk — včetně břicha — bez ztráty svalů.",
+      fatKeep: "Jíte dost na to, abyste drželi váhu a svaly — bez hladovění a bez zbytečného přebytku.",
+      fatGain: "Jíte o něco víc, aby šla energie do svalů. Bílkoviny drží pevnost.",
       cheerProtein: "Skvělá práce! Svaly jsou chráněné — tělo dnes pálí čistý tuk.",
+      cheerKeep: "Skvělá práce! Bílkoviny drží svaly a energii na běžný den.",
+      cheerGain: "Skvělá práce! Bílkoviny a jídlo jdou do svalů, bez hladu.",
       cheerSugar: "Cukr pod kontrolou! Stabilní energie bez odpolední únavy a chutí na sladké.",
       cheerPace: "Tímto tempem máš za 14 dní přibližně 1 kg tuku dole.",
+      cheerPaceKeep: "Váhu držíte. Žádné drastické omezení — jen jasný denní plán.",
+      cheerPaceGain: "Mírný přírůstek kolem {p} kg týdně — bez extrémů.",
+      cheerPaceSlow: "Tempo je mírnější, asi {p} kg týdně — pořád bez hladu.",
       paceLose: "Tempo asi 0,5 kg týdně — k cílové váze zhruba za {w} týdnů, bez hladu.",
+      paceLoseNeedLower:
+        "Cílová váha není pod současnou. Pro hubnutí ji snižte — jinak plán drží váhu a energii.",
       paceGain: "Mírný přírůstek kolem {p} kg týdně — bez zbytečných extrémů.",
+      paceGainNeedHigher:
+        "Cílová váha není nad současnou. Pro svaly ji zvedněte. Plán zatím přidává energii, asi {p} kg týdně.",
       paceKeep: "Držíte váhu a energii u svého běžného dne — bez drastických omezení.",
       unlockTitle: "Uložit plán a odemknout Talíř",
       unlockLead:
@@ -222,10 +240,10 @@ function copyFor(cs) {
       errGoal: "Nejdřív zvolte cíl.",
       errBody: "Doplňte pohlaví, věk, míry a aktivitu.",
       meals: [
-        ["breakfast", "/assets/covers/food-2.webp", "Snídaně", "Snídaně", "Rohlík se šunkou, sýrem a okurkou", "280", "390", 24, 3],
-        ["lunch", "/assets/covers/food-3.webp", "Oběd", "Oběd v restauraci", "Svíčková s knedlíkem — běžný český oběd", "520", "640", 38, 5],
-        ["dinner", "/assets/covers/food-4.webp", "Večeře", "Večeře", "Tvaroh s ovocem — večerní pojistka", "280", "320", 28, 4],
-        ["snack", "/assets/covers/produce.webp", "Svačina", "Svačina", "Jablko a hrst ořechů cestou z práce", "180", "220", 6, 5],
+        ["breakfast", "/assets/covers/food-3.webp", "Snídaně", "Snídaně", "Vejce na toastu s avokádem a špenátem", "280", "390", 24, 4],
+        ["lunch", "/assets/covers/food-2.webp", "Oběd", "Oběd", "Mísa s vejcem, avokádem a zeleninou", "480", "540", 26, 8],
+        ["dinner", "/assets/covers/produce.webp", "Večeře", "Večeře", "Šunka, sýr a zelenina z misek", "350", "420", 32, 6],
+        ["snack", "/assets/covers/food-4.webp", "Svačina", "Svačina", "Ovoce: jahody, citrus a rebarbora", "200", "160", 2, 5],
       ],
     };
   }
@@ -239,7 +257,7 @@ function copyFor(cs) {
       ],
       [
         "10-second visual plate",
-        "Build meals from photos of Czech portions, without a kitchen scale or table slavery.",
+        "Build meals from photos of everyday portions, without a kitchen scale or a spreadsheet.",
       ],
       [
         "Evening longevity lock",
@@ -253,20 +271,20 @@ function copyFor(cs) {
       [
         "07:30",
         "Breakfast (3 taps / 5 s)",
-        "A roll with ham, cheese, and cucumber",
+        "Eggs on toast with avocado and spinach",
         "24 g protein done. Energy steady until lunch.",
       ],
       [
         "12:30",
-        "Restaurant lunch (5 s)",
-        "Czech sirloin with dumplings (a normal portion)",
-        "Not banned. The program adjusts the rest of the day.",
+        "Lunch (5 s)",
+        "A bowl with egg, avocado, and vegetables",
+        "A normal plate, not banned. The program adjusts the rest of the day.",
       ],
       [
         "18:00",
         "Evening lock (tap the tip)",
-        "Smart tip before dinner",
-        "You are short 28 g protein and 4 g fiber. Have quark with fruit or eggs with vegetables — you will sleep deeply and the scale will be lower in the morning.",
+        "Ham, cheese, and vegetables",
+        "Adds protein and fiber before the night. The morning scale stays calmer.",
       ],
     ],
     storiesTitle: "First experiences from ViaLongeVita readers",
@@ -283,9 +301,9 @@ function copyFor(cs) {
     methodFine:
       "ViaLongeVita Slim Plate Method™ — original method and software of the ViaLongeVita newsroom (Al Synaptica Research Institute s.r.o.). All rights reserved.",
     demoTitle: "Plate — meals from a photo",
-    demoLead: "Everyday meals: breakfast, lunch, dinner, snack. Tap to see kcal and protein.",
+    demoLead: "Breakfast, lunch, dinner, and a snack from the photo. Tap to see that meal’s kcal and protein.",
     meters: "Protein · Fiber",
-    tip: "<strong>Evening lock:</strong> you still need about 35 g of protein — choose quark, eggs, or ham, not a heavy sauce.",
+    mealTap: "{title}: {kcal} kcal and {protein} g protein. {detail}",
     planTitle: "Calculate my plan free",
     planLead:
       "Three short Slim Plate steps. A science-based calculation sets daily kcal and protein so you lose about 0.5 kg a week without hunger.",
@@ -306,7 +324,7 @@ function copyFor(cs) {
       "Stop the metabolic slowdown, drop the afternoon slump and sweet cravings. Lose 0.5 kg a week without hunger or losing firmness.",
     pitchMTitle: "For men (40+)",
     pitchM:
-      "Lose the belly and keep your strength, even when lunch is at a restaurant. No birdseed — ordinary meals with a clear plan for energy and a healthy heart.",
+      "Lose the belly and keep your strength, even when lunch is at a restaurant. No extreme diets — ordinary meals with a clear plan for energy and a healthy heart.",
     age: "Age",
     height: "Height (cm)",
     weight: "Current weight (kg)",
@@ -328,11 +346,22 @@ function copyFor(cs) {
       "Sugar is above the comfortable daily range — balance it with fiber or protein (cucumber, a quark snack, or an egg).",
     fatBurn:
       "You are in a safe calorie and fat setting so the body can use stored fat, including belly fat, without losing muscle.",
+    fatKeep: "You are eating enough to hold weight and muscle — without going hungry or adding extra.",
+    fatGain: "You are eating a little more so the energy can go into muscle. Protein keeps you firm.",
     cheerProtein: "Great work. Muscle stays protected, and the body is using pure fat today.",
+    cheerKeep: "Great work. Protein keeps your muscle and energy for a normal day.",
+    cheerGain: "Great work. Protein and meals go toward muscle, without going hungry.",
     cheerSugar: "Sugar under control. Steady energy without the afternoon slump or sweet cravings.",
     cheerPace: "At this pace you are about 1 kg of fat down in 14 days.",
+    cheerPaceKeep: "You are holding your weight. No harsh cuts — just a clear daily plan.",
+    cheerPaceGain: "A gentle gain of about {p} kg a week — no extremes.",
+    cheerPaceSlow: "The pace is gentler, about {p} kg a week — still without hunger.",
     paceLose: "About 0.5 kg a week — roughly {w} weeks to your target, without hunger.",
+    paceLoseNeedLower:
+      "Target weight is not below your current weight. Lower it to lose weight — otherwise the plan holds weight and energy.",
     paceGain: "A gentle gain of about {p} kg a week — no extremes.",
+    paceGainNeedHigher:
+      "Target weight is not above your current weight. Raise it to build muscle. The plan still adds energy, about {p} kg a week.",
     paceKeep: "You hold weight and energy for a normal day — no harsh cuts.",
     unlockTitle: "Save the plan and unlock the Plate",
     unlockLead:
@@ -361,10 +390,10 @@ function copyFor(cs) {
     errGoal: "Choose a goal first.",
     errBody: "Add sex, age, measures, and activity.",
     meals: [
-      ["breakfast", "/assets/covers/food-2.webp", "Breakfast", "Breakfast", "Roll with ham, cheese, and cucumber", "280", "390", 24, 3],
-      ["lunch", "/assets/covers/food-3.webp", "Lunch", "Restaurant lunch", "Czech sirloin with dumplings — an ordinary lunch", "520", "640", 38, 5],
-      ["dinner", "/assets/covers/food-4.webp", "Dinner", "Dinner", "Quark with fruit — evening lock", "280", "320", 28, 4],
-      ["snack", "/assets/covers/produce.webp", "Snack", "Snack", "Apple and a handful of nuts on the way home", "180", "220", 6, 5],
+      ["breakfast", "/assets/covers/food-3.webp", "Breakfast", "Breakfast", "Eggs on toast with avocado and spinach", "280", "390", 24, 4],
+      ["lunch", "/assets/covers/food-2.webp", "Lunch", "Lunch", "A bowl with egg, avocado, and vegetables", "480", "540", 26, 8],
+      ["dinner", "/assets/covers/produce.webp", "Dinner", "Dinner", "Ham, cheese, and vegetables from small bowls", "350", "420", 32, 6],
+      ["snack", "/assets/covers/food-4.webp", "Snack", "Snack", "Fruit: strawberries, citrus, and rhubarb", "200", "160", 2, 5],
     ],
   };
 }
@@ -372,9 +401,11 @@ function copyFor(cs) {
 function planWizardScript(cs, diary) {
   const t = copyFor(cs);
   const text = {
-    tip: t.tip,
+    mealTap: t.mealTap,
     paceLose: t.paceLose,
+    paceLoseNeedLower: t.paceLoseNeedLower,
     paceGain: t.paceGain,
+    paceGainNeedHigher: t.paceGainNeedHigher,
     paceKeep: t.paceKeep,
     errGoal: t.errGoal,
     errBody: t.errBody,
@@ -385,9 +416,16 @@ function planWizardScript(cs, diary) {
     sugarOk: t.sugarOk,
     sugarSoft: t.sugarSoft,
     fatBurn: t.fatBurn,
+    fatKeep: t.fatKeep,
+    fatGain: t.fatGain,
     cheerProtein: t.cheerProtein,
+    cheerKeep: t.cheerKeep,
+    cheerGain: t.cheerGain,
     cheerSugar: t.cheerSugar,
     cheerPace: t.cheerPace,
+    cheerPaceKeep: t.cheerPaceKeep,
+    cheerPaceGain: t.cheerPaceGain,
+    cheerPaceSlow: t.cheerPaceSlow,
   };
   return `<script>
 (function(){
@@ -440,11 +478,24 @@ function planWizardScript(cs, diary) {
   };
   var state={goal:'',sex:'',activity:'',age:35,height:170,weight:78,target:72};
   var box=document.getElementById('vlv-talir-result');
+  function showMeal(btn){
+    if(!box) return;
+    var line=T.mealTap
+      .replace('{title}', btn.getAttribute('data-meal-title')||'')
+      .replace('{kcal}', btn.getAttribute('data-meal-kcal')||'')
+      .replace('{protein}', btn.getAttribute('data-meal-protein')||'')
+      .replace('{detail}', btn.getAttribute('data-meal-detail')||'');
+    box.className='vlv-talir-result is-on';
+    var p=document.createElement('p');
+    p.style.margin='0';
+    p.style.font='1.05rem/1.45 Georgia,serif';
+    p.textContent=line;
+    box.replaceChildren(p);
+  }
   document.querySelectorAll('#talir-demo [data-meal]').forEach(function(btn){
-    btn.addEventListener('click', function(){
-      if(!box) return;
-      box.className='vlv-talir-result is-on';
-      box.innerHTML='<p style="margin:0;font:1.05rem/1.45 Georgia,serif">'+T.tip+'</p>';
+    btn.addEventListener('click', function(){ showMeal(btn); });
+    btn.addEventListener('keydown', function(ev){
+      if(ev.key==='Enter'||ev.key===' '){ ev.preventDefault(); showMeal(btn); }
     });
   });
   function showStep(n){
@@ -520,19 +571,37 @@ function planWizardScript(cs, diary) {
         ?('<p class="vlv-plan-soft">'+T.sugarSoft+'</p>')
         :('<span class="vlv-plan-ok">'+T.sugarOk+'</span>');
     }
+    var weekly=Math.abs(Number(r.pace)||0);
+    var losing=state.goal==='lose' && Number(r.pace)>0.05;
     if(fatEl){
-      fatEl.innerHTML='<p>'+T.fatBurn+'</p>';
+      var fatText=T.fatBurn;
+      if(state.goal==='gain') fatText=T.fatGain;
+      else if(state.goal==='maintain' || !losing) fatText=T.fatKeep;
+      fatEl.innerHTML='<p>'+fatText+'</p>';
     }
     if(cheer){
+      var proteinLine=T.cheerProtein;
+      var paceLine=T.cheerPace;
+      if(state.goal==='maintain' || (state.goal==='lose' && !losing)){
+        proteinLine=T.cheerKeep;
+        paceLine=T.cheerPaceKeep;
+      } else if(state.goal==='gain'){
+        proteinLine=T.cheerGain;
+        paceLine=T.cheerPaceGain.replace('{p}', fmt(weekly));
+      } else if(weekly<0.4){
+        paceLine=T.cheerPaceSlow.replace('{p}', fmt(weekly));
+      }
       cheer.innerHTML=
-        '<p class="vlv-plan-cheer">'+T.cheerProtein+'</p>'+
+        '<p class="vlv-plan-cheer">'+proteinLine+'</p>'+
         '<p class="vlv-plan-cheer">'+T.cheerSugar+'</p>'+
-        '<p class="vlv-plan-cheer">'+T.cheerPace+'</p>';
+        '<p class="vlv-plan-cheer">'+paceLine+'</p>';
     }
     if(paceEl){
-      var p=fmt(Math.abs(r.pace));
+      var p=fmt(weekly);
       if(state.goal==='lose' && r.weeks) paceEl.textContent=T.paceLose.replace('{p}', p).replace('{w}', String(r.weeks));
+      else if(state.goal==='lose') paceEl.textContent=T.paceLoseNeedLower;
       else if(state.goal==='gain' && r.weeks) paceEl.textContent=T.paceGain.replace('{p}', p);
+      else if(state.goal==='gain') paceEl.textContent=T.paceGainNeedHigher.replace('{p}', p);
       else paceEl.textContent=T.paceKeep;
     }
     if(cta){
@@ -556,7 +625,9 @@ function planWizardScript(cs, diary) {
         openCheckout: '1',
         source: 'magazine'
       });
-      cta.href=diary+(diary.indexOf('?')>=0?'&':'?')+q.toString();
+      var base=String(diary||'').split('?')[0];
+      while(base.charAt(base.length-1)==='/') base=base.slice(0,-1);
+      cta.href=base+'/?'+q.toString();
       document.querySelectorAll('[data-guide-cta]').forEach(function(a){ a.href=cta.href; });
     }
   }
@@ -681,6 +752,18 @@ const BOX_CSS = `<style>
 .vlv-guide-answer p{margin:0;font:1rem/1.5 Georgia,serif;color:#1c140c}
 .vlv-guide-answer .btn{display:inline-block;margin-top:.85rem;background:#1c140c;color:#fbf7ef;border:0;padding:.75rem 1rem;font:700 .95rem/1.2 system-ui,sans-serif;text-decoration:none}
 </style>`;
+
+function diaryBase(diary) {
+  const raw = String(diary || "https://jidlo.vialongevita.com").trim() || "https://jidlo.vialongevita.com";
+  try {
+    const u = new URL(raw);
+    u.search = "";
+    u.hash = "";
+    return u.toString().replace(/\/$/, "");
+  } catch {
+    return raw.split("?")[0].replace(/\/$/, "");
+  }
+}
 
 function withCheckout(diary) {
   const base = String(diary || "https://jidlo.vialongevita.com").trim() || "https://jidlo.vialongevita.com";
@@ -813,6 +896,6 @@ ${t.guide
 <div class="vlv-talir-stories">${stories}</div>
 </div>
 <p class="vlv-talir-method">${t.methodFine}</p>
-${planWizardScript(cs, href)}
+${planWizardScript(cs, diaryBase(diary))}
 </section>`;
 }

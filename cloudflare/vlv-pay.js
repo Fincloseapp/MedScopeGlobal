@@ -942,8 +942,10 @@ function subscribePage(locale, env) {
   const login = `/${locale}/prihlaseni?next=/${locale}`;
   const diary = diaryUrl(env);
   const magazine = cs ? `/${locale}` : `/${locale}`;
-  const protoImg = "/assets/vialongevita/protocols/exercises/female/bridge-1.jpg";
+  const magazineHome = `/${locale}/vialongevita`;
+  const magazineImg = "/assets/covers/science.webp";
   const diaryImg = "/assets/covers/food.webp";
+  const yearPrice = cs ? "1&nbsp;490 Kč" : "1,490 CZK";
   return page(
     cs ? "Aplikace ViaLongeVita PRO" : "ViaLongeVita PRO app",
     `<h1>${cs ? "Aplikace ViaLongeVita PRO" : "ViaLongeVita PRO app"}</h1>
@@ -952,7 +954,7 @@ function subscribePage(locale, env) {
         ? "Magazín — ověřené články zdarma. Aplikace ViaLongeVita je placená PRO verze (3 dny zdarma) se dvěma nástroji: <strong>Talíř</strong> (jídla podle fotky) a <strong>Deník</strong> (návyky)."
         : "The magazine — verified articles, free. The ViaLongeVita app is the paid PRO product (3 days free) with two tools: <strong>Plate</strong> (meals from a photo) and <strong>Journal</strong> (habits)."
     }</p>
-<p class="ok"><strong>${cs ? "3 dny zdarma" : "3 days free"}</strong> · ${cs ? "pak" : "then"} <strong>199 Kč</strong> ${cs ? "měsíčně" : "/ month"} · ${cs ? "nebo" : "or"} <strong>1&nbsp;490 Kč</strong> ${cs ? "ročně" : "/ year"}</p>
+<p class="ok"><strong>${cs ? "3 dny zdarma" : "3 days free"}</strong> · ${cs ? "pak" : "then"} <strong>199 Kč</strong> ${cs ? "měsíčně" : "/ month"} · ${cs ? "nebo" : "or"} <strong>${yearPrice}</strong> ${cs ? "ročně" : "/ year"}</p>
 <p class="ok" style="border-color:#8a6a2f"><strong>${cs ? "Roční tarif" : "Yearly plan"}</strong> — ${cs ? "ušetříte skoro 900 Kč oproti měsíční platbě." : "saves almost 900 CZK versus paying monthly."}</p>
 <ul class="vlv-sub-value">
 <li>${cs ? "Talíř — běžná jídla z fotky za ~10 sekund, bez kuchyňské váhy." : "Plate — everyday meals from a photo in ~10 seconds, no kitchen scale."}</li>
@@ -963,7 +965,7 @@ function subscribePage(locale, env) {
 </ul>
 ${talirDemoHtml(locale, env)}
 <div class="vlv-sub-previews" aria-label="${cs ? "Náhled hodnoty" : "Value preview"}">
-<a class="vlv-sub-card" href="/${locale}/vialongevita/protokoly"><img src="${protoImg}" alt="" width="480" height="360" loading="lazy"/><strong>${cs ? "Magazín zdarma" : "Free magazine"}</strong><span>${cs ? "Ověřené principy ke čtení hned — bez platby." : "Verified principles to read now — no payment."}</span></a>
+<a class="vlv-sub-card" href="${magazineHome}"><img src="${magazineImg}" alt="" width="480" height="360" loading="lazy"/><strong>${cs ? "Magazín zdarma" : "Free magazine"}</strong><span>${cs ? "Ověřené principy ke čtení hned — bez platby." : "Verified principles to read now — no payment."}</span></a>
 <a class="vlv-sub-card" href="${diary}" target="_blank" rel="noopener noreferrer"><img src="${diaryImg}" alt="" width="480" height="360" loading="lazy" style="object-fit:contain;background:#efe6d6"/><strong>${cs ? "Talíř + Deník" : "Plate + Journal"}</strong><span>${cs ? "PRO odemyká aplikaci vedle magazínu." : "PRO unlocks the app beside the magazine."}</span></a>
 </div>
 <p><a class="btn" href="${month}">${cs ? "Vyzkoušet 3 dny zdarma" : "Try 3 days free"}</a></p>
