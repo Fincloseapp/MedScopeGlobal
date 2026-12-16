@@ -1,9 +1,9 @@
 /**
  * Magazine home conversion layout — hero phone mock, PRO tripwire card, newsletter move, install guide.
- * Cache-bust assets with ?v=20261218.
+ * Cache-bust assets with ?v=20261218b.
  */
 
-const V = "20261218";
+const V = "20261218b";
 
 export function assetV(path) {
   const p = String(path || "");

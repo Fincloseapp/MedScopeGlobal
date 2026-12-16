@@ -2902,13 +2902,44 @@ function rewriteVisibleCopy(text) {
     .replaceAll("posílení svalů.zlepšení stability", "posílení svalů, zlepšení stability");
 }
 
+function rewriteStalePricingEverywhere(html) {
+  // JSON-LD / offer copy lives in <script> and is skipped by honestCopy's text pass.
+  // Only exact legacy tripwire strings — safe for scripts and visible HTML.
+  return String(html || "")
+    .replaceAll(
+      "ViaLongeVita 14 dní zdarma. ViaLongeVita PRO: 3 dny zdarma, pak 199 Kč / měsíc nebo 1 490 Kč / rok.",
+      "Magazín ViaLongeVita je zdarma. ViaLongeVita PRO: 14 dní za 49 Kč, pak 1 490 Kč / rok nebo 249 Kč / měsíc."
+    )
+    .replaceAll(
+      "ViaLongeVita PRO: 3 dny zdarma, pak 199 Kč měsíčně nebo 1 490 Kč ročně (ušetříte skoro 900 Kč).",
+      "ViaLongeVita PRO: 14 dní za 49 Kč, pak 249 Kč měsíčně nebo 1 490 Kč ročně (ušetříte 50 %)."
+    )
+    .replaceAll(
+      "OrdiZapis 14 dní zdarma. ViaLongeVita PRO: 3 dny zdarma, pak 199 Kč / měsíc nebo 1 490 Kč / rok.",
+      "Magazín ViaLongeVita je zdarma. ViaLongeVita PRO: 14 dní za 49 Kč, pak 1 490 Kč / rok nebo 249 Kč / měsíc."
+    )
+    .replaceAll(
+      "ViaLongeVita 14 days free. Editorial from 25 CZK.",
+      "The ViaLongeVita magazine is free. ViaLongeVita PRO: 14 days for 49 CZK, then 1,490 CZK / year or 249 CZK / month."
+    )
+    .replaceAll(
+      "ViaLongeVita PRO: 3 days free, then 199 CZK / month or 1,490 CZK / year (save almost 900 CZK).",
+      "ViaLongeVita PRO: 14 days for 49 CZK, then 249 CZK / month or 1,490 CZK / year (save 50%)."
+    )
+    .replaceAll(
+      "OrdiZapis 14 days free. Editorial from 25 CZK.",
+      "The ViaLongeVita magazine is free. ViaLongeVita PRO: 14 days for 49 CZK, then 1,490 CZK / year or 249 CZK / month."
+    );
+}
+
 function honestCopy(html) {
   // Never rewrite <script> / RSC flight. Changing those bytes makes the client
   // throw enqueueModel on null and Next replaces the page with "Application error".
-  return String(html || "").replace(/(<script\b[^>]*>[\s\S]*?<\/script>)|([^<]+)/gi, (full, script, text) => {
+  const visible = String(html || "").replace(/(<script\b[^>]*>[\s\S]*?<\/script>)|([^<]+)/gi, (full, script, text) => {
     if (script) return script;
     return rewriteVisibleCopy(text);
   });
+  return rewriteStalePricingEverywhere(visible);
 }
 
 function visitorOpsLeak(html) {
