@@ -839,24 +839,15 @@ function diaryBase(diary) {
   }
 }
 
-function withCheckout(diary) {
-  const base = String(diary || "https://jidlo.vialongevita.com").trim() || "https://jidlo.vialongevita.com";
-  try {
-    const u = new URL(base);
-    if (!u.searchParams.has("openCheckout")) u.searchParams.set("openCheckout", "1");
-    if (!u.searchParams.has("trial")) u.searchParams.set("trial", "1");
-    if (!u.searchParams.has("source")) u.searchParams.set("source", "magazine");
-    return u.toString();
-  } catch {
-    const join = base.includes("?") ? "&" : "?";
-    return `${base}${join}openCheckout=1&trial=1&source=magazine`;
-  }
+function magazineTripwireHref(locale) {
+  const loc = locale === "en" ? "en" : "cs";
+  return `/api/vlv/checkout?locale=${loc}&interval=year&next=/${loc}`;
 }
 
 export function talirDemoHtml(locale, diary) {
   const cs = locale !== "en";
   const t = copyFor(cs);
-  const href = withCheckout(diary);
+  const href = magazineTripwireHref(locale);
   const how = t.how
     .map(
       (row, i) =>
