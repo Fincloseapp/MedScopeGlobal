@@ -1,9 +1,9 @@
 /**
- * Magazine home conversion layout — hero phone mock, PRO card, newsletter move, install guide.
- * Cache-bust assets with ?v=20261216.
+ * Magazine home conversion layout — hero phone mock, PRO tripwire card, newsletter move, install guide.
+ * Cache-bust assets with ?v=20261218.
  */
 
-const V = "20261216";
+const V = "20261218";
 
 export function assetV(path) {
   const p = String(path || "");
@@ -11,6 +11,37 @@ export function assetV(path) {
   if (/^https?:\/\//i.test(p)) return p.includes("?") ? `${p}&v=${V}` : `${p}?v=${V}`;
   const abs = p.startsWith("/") ? p : `/${p}`;
   return abs.includes("?") ? `${abs}&v=${V}` : `${abs}?v=${V}`;
+}
+
+export function tripwireTrustLine(cs) {
+  return cs
+    ? "Dnes jen 49 Kč za 14 dní plného přístupu · Před koncem 14 dnů pošleme připomínku · Zrušíte jedním kliknutím v účtu."
+    : "Today only 49 CZK for 14 days of full access · We remind you before the 14 days end · Cancel in one click in your account.";
+}
+
+export function tripwireCtaLabel(cs) {
+  return cs ? "Odemknout můj plán na 14 dní za 49 Kč →" : "Unlock my plan for 14 days at 49 CZK →";
+}
+
+export function methodSeal(cs) {
+  return cs
+    ? "ORIGINÁLNÍ METODIKA VIALONGEVITA™ · DATA WHO, EFSA & NZIP (Al Synaptica Research Institute s.r.o.)"
+    : "ORIGINAL VIALONGEVITA™ METHOD · WHO, EFSA & NZIP DATA (Al Synaptica Research Institute s.r.o.)";
+}
+
+export function verificationBoxHtml(locale) {
+  const cs = locale !== "en";
+  const href = cs ? "/cs/protokol-overovani" : "/en/verification-protocol";
+  return `<aside data-vlv-verify-box="1" style="margin:1rem 0 0;padding:.9rem 1rem;border:1px solid #d9cbb6;background:#fffdf8;color:#1c140c">
+<p style="margin:0;font:.92rem/1.45 Georgia,serif">${
+    cs
+      ? "Výpočty a texty vycházejí jen z WHO, EFSA, českého NZIP a recenzovaných studií (PubMed) — bez jmen lékařů v reklamě."
+      : "Calculations and copy come only from WHO, EFSA, Czech NZIP, and reviewed studies (PubMed) — no doctor names in ads."
+  }</p>
+<p style="margin:.55rem 0 0;font:.9rem/1.4 system-ui,sans-serif"><a href="${href}" style="color:#8a6a2f;font-weight:700">${
+    cs ? "Jak vznikají naše doporučení (Protokol ověřování)" : "How our recommendations are made (Verification protocol)"
+  }</a></p>
+</aside>`;
 }
 
 export function heroPhoneMock(cs) {
@@ -26,7 +57,7 @@ export function heroPhoneMock(cs) {
 </div>
 <p style="margin:0 0 .65rem"><span style="display:inline-block;padding:.28rem .55rem;border:1px solid #6f8f5c;background:#eef5ea;color:#2f5d3a;font:700 .72rem/1.2 system-ui,sans-serif">${cs ? "Cukr pod kontrolou" : "Sugar under control"}</span></p>
 <img src="${meal}" alt="" width="420" height="280" loading="eager" decoding="async" style="display:block;width:100%;height:auto;object-fit:cover" onerror="this.onerror=null;this.src='${plate}'"/>
-<p style="margin:.7rem 0 0;padding:.55rem .65rem;background:#eef5ea;border-left:3px solid #6f8f5c;font:.82rem/1.35 Georgia,serif;color:#1c140c"><strong>${cs ? "Večerní pojistka" : "Evening lock"}:</strong> ${cs ? "+28 g bílkovin pro noční spalování tuku" : "+28 g protein for overnight fat use"}</p>
+<p style="margin:.7rem 0 0;padding:.55rem .65rem;background:#eef5ea;border-left:3px solid #6f8f5c;font:.82rem/1.35 Georgia,serif;color:#1c140c"><strong>${cs ? "Večerní pojistka" : "Evening lock"}:</strong> ${cs ? "+28 g bílkovin pro ochranu svalů a klidný metabolismus přes noc" : "+28 g protein for overnight muscle protection and a calm metabolism"}</p>
 </div>
 </div>
 </aside>`;
@@ -37,32 +68,32 @@ export function proPriceCardHtml(locale) {
   const year = `/api/vlv/checkout?locale=${locale === "en" ? "en" : "cs"}&interval=year&next=/${locale === "en" ? "en" : "cs"}/predplatne`;
   const month = `/api/vlv/checkout?locale=${locale === "en" ? "en" : "cs"}&interval=month&next=/${locale === "en" ? "en" : "cs"}/predplatne`;
   return `<section data-vlv-pro-card="1" id="predplatne-magazinu" style="margin:1.75rem 0;padding:1.35rem 1.2rem;border:2px solid #1c140c;background:#1c140c;color:#fbf7ef">
-<p style="margin:0;display:inline-block;padding:.35rem .65rem;background:#c9a227;color:#1c140c;font:800 .72rem/1.2 system-ui,sans-serif;letter-spacing:.06em">${cs ? "NEJOBLÍBENĚJŠÍ · ROČNÍ PLÁN ŠETŘÍ 898 Kč" : "MOST POPULAR · YEARLY PLAN SAVES 898 CZK"}</p>
+<p style="margin:0;display:inline-block;padding:.35rem .65rem;background:#c9a227;color:#1c140c;font:800 .72rem/1.2 system-ui,sans-serif;letter-spacing:.06em">${cs ? "NEJOBLÍBENĚJŠÍ · ROČNÍ PLÁN ŠETŘÍ 50 %" : "MOST POPULAR · YEARLY PLAN SAVES 50%"}</p>
 <h2 style="margin:.85rem 0 0;font:1.45rem/1.25 Georgia,serif">ViaLongeVita PRO — ${cs ? "Metoda Štíhlý talíř + Protokoly + Průvodce" : "Slim Plate Method + Protocols + Guide"}</h2>
+<p style="margin:.75rem 0 0;font:800 clamp(1.5rem,5vw,2rem)/1.15 Georgia,serif">${cs ? "14 dní za 49 Kč" : "14 days for 49 CZK"}</p>
+<p style="margin:.4rem 0 0;font:.95rem/1.4 system-ui,sans-serif;opacity:.92">${cs ? "poté předvoleně 1 490 Kč / rok (124 Kč měsíčně) · nebo 249 Kč / měsíc" : "then by default 1,490 CZK / year (124 CZK a month) · or 249 CZK / month"}</p>
 <div style="display:flex;flex-wrap:wrap;gap:1rem 1.5rem;align-items:end;margin:1.1rem 0 0">
 <div>
-<p style="margin:0;font:800 clamp(1.8rem,6vw,2.35rem)/1 Georgia,serif">${cs ? "1 490 Kč" : "1,490 CZK"} <span style="font:600 1rem/1.2 system-ui,sans-serif">/ ${cs ? "rok" : "year"}</span></p>
-<p style="margin:.35rem 0 0;font:.9rem/1.35 system-ui,sans-serif;opacity:.9">${cs ? "jen 124 Kč měsíčně" : "only 124 CZK a month"}</p>
+<p style="margin:0;font:700 1.2rem/1.2 Georgia,serif">${cs ? "1 490 Kč" : "1,490 CZK"} <span style="font:600 .9rem/1.2 system-ui,sans-serif">/ ${cs ? "rok" : "year"}</span></p>
 </div>
 <div>
-<p style="margin:0;font:700 1.15rem/1.2 Georgia,serif">199 Kč <span style="font:600 .9rem/1.2 system-ui,sans-serif">/ ${cs ? "měsíc" : "month"}</span></p>
+<p style="margin:0;font:700 1.05rem/1.2 Georgia,serif">249 Kč <span style="font:600 .85rem/1.2 system-ui,sans-serif">/ ${cs ? "měsíc" : "month"}</span></p>
 </div>
 </div>
-<p style="margin:1.15rem 0 0"><a href="${year}" style="display:inline-block;background:#c9a227;color:#1c140c;text-decoration:none;padding:.95rem 1.25rem;font:800 .95rem/1.2 system-ui,sans-serif">${cs ? "Vyzkoušet 3 dny zdarma →" : "Try 3 days free →"}</a></p>
-<p style="margin:.75rem 0 0;font:.88rem/1.45 system-ui,sans-serif;opacity:.92">${cs ? "Dnes platíte 0 Kč · Před koncem 3 dnů pošleme připomínku · Zrušíte 1 kliknutím v účtu." : "Today you pay 0 CZK · We send a reminder before the 3 days end · Cancel in one click in your account."}</p>
-<p style="margin:.65rem 0 0;font:.85rem/1.4 system-ui,sans-serif"><a href="${month}" style="color:#fbf7ef;text-decoration:underline">${cs ? "Nebo měsíčně 199 Kč" : "Or monthly at 199 CZK"}</a></p>
+<p style="margin:1.15rem 0 0"><a href="${year}" style="display:inline-block;background:#c9a227;color:#1c140c;text-decoration:none;padding:.95rem 1.25rem;font:800 .95rem/1.2 system-ui,sans-serif">${tripwireCtaLabel(cs)}</a></p>
+<p style="margin:.75rem 0 0;font:.88rem/1.45 system-ui,sans-serif;opacity:.92">${tripwireTrustLine(cs)}</p>
+<p style="margin:.65rem 0 0;font:.85rem/1.4 system-ui,sans-serif"><a href="${month}" style="color:#fbf7ef;text-decoration:underline">${cs ? "Nebo měsíčně 249 Kč po 14 dnech" : "Or monthly at 249 CZK after 14 days"}</a></p>
+<p style="margin:.85rem 0 0;font:.78rem/1.4 system-ui,sans-serif;letter-spacing:.04em;opacity:.88">${methodSeal(cs)}</p>
 </section>`;
 }
 
-/** Move hero newsletter below articles; drop top TikTok; place calculator after hero. */
+/** Move hero newsletter below articles; drop top TikTok; place calculator + PRO before article spread. */
 export function reshapeHomeLayout(html, locale, demoHtml) {
   const cs = locale !== "en";
   let out = String(html || "");
 
-  // Remove top TikTok promo (footer TikTok links stay).
   out = out.replace(/<section class="vlv-tiktok"[^>]*>[\s\S]*?<\/section>/gi, "");
 
-  // Extract newsletter block (often right after hero). Include privacy line after </form>.
   let newsletter = "";
   const newsRe =
     /<div class="">\s*<p class="text-sm font-semibold[^"]*">(?:Další číslo e-mailem|Next issue by e-mail)[\s\S]*?<\/form>[\s\S]*?<\/div>/i;
@@ -71,7 +102,6 @@ export function reshapeHomeLayout(html, locale, demoHtml) {
     newsletter = newsMatch[0];
     out = out.replace(newsRe, "");
   } else {
-    // Fallback: any hero newsletter form by input id.
     const newsRe2 =
       /<div class="">[\s\S]*?(?:Další číslo e-mailem|Next issue by e-mail)[\s\S]*?id=["']nl-vialongevita-hero["'][\s\S]*?<\/form>[\s\S]*?<\/div>/i;
     const m2 = out.match(newsRe2);
@@ -81,21 +111,25 @@ export function reshapeHomeLayout(html, locale, demoHtml) {
     }
   }
 
-  // Ensure talir demo sits immediately after hero block.
   out = out.replace(/<section\b[^>]*\bid=["']talir-demo["'][^>]*>[\s\S]*?<\/section>/i, "");
+  out = out.replace(/<section[^>]*id=["']predplatne-magazinu["'][^>]*>[\s\S]*?<\/section>/gi, "");
+  out = out.replace(/<section[^>]*data-vlv-pro-card=["']1["'][^>]*>[\s\S]*?<\/section>/gi, "");
+
+  const pro = proPriceCardHtml(locale === "en" ? "en" : "cs");
+  const sales = `${demoHtml}${pro}`;
+
   if (/<!--vlv-after-hero-->/.test(out)) {
-    out = out.replace(/<!--vlv-after-hero-->/i, `${demoHtml}<!--vlv-after-hero-->`);
+    out = out.replace(/<!--vlv-after-hero-->/i, `${sales}<!--vlv-after-hero-->`);
   } else if (/<\/h1>/i.test(out)) {
-    out = out.replace(/<\/h1>/i, `</h1>${demoHtml}`);
+    out = out.replace(/<\/h1>/i, `</h1>${sales}`);
   } else {
-    out = demoHtml + out;
+    out = sales + out;
   }
 
-  // Newsletter under magazine article list / before footer.
   if (newsletter) {
     const wrapped = `<section data-vlv-newsletter-bottom="1" style="margin:2rem 0 1.25rem;padding:1.15rem 1.1rem;border:1px solid #d9cbb6;background:#fffdf8">${newsletter}</section>`;
-    if (/id=["']predplatne-magazinu["']/i.test(out)) {
-      out = out.replace(/(<section[^>]*id=["']predplatne-magazinu["'][^>]*>)/i, `${wrapped}$1`);
+    if (/<footer\b/i.test(out)) {
+      out = out.replace(/<footer\b/i, `${wrapped}<footer`);
     } else if (/<\/main>/i.test(out)) {
       out = out.replace(/<\/main>/i, `${wrapped}</main>`);
     } else {
@@ -103,23 +137,14 @@ export function reshapeHomeLayout(html, locale, demoHtml) {
     }
   }
 
-  // Replace / inject PRO card.
-  const pro = proPriceCardHtml(locale === "en" ? "en" : "cs");
-  if (/id=["']predplatne-magazinu["']/i.test(out)) {
-    out = out.replace(/<section[^>]*id=["']predplatne-magazinu["'][^>]*>[\s\S]*?<\/section>/i, pro);
-  } else if (/<\/main>/i.test(out)) {
-    out = out.replace(/<\/main>/i, `${pro}</main>`);
-  } else {
-    out += pro;
-  }
-
-  // Merge desk label copy.
   out = out.replace(/>Výživa</g, cs ? ">Výživa a Štíhlý talíř<" : ">Nutrition & Slim plate<");
   out = out.replace(/>Nutrition</g, ">Nutrition & Slim plate<");
-
-  // Typo fix (may appear in home teasers).
+  out = out.replace(/>Návod na dlouhověkost</g, ">Domácí cvičení a protokoly<");
+  out = out.replace(/>Longevity guide</g, ">Home exercise & protocols<");
   out = out.replace(/posílení svalů\.\s*zlepšení stability/gi, "posílení svalů, zlepšení stability");
   out = out.replace(/posílení svalů\. zlepšení stability/gi, "posílení svalů, zlepšení stability");
+  out = out.replace(/Ověřeno lékařskou redakcí[^<]*/gi, "");
+  out = out.replace(/Verified by the medical desk[^<]*/gi, "");
 
   return out;
 }

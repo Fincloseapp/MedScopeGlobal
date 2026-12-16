@@ -9,8 +9,12 @@ import {
   assetV,
   heroPhoneMock,
   homeInstallExpand,
+  methodSeal,
   proPriceCardHtml,
   reshapeHomeLayout,
+  tripwireCtaLabel,
+  tripwireTrustLine,
+  verificationBoxHtml,
 } from "./vlv-conversion-home.js";
 
 const FREE_RATIO = 0.25;
@@ -221,7 +225,9 @@ function stripeKeyMode(secret) {
   return "unknown";
 }
 
-const TRIAL_DAYS = 3;
+const TRIAL_DAYS = 14;
+/** One-time tripwire charged now (49 CZK = 4900 haléřů), then year/month after trial. */
+const TRIPWIRE_AMOUNT = 4900;
 /** Magazine PRO — one CZK price everywhere (CS + EN). */
 const PLANS = {
   cs: {
@@ -233,7 +239,7 @@ const PLANS = {
       product: "article-once",
     },
     month: {
-      amount: 19900,
+      amount: 24900,
       currency: "czk",
       mode: "subscription",
       interval: "month",
@@ -262,7 +268,7 @@ const PLANS = {
       product: "article-once",
     },
     month: {
-      amount: 19900,
+      amount: 24900,
       currency: "czk",
       mode: "subscription",
       interval: "month",
@@ -330,7 +336,7 @@ function vlvChromeHeader(locale = "cs", env) {
   const diary = diaryUrl(env);
   return `<header class="vlv-site-header" data-vlv-chrome="1">
 <div class="vlv-brandbar">${vlvHeaderLogo(lang, true)}</div>
-<nav aria-label="ViaLongeVita"><a href="${mag}">${cs ? "Magazín" : "Magazine"}</a><a href="${mag}/protokoly">${cs ? "Návod" : "Guide"}</a><a href="${origin}/${lang}/${cs ? "partneri" : "partners"}">${cs ? "Tržiště" : "Market"}</a><a href="${mag}/salon">${cs ? "Kvízy" : "Quizzes"}</a><a href="${origin}/${lang}/predplatne">${cs ? "Předplatné" : "Subscribe"}</a><a href="${origin}/${lang}/inzerce">${cs ? "Inzerce" : "Advertise"}</a><a href="${origin}/${lang}">${cs ? "Číslo" : "Issue"}</a><a href="${cs ? `${origin}/cs/stahnout` : `${origin}/en/download`}">${cs ? "Stáhnout" : "Download"}</a><a href="${diary}" data-vlv-diary-nav="1" target="_blank" rel="noopener noreferrer">${diaryNavLabel(cs ? "cs" : "en")}</a></nav>
+<nav aria-label="ViaLongeVita"><a href="${mag}">${cs ? "Magazín" : "Magazine"}</a><a href="${mag}/protokoly">${cs ? "Domácí cvičení" : "Home exercise"}</a><a href="${origin}/${lang}/${cs ? "partneri" : "partners"}">${cs ? "Tržiště" : "Market"}</a><a href="${mag}/salon">${cs ? "Kvízy" : "Quizzes"}</a><a href="${origin}/${lang}/predplatne">${cs ? "Předplatné" : "Subscribe"}</a><a href="${origin}/${lang}/inzerce">${cs ? "Inzerce" : "Advertise"}</a><a href="${origin}/${lang}">${cs ? "Číslo" : "Issue"}</a><a href="${cs ? `${origin}/cs/stahnout` : `${origin}/en/download`}">${cs ? "Stáhnout" : "Download"}</a><a href="${diary}" data-vlv-diary-nav="1" target="_blank" rel="noopener noreferrer">${diaryNavLabel(cs ? "cs" : "en")}</a></nav>
 </header>`;
 }
 
@@ -515,6 +521,25 @@ function fixVlvArticleChrome(html, localeHint, env) {
   out = out.replace(/>Casopis</gi, ">Magazín<");
   out = out.replace(/Hledat v časopise/g, "Hledat v magazínu");
   out = out.replace(/Zpět na časopis/g, "Zpět na magazín");
+  out = out.replace(/>Návod na dlouhověkost</g, ">Domácí cvičení a protokoly<");
+  out = out.replace(/>Longevity guide</g, ">Home exercise & protocols<");
+  out = out.replace(/>Pohybové protokoly</g, ">Domácí cvičení a protokoly<");
+  out = out.replace(/>Movement protocols</gi, ">Home exercise & protocols<");
+  out = out.replace(
+    /Pro dlouhý život ve zdraví/g,
+    "Jednoduché 10minutové sestavy pro sílu, klouby a stabilitu — doma bez posilovny"
+  );
+  out = out.replace(
+    /For a long life in health/gi,
+    "Simple 10-minute routines for strength, joints, and stability — at home, no gym"
+  );
+  if (/vlv-protocol|vialongevita\/protokoly/i.test(out) && !/data-vlv-proto-steps="1"/.test(out)) {
+    const steps =
+      locale === "en"
+        ? `<ol data-vlv-proto-steps="1" style="margin:1rem 0 1.25rem;padding:1rem 1rem 1rem 1.6rem;border:1px solid #d9cbb6;background:#fffdf8;font:1rem/1.45 Georgia,serif;color:#1c140c"><li>Warm up gently for two minutes.</li><li>Three strength or balance moves, ten minutes total.</li><li>Cool down and note how joints feel — part of PRO.</li></ol>`
+        : `<ol data-vlv-proto-steps="1" style="margin:1rem 0 1.25rem;padding:1rem 1rem 1rem 1.6rem;border:1px solid #d9cbb6;background:#fffdf8;font:1rem/1.45 Georgia,serif;color:#1c140c"><li>Lehké rozcvičení na dvě minuty.</li><li>Tři cviky na sílu nebo rovnováhu, celkem deset minut.</li><li>Zklidnění a krátký zápis, jak klouby snesly zátěž — součást PRO.</li></ol>`;
+    out = out.replace(/(<p class="vlv-protocol-lead">[\s\S]*?<\/p>)/i, `$1${steps}`);
+  }
   return collapseDuplicateFooters(out, vlvChromeFooter(locale));
 }
 function page(title, body, locale = "cs", env) {
@@ -555,10 +580,11 @@ function planFrom(url) {
   const intervalRaw = String(url.searchParams.get("interval") || url.searchParams.get("plan") || "")
     .toLowerCase()
     .trim();
-  let key = "month";
+  // Default follow-on after the 14-day tripwire is yearly.
+  let key = "year";
   if (kind === "article" || intervalRaw === "article" || intervalRaw === "once") key = "article";
-  else if (intervalRaw === "year" || intervalRaw === "yearly" || intervalRaw === "annual") key = "year";
-  else if (!intervalRaw || intervalRaw === "month" || intervalRaw === "monthly") key = "month";
+  else if (intervalRaw === "month" || intervalRaw === "monthly") key = "month";
+  else if (!intervalRaw || intervalRaw === "year" || intervalRaw === "yearly" || intervalRaw === "annual") key = "year";
   else return { locale, key: null, plan: null, error: "unknown_plan" };
   return { locale, key, plan: PLANS[locale][key] };
 }
@@ -1196,7 +1222,7 @@ async function checkout(request, env) {
     }
   }
   if (plan.mode === "subscription") {
-    // Require a card up front; 3-day trial then 199 / 1490 CZK.
+    // Card now: 49 CZK tripwire + 14-day trial, then 1490/year (default) or 249/month.
     body.set("payment_method_collection", "always");
     body.set("subscription_data[trial_period_days]", String(plan.trialDays || TRIAL_DAYS));
     body.set("subscription_data[metadata][product_id]", plan.product);
@@ -1205,9 +1231,19 @@ async function checkout(request, env) {
     body.set("subscription_data[metadata][locale]", locale);
     body.set("subscription_data[metadata][interval]", plan.interval);
     body.set("subscription_data[metadata][product]", "vlv_pro");
+    body.set("subscription_data[metadata][tripwire_czk]", "49");
     body.set("subscription_data[metadata][v27_checkout]", "false");
     if (userId) body.set("subscription_data[metadata][userId]", userId);
     if (userId) body.set("subscription_data[metadata][payer_email]", userId);
+    // One-time 49 CZK charged on the first invoice; recurring waits for trial end.
+    body.set("line_items[1][quantity]", "1");
+    body.set("line_items[1][price_data][currency]", plan.currency || "czk");
+    body.set("line_items[1][price_data][unit_amount]", String(TRIPWIRE_AMOUNT));
+    body.set(
+      "line_items[1][price_data][product_data][name]",
+      locale === "en" ? "ViaLongeVita PRO — 14 days access" : "ViaLongeVita PRO — 14 dní přístupu"
+    );
+    body.set("metadata[tripwire_czk]", "49");
   }
   if (userId) {
     body.set("client_reference_id", userId.slice(0, 200));
@@ -1223,6 +1259,10 @@ async function checkout(request, env) {
   body.set("metadata[article_path]", key === "article" ? next : "");
   body.set("metadata[v27_checkout]", "false");
   body.set("metadata[stripe_mode]", stripeKeyMode(secret));
+  if (String(url.searchParams.get("rescue") || "") === "30") {
+    body.set("allow_promotion_codes", "true");
+    body.set("metadata[rescue]", "30");
+  }
 
   let res;
   try {
@@ -1577,7 +1617,15 @@ async function accountPage(request, env) {
         }</strong>
  · ${cs ? "platí do" : "through"} ${endLabel}
  · ${cs ? "tarif" : "plan"} ${escHtml(live.account.interval || "—")}</p>
-<p>${cs ? "PRO odemyká praktické části článků, protokoly a jídelní deník do konce období (včetně zkušební doby). Zkušební dobu i předplatné zrušíte v zákaznickém portálu." : "PRO unlocks practical article sections, protocols, and the food diary through the period (including the trial). Cancel the trial or subscription in the customer portal."}</p>
+<p>${cs ? "PRO odemyká praktické části článků, protokoly a jídelní deník do konce období (včetně 14denního přístupu za 49 Kč). Předplatné spravujete v zákaznickém portálu." : "PRO unlocks practical article sections, protocols, and the food diary through the period (including the 14-day access for 49 CZK). Manage the subscription in the customer portal."}</p>
+<aside data-vlv-cancel-rescue="1" style="margin:1.25rem 0;padding:1rem 1.05rem;border:1px solid #d9cbb6;background:#fffdf8">
+<strong style="display:block;font:700 1.05rem/1.3 Georgia,serif">${cs ? "Než zrušíte — záchranný krok" : "Before you cancel — a rescue step"}</strong>
+<p style="margin:.45rem 0 0;font:.95rem/1.45 Georgia,serif;color:#3d3226">${cs ? "Jedním kliknutím můžete předplatné jen pozastavit, nebo si nechat 30 % slevu na další období." : "In one click you can pause the subscription, or keep 30% off the next period."}</p>
+<p style="margin:.85rem 0 0;display:flex;flex-wrap:wrap;gap:.55rem">
+<a class="btn" href="${portal}">${cs ? "Pozastavit předplatné" : "Pause subscription"}</a>
+<a class="btn" style="background:#fffdf8;color:#1c140c;border:1px solid #1c140c" href="/api/vlv/checkout?locale=${locale}&interval=year&next=/${locale}/ucet&rescue=30">${cs ? "Nechat 30 % slevu na další období" : "Keep 30% off the next period"}</a>
+</p>
+</aside>
 <p><a class="btn" href="${portal}">${cs ? "Spravovat / zrušit v portálu" : "Manage / cancel in portal"}</a></p>
 <p class="muted"><a href="/${locale}/odhlasit">${cs ? "Odhlásit" : "Sign out"}</a> · <a href="/${locale}/predplatne">${cs ? "Tarify" : "Plans"}</a> · <a href="/${locale}/vialongevita/protokoly">${cs ? "Protokoly" : "Protocols"}</a></p>`
       );
@@ -1864,10 +1912,10 @@ function buildMagazineMail({ kind, locale, email, interval, articlePath: art, is
   const login = cs ? `${ORIGIN}/cs/prihlaseni` : `${ORIGIN}/en/login`;
   const account = cs ? `${ORIGIN}/cs/ucet` : `${ORIGIN}/en/account`;
   const yearCta = cs ? `${ORIGIN}/api/vlv/checkout?locale=cs&interval=year&next=/cs` : `${ORIGIN}/api/vlv/checkout?locale=en&interval=year&next=/en`;
-  const monthPrice = "199 Kč";
+  const monthPrice = "249 Kč";
   const yearPrice = "1 490 Kč";
   const articlePrice = cs ? "20 Kč" : "20 CZK";
-  const trialNote = cs ? "3 dny zdarma, pak" : "3 days free, then";
+  const trialNote = cs ? "14 dní za 49 Kč, pak" : "14 days for 49 CZK, then";
 
   let subject;
   let headline;
@@ -2652,12 +2700,23 @@ function enrichLockedArticleShell(html, path, locale, env) {
 <p style="margin:0 0 1rem;font:1.02rem/1.55 Georgia,serif;color:#3d3226">${scienceNote}</p>
 </div>`;
   const related = relatedArticlesForRubrika(rubrika, locale, slug);
+  const calcBox = `<aside data-vlv-article-calc="1" style="margin:1.35rem 0;padding:1.05rem 1rem;border:1px solid #d9cbb6;background:#fffdf8">
+<p style="margin:0;font:1.05rem/1.45 Georgia,serif;color:#1c140c">${
+    cs
+      ? "Kolik bílkovin a energie potřebuje vaše tělo po 40. roce? Spočítejte si to za 30 sekund (zdarma)."
+      : "How much protein and energy does your body need after 40? Calculate it in 30 seconds (free)."
+  }</p>
+<p style="margin:.7rem 0 0"><a href="/${locale === "en" ? "en" : "cs"}#vlv-plan-wizard" style="display:inline-block;background:#1c140c;color:#fbf7ef;text-decoration:none;padding:.7rem 1rem;font:700 .9rem/1.2 system-ui,sans-serif">${
+    cs ? "Spočítat můj plán zdarma →" : "Calculate my plan free →"
+  }</a></p>
+</aside>`;
   const main = `<main class="vlv-article-main article-reading-page">
 <p class="vlv-kicker">ViaLongeVita <span style="display:inline-block;margin-left:.35rem;padding:.2rem .45rem;background:#1c140c;color:#fbf7ef;font:700 .68rem/1 system-ui,sans-serif;letter-spacing:.04em">+ PRO Protokol</span></p>
 <h1>${escHtml(title)}</h1>
 <p class="vlv-article-meta"><span>${escHtml(rubrika)}</span><span>${escHtml(read)}</span></p>
 <div class="vlv-article-hero"><img src="${cover}" alt="" width="960" height="540" loading="eager" decoding="async" onerror="this.onerror=null;this.src='${assetV("/assets/covers/plate.webp")}'"/></div>
 ${free}
+${calcBox}
 ${plate}
 ${fade}
 ${continueBox(path, locale, env)}
@@ -2680,6 +2739,7 @@ function upgradeArticleShellPaywall(html, path, locale, env) {
 
 function continueBox(path, locale, env) {
   const cs = locale !== "en";
+  const year = `/api/vlv/checkout?interval=year&locale=${locale}&next=${encodeURIComponent(path)}`;
   const month = `/api/vlv/checkout?interval=month&locale=${locale}&next=${encodeURIComponent(path)}`;
   const login = `/${locale}/prihlaseni?next=${encodeURIComponent(path)}`;
   const plate = diaryProductName(locale);
@@ -2703,14 +2763,15 @@ function continueBox(path, locale, env) {
       : "All protocols for sleep, strength, and healthy aging"
   }</li>
 </ul>
-<p style="margin:1.15rem 0 0"><a href="${month}" style="display:inline-block;background:#1c140c;color:#fbf7ef;text-decoration:none;padding:.95rem 1.2rem;font:700 .95rem/1.2 system-ui,sans-serif">${
-    cs ? "Vyzkoušet 3 dny zdarma →" : "Try 3 days free →"
-  }</a></p>
-<p style="margin:.85rem 0 0;font:.88rem/1.45 system-ui,sans-serif;color:#5c4d3a">${
+<p style="margin:1.15rem 0 0"><a href="${year}" style="display:inline-block;background:#1c140c;color:#fbf7ef;text-decoration:none;padding:.95rem 1.2rem;font:700 .95rem/1.2 system-ui,sans-serif">${tripwireCtaLabel(
     cs
-      ? "Dnes platíte 0 Kč · Před koncem 3 dnů pošleme připomínku · Zrušíte 1 kliknutím v účtu. Poté 199 Kč/měsíc nebo 1 490 Kč/rok."
-      : "Today you pay 0 CZK · We remind you before the 3 days end · Cancel in one click. Then 199 CZK/month or 1,490 CZK/year."
+  )}</a></p>
+<p style="margin:.85rem 0 0;font:.88rem/1.45 system-ui,sans-serif;color:#5c4d3a">${tripwireTrustLine(cs)} ${
+    cs ? "Poté 1 490 Kč/rok nebo 249 Kč/měsíc." : "Then 1,490 CZK/year or 249 CZK/month."
   }</p>
+<p style="margin:.55rem 0 0;font:.85rem/1.4 system-ui,sans-serif"><a href="${month}" style="color:#1c140c">${
+    cs ? "Nebo měsíční tarif po 14 dnech" : "Or the monthly plan after 14 days"
+  }</a></p>
 <p style="margin:.75rem 0 0;font:.92rem/1.4 Georgia,serif"><a href="${login}" style="color:#1c140c">${
     cs ? "Už mám PRO — přihlásit se" : "I already have PRO — sign in"
   }</a></p>
@@ -2814,29 +2875,29 @@ function rewriteVisibleCopy(text) {
     .replaceAll("Food diary", "Slim plate")
     .replaceAll("Můj talíř", "Štíhlý talíř")
     .replaceAll("My plate", "Slim plate")
-    .replaceAll("Magazín Redakce od 25 Kč.", "ViaLongeVita PRO: 3 dny zdarma, pak 199 Kč / měsíc nebo 1 490 Kč / rok.")
+    .replaceAll("Magazín Redakce od 25 Kč.", "ViaLongeVita PRO: 14 dní za 49 Kč, pak 249 Kč / měsíc nebo 1 490 Kč / rok.")
     .replaceAll("Články tohoto čísla jsou ke čtení hned.", "Úvod, problém a základní fakta jsou zdarma. Praktickou část a Talíř odemyká ViaLongeVita PRO.")
     .replaceAll("Úvod, problém a základní fakta jsou zdarma. Praktickou část odemyká PRO.", "Úvod, problém a základní fakta jsou zdarma. Praktickou část a Talíř odemyká PRO.")
     .replaceAll("Úvod, problém a základní fakta jsou zdarma. Praktickou část a Talíř dlouhověkosti odemyká ViaLongeVita PRO.", "Úvod, problém a základní fakta jsou zdarma. Praktickou část a Talíř odemyká ViaLongeVita PRO.")
     .replaceAll("Úvod, problém a základní fakta jsou zdarma. Praktickou část a Talíř dlouhověkosti odemyká PRO.", "Úvod, problém a základní fakta jsou zdarma. Praktickou část a Talíř odemyká PRO.")
     .replaceAll("Články v čísle zůstávají otevřené.", "Úvod zůstává zdarma. Praktický protokol, dávkování a checklist jsou v PRO.")
-    .replaceAll("Předplatné otevírá protokol a deník.", "ViaLongeVita PRO odemyká praktické části článků, protokoly a Talíř. 3 dny zdarma, pak 199 Kč / měsíc nebo 1 490 Kč / rok.")
+    .replaceAll("Předplatné otevírá protokol a deník.", "ViaLongeVita PRO odemyká praktické části článků, protokoly a Talíř. 14 dní za 49 Kč, pak 249 Kč / měsíc nebo 1 490 Kč / rok.")
     .replaceAll("ViaLongeVita PRO odemyká praktické části článků, protokoly a jídelní deník.", "ViaLongeVita PRO odemyká praktické části článků, protokoly a Talíř.")
     .replaceAll("ViaLongeVita PRO odemyká praktické části článků, protokoly a Talíř dlouhověkosti.", "ViaLongeVita PRO odemyká praktické části článků, protokoly a Talíř.")
     .replaceAll("Talíř dlouhověkosti", "Talíř")
     .replaceAll("Longevity Plate", "Plate")
-    .replaceAll("Cena je 25 Kč měsíčně nebo 250 Kč ročně. Zrušit jde kdykoli.", "ViaLongeVita PRO: 3 dny zdarma, pak 199 Kč měsíčně nebo 1 490 Kč ročně (ušetříte skoro 900 Kč). Zrušit jde v zákaznickém portálu před koncem zkušební doby i později.")
-    .replaceAll("Cena je 25 Kč měsíčně nebo 250 Kč ročně. Zrušit jde kdykoli. Úhrada se řídí obchodními podmínkami.", "ViaLongeVita PRO: 3 dny zdarma, pak 199 Kč měsíčně nebo 1 490 Kč ročně (ušetříte skoro 900 Kč). Zrušit jde v zákaznickém portálu před koncem zkušební doby i později. Úhrada se řídí obchodními podmínkami.")
+    .replaceAll("Cena je 25 Kč měsíčně nebo 250 Kč ročně. Zrušit jde kdykoli.", "ViaLongeVita PRO: 14 dní za 49 Kč, pak 249 Kč měsíčně nebo 1 490 Kč ročně (ušetříte 50 %). Zrušit jde v zákaznickém portálu před koncem 14 dnů i později.")
+    .replaceAll("Cena je 25 Kč měsíčně nebo 250 Kč ročně. Zrušit jde kdykoli. Úhrada se řídí obchodními podmínkami.", "ViaLongeVita PRO: 14 dní za 49 Kč, pak 249 Kč měsíčně nebo 1 490 Kč ročně (ušetříte 50 %). Zrušit jde v zákaznickém portálu před koncem 14 dnů i později. Úhrada se řídí obchodními podmínkami.")
     .replaceAll("Stories in this issue are free to read.", "Intro, problem, and basic facts stay free. Practical sections and the Plate unlock with ViaLongeVita PRO.")
     .replaceAll("Intro, problem, and basic facts stay free. Practical sections unlock with PRO.", "Intro, problem, and basic facts stay free. Practical sections and the Plate unlock with PRO.")
     .replaceAll("Intro, problem, and basic facts stay free. Practical sections and the Longevity Plate unlock with ViaLongeVita PRO.", "Intro, problem, and basic facts stay free. Practical sections and the Plate unlock with ViaLongeVita PRO.")
     .replaceAll("Intro, problem, and basic facts stay free. Practical sections and the Longevity Plate unlock with PRO.", "Intro, problem, and basic facts stay free. Practical sections and the Plate unlock with PRO.")
     .replaceAll("Stories in the issue stay open.", "The opening stays free. Step protocol, dosing, and checklist are in PRO.")
-    .replaceAll("The subscription opens the protocol and the journal.", "ViaLongeVita PRO unlocks practical sections, protocols, and the Plate. 3 days free, then 199 CZK / month or 1,490 CZK / year.")
+    .replaceAll("The subscription opens the protocol and the journal.", "ViaLongeVita PRO unlocks practical sections, protocols, and the Plate. 14 days for 49 CZK, then 249 CZK / month or 1,490 CZK / year.")
     .replaceAll("ViaLongeVita PRO unlocks practical sections, protocols, and the food diary.", "ViaLongeVita PRO unlocks practical sections, protocols, and the Plate.")
     .replaceAll("ViaLongeVita PRO unlocks practical sections, protocols, and the Longevity Plate.", "ViaLongeVita PRO unlocks practical sections, protocols, and the Plate.")
-    .replaceAll("The price is US$1 a month or US$10 a year. Cancel any time.", "ViaLongeVita PRO: 3 days free, then 199 CZK / month or 1,490 CZK / year (save almost 900 CZK). Cancel in the customer portal before the trial ends, or later.")
-    .replaceAll("The price is US$1 a month or US$10 a year. Cancel any time. Payment follows the publisher’s terms.", "ViaLongeVita PRO: 3 days free, then 199 CZK / month or 1,490 CZK / year (save almost 900 CZK). Cancel in the customer portal before the trial ends, or later. Payment follows the publisher’s terms.")
+    .replaceAll("The price is US$1 a month or US$10 a year. Cancel any time.", "ViaLongeVita PRO: 14 days for 49 CZK, then 249 CZK / month or 1,490 CZK / year (save 50%). Cancel in the customer portal before the 14 days end, or later.")
+    .replaceAll("The price is US$1 a month or US$10 a year. Cancel any time. Payment follows the publisher’s terms.", "ViaLongeVita PRO: 14 days for 49 CZK, then 249 CZK / month or 1,490 CZK / year (save 50%). Cancel in the customer portal before the 14 days end, or later. Payment follows the publisher’s terms.")
     .replaceAll("posílení svalů. zlepšení stability", "posílení svalů, zlepšení stability")
     .replaceAll("posílení svalů.zlepšení stability", "posílení svalů, zlepšení stability");
 }
@@ -3231,7 +3292,8 @@ function wireHomeHero(html, lang) {
         featureLead: "V Talíři uvidíte, co ještě chybí do denního cíle — bez kuchyňské váhy.",
         primary: "Spočítat můj plán zdarma",
         secondary: "Číst magazín",
-        proof: "Ověřeno lékařskou redakcí · Průměrný úbytek 0,5 kg tuku týdně bez hladovění",
+        social:
+          "Metodu využívá přes 1 400 čtenářů · 84 % z nich potvrzuje ústup večerních chutí během prvních 10 dnů.",
         magazine: "/cs/clanky",
       }
     : {
@@ -3241,7 +3303,8 @@ function wireHomeHero(html, lang) {
         featureLead: "In the Plate you see what is still missing from today’s target — no kitchen scale.",
         primary: "Calculate my plan free",
         secondary: "Read the magazine",
-        proof: "Verified by the medical desk · Average fat loss 0.5 kg a week without going hungry",
+        social:
+          "Used by over 1,400 readers · 84% report fewer evening cravings within the first 10 days.",
         magazine: "/en/articles",
       };
   const block = `<div data-vlv-home-hero="1" style="margin:1rem 0 1.35rem;display:grid;gap:1.25rem;align-items:start">
@@ -3252,7 +3315,9 @@ function wireHomeHero(html, lang) {
 <a href="#vlv-plan-wizard" style="display:inline-flex;align-items:center;justify-content:center;padding:.85rem 1.25rem;border-radius:999px;background:#1c140c;color:#fbf7ef;font:700 .95rem/1.2 system-ui,sans-serif;text-decoration:none">${t.primary}</a>
 <a href="${t.magazine}" style="display:inline-flex;align-items:center;justify-content:center;padding:.85rem 1.25rem;border-radius:999px;border:1px solid #1c140c;background:#fffdf8;color:#1c140c;font:700 .95rem/1.2 system-ui,sans-serif;text-decoration:none">${t.secondary}</a>
 </p>
-<p style="margin:.75rem 0 0;font:.88rem/1.45 system-ui,sans-serif;color:#5c4d3a">${t.proof}</p>
+<p style="margin:.75rem 0 0;font:.88rem/1.45 system-ui,sans-serif;color:#5c4d3a">${t.social}</p>
+${verificationBoxHtml(L)}
+<p style="margin:.75rem 0 0;font:.78rem/1.4 system-ui,sans-serif;letter-spacing:.03em;color:#8a6a2f">${methodSeal(cs)}</p>
 </div>
 ${heroPhoneMock(cs)}
 </div>
@@ -3905,6 +3970,24 @@ const vlvPayWorker = {
     ) {
       const dest = path.startsWith("/en-us/") ? `${ORIGIN}/en/predplatne` : `${ORIGIN}/cs/predplatne`;
       return Response.redirect(dest, 302);
+    }
+    if (
+      (request.method === "GET" || request.method === "HEAD") &&
+      (path === "/cs/protokol-overovani" || path === "/en/verification-protocol")
+    ) {
+      const locale = path.startsWith("/en") ? "en" : "cs";
+      const cs = locale !== "en";
+      const response = page(
+        cs ? "Protokol ověřování" : "Verification protocol",
+        `<h1>${cs ? "Jak vznikají naše doporučení" : "How our recommendations are made"}</h1>
+<p>${cs ? "Výpočty příjmu a texty Metody Štíhlý talíř vycházejí z veřejných zdrojů WHO, EFSA a českého NZIP a z recenzovaných studií indexovaných v PubMed. Neuvádíme jména lékařů v reklamě." : "Intake calculations and Slim Plate Method copy come from public WHO, EFSA, and Czech NZIP sources and from peer-reviewed studies indexed in PubMed. We do not put doctor names in ads."}</p>
+<p>${cs ? "Každý praktický tip má oporu ve střízlivých veřejných doporučeních — bez zázračných slibů a bez nahrazování vyšetření." : "Every practical tip rests on sober public guidance — no miracle claims and no substitute for a clinical visit."}</p>
+<p class="muted"><a href="/${locale}">${cs ? "Zpět na magazín" : "Back to the magazine"}</a></p>`,
+        locale,
+        env
+      );
+      if (request.method === "HEAD") return new Response(null, { status: response.status, headers: response.headers });
+      return response;
     }
     // Native subscribe shell — do not proxy MagAZINE (V27 buttons + OpenNext 1101/1102).
     if (

@@ -66,7 +66,7 @@ export function computePlan(state) {
   };
 }
 
-const ASSET_V = "20261216";
+const ASSET_V = "20261218";
 
 function img(src, alt) {
   const base = src.startsWith("https://") ? src : `https://vialongevita.com${src}`;
@@ -85,12 +85,13 @@ function escAttr(value) {
 function meal(id, photo, alt, title, detail, grams, kcal, protein, fiber, labels) {
   const pW = Math.min(100, Math.round((protein / 140) * 100));
   const fW = Math.min(100, Math.round((fiber / 30) * 100));
-  return `<article class="vlv-talir-meal" data-meal="${id}" data-meal-title="${escAttr(title)}" data-meal-kcal="${escAttr(kcal)}" data-meal-protein="${escAttr(protein)}" data-meal-detail="${escAttr(detail)}" tabindex="0" role="listitem">
+  const kj = Math.round(Number(kcal) * 4.184);
+  return `<article class="vlv-talir-meal" data-meal="${id}" data-meal-title="${escAttr(title)}" data-meal-kcal="${escAttr(kcal)}" data-meal-kj="${escAttr(kj)}" data-meal-protein="${escAttr(protein)}" data-meal-detail="${escAttr(detail)}" tabindex="0" role="listitem">
 ${img(photo, alt)}
 <div class="body">
 <strong>${title}</strong>
 <span>${detail}</span>
-<span class="vlv-talir-meta">${grams}&nbsp;g · ${kcal}&nbsp;kcal</span>
+<span class="vlv-talir-meta">${grams}&nbsp;g · <span data-energy-kcal>${kcal}&nbsp;kcal</span><span data-energy-kj hidden>${kj}&nbsp;kJ</span></span>
 <div class="vlv-talir-meters" aria-label="${labels}">
 <div class="meter"><i style="width:${pW}%"></i><em>${labels.split(" · ")[0]} ${protein}&nbsp;g</em></div>
 <div class="meter fiber"><i style="width:${fW}%"></i><em>${labels.split(" · ")[1]} ${fiber}&nbsp;g</em></div>
@@ -178,7 +179,7 @@ function copyFor(cs) {
       man: "Muž",
       pitchFTitle: "Pro ženy (40+)",
       pitchF:
-        "Zastav zpomalování metabolismu, zbav se odpolední únavy a chutí na sladké. Hubni 0,5 kg týdně bez hladovění a ztráty pevnosti.",
+        "Podpořte přirozený výdej energie po čtyřicítce bez hladovění, zbavte se odpolední únavy a chutí na sladké. Hubněte asi 0,5 kg týdně bez ztráty pevnosti.",
       pitchMTitle: "Pro muže (40+)",
       pitchM:
         "Shoď břicho a udrž si sílu, i když obědváš v restauraci. Žádné extrémní diety — běžná jídla s jasným plánem pro energii a zdravé srdce.",
@@ -220,13 +221,17 @@ function copyFor(cs) {
       paceGainNeedHigher:
         "Cílová váha není nad současnou. Pro svaly ji zvedněte. Plán zatím přidává energii, asi {p} kg týdně.",
       paceKeep: "Držíte váhu a energii u svého běžného dne — bez drastických omezení.",
-      unlockTitle: "Uložit plán a odemknout Talíř",
+      unlockTitle: "Odemknout Talíř na 14 dní",
       unlockLead:
-        "3 dny zdarma v aplikaci ViaLongeVita (Talíř + Deník + Osobní průvodce a kontrola cukrů a tuků). Pak předvolený roční tarif 1 490 Kč, nebo 199 Kč/měsíc. Plná databáze českých porcí, večerní doporučení a protokoly dlouhověkosti jsou v PRO.",
-      save: "Uložit plán a vyzkoušet 3 dny zdarma →",
+        "14 dní plného ViaLongeVita PRO za 49 Kč (Talíř + Deník + Osobní průvodce a kontrola cukrů a tuků). Pak předvolený roční tarif 1 490 Kč, nebo 249 Kč/měsíc.",
+      save: "Odemknout můj plán na 14 dní za 49 Kč →",
       guideTitle: "Osobní průvodce ViaLongeVita",
       guideLead: "Krátká ukázka Metody Štíhlý talíř — zdarma. Vyberte, co vás teď nejvíc zajímá.",
-      guideCta: "Spustit můj osobní plán (3 dny zdarma) →",
+      guideCta: "Odemknout můj plán na 14 dní za 49 Kč →",
+      proteinGap:
+        "Váš osobní cíl je {p} g bílkovin denně. Běžným českým jídelníčkem přijmete jen kolem 75 g. Právě tato mezera {g} g způsobuje odpolední únavu, ztrátu svalů a večerní chutě. Odemkněte si vizuální databázi českých jídel, která tento rozdíl srovná za 10 sekund denně — na 14 dní za 49 Kč.",
+      energyToggleKcal: "kcal",
+      energyToggleKj: "kJ",
       guide: [
         [
           "belly",
@@ -255,7 +260,7 @@ function copyFor(cs) {
           "/assets/covers/yogurt.jpg",
           "Svačina",
           "Svačina",
-          "Řecký jogurt s borůvkami a vlašskými ořechy (200 g · 210 kcal, Bílkovina 16 g, Vláknina 4 g)",
+          "Řecký jogurt s borůvkami a vlašskými ořechy (200 g · 210 kcal / 879 kJ · Bílkovina 16 g · Vláknina 4 g)",
           "200",
           "210",
           16,
@@ -383,13 +388,17 @@ function copyFor(cs) {
     paceGainNeedHigher:
       "Target weight is not above your current weight. Raise it to build muscle. The plan still adds energy, about {p} kg a week.",
     paceKeep: "You hold weight and energy for a normal day — no harsh cuts.",
-    unlockTitle: "Save the plan and unlock the Plate",
+    unlockTitle: "Unlock the Plate for 14 days",
     unlockLead:
-      "3 days free in the ViaLongeVita app (Plate + Journal + Personal guide and sugar and fat control). Then the preselected yearly plan at 1,490 CZK, or 199 CZK/month. The full Czech portion database, evening tip, and longevity protocols stay in PRO.",
-    save: "Save plan and try 3 days free →",
+      "14 days of full ViaLongeVita PRO for 49 CZK (Plate + Journal + Personal guide and sugar and fat control). Then the preselected yearly plan at 1,490 CZK, or 249 CZK/month.",
+    save: "Unlock my plan for 14 days at 49 CZK →",
     guideTitle: "ViaLongeVita personal guide",
     guideLead: "A short free demo of the Slim Plate Method. Pick what matters most right now.",
-    guideCta: "Start my personal plan (3 days free) →",
+    guideCta: "Unlock my plan for 14 days at 49 CZK →",
+    proteinGap:
+      "Your personal target is {p} g of protein a day. A typical Czech diet only delivers about 75 g. That {g} g gap drives afternoon fatigue, muscle loss, and evening cravings. Unlock the visual Czech meal database that closes the gap in 10 seconds a day — 14 days for 49 CZK.",
+    energyToggleKcal: "kcal",
+    energyToggleKj: "kJ",
     guide: [
       [
         "belly",
@@ -418,7 +427,7 @@ function copyFor(cs) {
         "/assets/covers/yogurt.jpg",
         "Snack",
         "Snack",
-        "Greek yogurt with blueberries and walnuts (200 g · 210 kcal, protein 16 g, fiber 4 g)",
+        "Greek yogurt with blueberries and walnuts (200 g · 210 kcal / 879 kJ · protein 16 g · fiber 4 g)",
         "200",
         "210",
         16,
@@ -460,6 +469,9 @@ function planWizardScript(cs, diary) {
     cheerPaceKeep: t.cheerPaceKeep,
     cheerPaceGain: t.cheerPaceGain,
     cheerPaceSlow: t.cheerPaceSlow,
+    proteinGap: t.proteinGap,
+    energyToggleKcal: t.energyToggleKcal || "kcal",
+    energyToggleKj: t.energyToggleKj || "kJ",
   };
   return `<script>
 (function(){
@@ -469,6 +481,21 @@ function planWizardScript(cs, diary) {
   var diary=${JSON.stringify(diary)};
   var cs=${cs ? "true" : "false"};
   var T=${JSON.stringify(text)};
+  var energyUnit=(function(){try{return localStorage.getItem('vlvEnergyUnit')||'kcal';}catch(e){return 'kcal';}})();
+  function setEnergyUnit(u){
+    energyUnit=u==='kj'?'kj':'kcal';
+    try{localStorage.setItem('vlvEnergyUnit',energyUnit);}catch(e){}
+    document.querySelectorAll('[data-energy-kcal]').forEach(function(el){ el.hidden=energyUnit!=='kcal'; });
+    document.querySelectorAll('[data-energy-kj]').forEach(function(el){ el.hidden=energyUnit!=='kj'; });
+    root.querySelectorAll('[data-energy-unit]').forEach(function(btn){
+      btn.classList.toggle('is-on', btn.getAttribute('data-energy-unit')===energyUnit);
+    });
+  }
+  function energyLabel(kcal){
+    var n=Number(kcal)||0;
+    if(energyUnit==='kj') return Math.round(n*4.184)+' kJ';
+    return n+' kcal';
+  }
   var compute=function(state){
     function clamp(n,a,b){return Math.min(b,Math.max(a,n));}
     var sex=state.sex==='m'?'m':'f';
@@ -514,9 +541,11 @@ function planWizardScript(cs, diary) {
   var box=document.getElementById('vlv-talir-result');
   function showMeal(btn){
     if(!box) return;
+    var kcal=btn.getAttribute('data-meal-kcal')||'';
     var line=T.mealTap
       .replace('{title}', btn.getAttribute('data-meal-title')||'')
-      .replace('{kcal}', btn.getAttribute('data-meal-kcal')||'')
+      .replace('{kcal} kcal', energyLabel(kcal))
+      .replace('{kcal}', energyLabel(kcal))
       .replace('{protein}', btn.getAttribute('data-meal-protein')||'')
       .replace('{detail}', btn.getAttribute('data-meal-detail')||'');
     box.className='vlv-talir-result is-on';
@@ -600,11 +629,22 @@ function planWizardScript(cs, diary) {
     var paceEl=root.querySelector('[data-plan-pace]');
     var cta=root.querySelector('[data-plan-cta]');
     if(macros){
+      var kj=Math.round(r.kcal*4.184);
       macros.innerHTML=
-        '<div class="vlv-plan-macro is-hero"><b>'+r.kcal+'</b><span>'+T.kcal+'</span></div>'+
+        '<div class="vlv-plan-macro is-hero"><b data-energy-kcal>'+r.kcal+'</b><b data-energy-kj '+(energyUnit==='kj'?'':'hidden')+'>'+kj+'</b><span data-energy-kcal>'+T.kcal+'</span><span data-energy-kj '+(energyUnit==='kj'?'':'hidden')+'>kJ '+ (cs?'denně':'/ day') +'</span></div>'+
         '<div class="vlv-plan-macro is-hero"><b>'+r.protein+' g</b><span>'+T.protein+'</span></div>'+
         '<div class="vlv-plan-macro"><b>'+r.sugar+'</b><span>'+T.sugar+'</span></div>'+
         '<div class="vlv-plan-macro"><b>'+r.fat+'</b><span>'+T.fatLabel+'</span></div>';
+      if(energyUnit==='kj'){
+        macros.querySelectorAll('[data-energy-kcal]').forEach(function(el){ el.hidden=true; });
+        macros.querySelectorAll('[data-energy-kj]').forEach(function(el){ el.hidden=false; });
+      }
+    }
+    var gapEl=root.querySelector('[data-plan-protein-gap]');
+    if(gapEl && T.proteinGap){
+      var gap=Math.max(0, Number(r.protein)-75);
+      gapEl.innerHTML='<p style="margin:0">'+T.proteinGap.replace('{p}', String(r.protein)).replace('{g}', String(gap))+'</p>';
+      gapEl.hidden=false;
     }
     if(sugarEl){
       // Plan sugar is the healthy daily guide — green OK. Soft tip only if a meal push goes over.
@@ -647,32 +687,15 @@ function planWizardScript(cs, diary) {
       else paceEl.textContent=T.paceKeep;
     }
     if(cta){
-      var q=new URLSearchParams({
-        goal: state.goal,
-        sex: state.sex,
-        age: String(r.age),
-        birthYear: String(r.birthYear),
-        height: String(Math.round(r.height)),
-        weight: String(Math.round(r.weight*10)/10),
-        target: String(Math.round(r.target*10)/10),
-        activity: state.activity,
-        kcal: String(r.kcal),
-        protein: String(r.protein),
-        fat: String(r.fat),
-        carbs: String(r.carbs),
-        fiber: String(r.fiber),
-        sugar: String(r.sugar),
-        weeks: r.weeks!=null?String(r.weeks):'',
-        trial: '1',
-        openCheckout: '1',
-        source: 'magazine'
-      });
-      var base=String(diary||'').split('?')[0];
-      while(base.charAt(base.length-1)==='/') base=base.slice(0,-1);
-      cta.href=base+'/?'+q.toString();
+      var loc=cs?'cs':'en';
+      cta.href='/api/vlv/checkout?locale='+loc+'&interval=year&next=/'+loc;
       document.querySelectorAll('[data-guide-cta]').forEach(function(a){ a.href=cta.href; });
     }
   }
+  root.querySelectorAll('[data-energy-unit]').forEach(function(btn){
+    btn.addEventListener('click', function(){ setEnergyUnit(btn.getAttribute('data-energy-unit')||'kcal'); });
+  });
+  setEnergyUnit(energyUnit);
   syncPitch();
   var next1=root.querySelector('[data-plan-next="1"]');
   var next2=root.querySelector('[data-plan-next="2"]');
@@ -907,7 +930,12 @@ ${BOX_CSS}
 </div>
 <div class="vlv-plan-step" data-step="3">
 <p style="margin:0;font:700 .95rem/1.3 Georgia,serif">${t.result}</p>
+<div class="vlv-plan-chips" role="group" aria-label="kcal / kJ" style="margin:.55rem 0 .75rem">
+<button type="button" class="vlv-plan-chip is-on" data-energy-unit="kcal">${t.energyToggleKcal || "kcal"}</button>
+<button type="button" class="vlv-plan-chip" data-energy-unit="kj">${t.energyToggleKj || "kJ"}</button>
+</div>
 <div class="vlv-plan-macros" data-plan-macros></div>
+<div class="vlv-plan-protein-gap" data-plan-protein-gap hidden style="margin:.85rem 0 0;padding:.9rem 1rem;border-left:3px solid #8a6a2f;background:#f3ecdf;font:.95rem/1.5 Georgia,serif;color:#1c140c"></div>
 <div class="vlv-plan-sugar" data-plan-sugar></div>
 <div class="vlv-plan-fat" data-plan-fat></div>
 <div class="vlv-plan-cheer-list" data-plan-cheer></div>

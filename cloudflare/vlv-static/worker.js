@@ -35,7 +35,7 @@ function vlvHeader(lang, env) {
     L === "en"
       ? [
           ["Magazine", `${origin}/en/vialongevita`],
-          ["Longevity guide", `${origin}/en/vialongevita/protokoly`],
+          ["Home exercise & protocols", `${origin}/en/vialongevita/protokoly`],
           ["Quizzes", `${origin}/en/vialongevita/salon`],
           ["Market", `${origin}/en/partners`],
           ["Advertise", `${origin}/en/inzerce`],
@@ -45,7 +45,7 @@ function vlvHeader(lang, env) {
         ]
       : [
           ["Magazín", `${origin}/cs/vialongevita`],
-          ["Návod na dlouhověkost", `${origin}/cs/vialongevita/protokoly`],
+          ["Domácí cvičení a protokoly", `${origin}/cs/vialongevita/protokoly`],
           ["Kvízy", `${origin}/cs/vialongevita/salon`],
           ["Tržiště", `${origin}/cs/partneri`],
           ["Inzerce", `${origin}/cs/inzerce`],
