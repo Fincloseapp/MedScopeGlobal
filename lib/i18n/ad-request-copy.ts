@@ -43,8 +43,8 @@ const PACK: Record<ChromePack, AdRequestCopy> = {
     metaDescription: "Objednávka reklamy s automatickým naceněním a GDPR souhlasem.",
     eyebrow: "Formulář",
     title: "Objednávka reklamy",
-    lead: "Po odeslání obdržíte potvrzení na info@medscopeglobal.com. Po schválení administrátorem dostanete platební odkaz Stripe.",
-    thanks: "Děkujeme. Žádost byla odeslána na info@medscopeglobal.com. Po schválení obdržíte platební odkaz.",
+    lead: "Po odeslání obdržíte potvrzení na info@vialongevita.com. Po schválení administrátorem dostanete platební odkaz Stripe.",
+    thanks: "Děkujeme. Žádost byla odeslána na info@vialongevita.com. Po schválení obdržíte platební odkaz.",
     company: "Název firmy",
     contact: "Kontaktní osoba",
     ico: "IČO",
@@ -190,8 +190,8 @@ const PACK: Record<ChromePack, AdRequestCopy> = {
     metaDescription: "Ad order with an automatic quote and privacy consent.",
     eyebrow: "Form",
     title: "Advertising request",
-    lead: "After you send it, you get a confirmation at info@medscopeglobal.com. After approval you receive the Stripe payment link.",
-    thanks: "Thank you. The request was sent to info@medscopeglobal.com. After approval you will get the payment link.",
+    lead: "After you send it, you get a confirmation at info@vialongevita.com. After approval you receive the Stripe payment link.",
+    thanks: "Thank you. The request was sent to info@vialongevita.com. After approval you will get the payment link.",
     company: "Company name",
     contact: "Contact person",
     ico: "Company ID",
@@ -384,7 +384,44 @@ const PACK: Record<ChromePack, AdRequestCopy> = {
 };
 
 export function getAdRequestCopy(locale?: string | null): AdRequestCopy {
-  const base = PACK[chromePack(locale)];
+  const packKey = chromePack(locale);
+  const base = PACK[packKey] ?? PACK.cs ?? PACK.en;
+  if (!base) {
+    // Absolute last resort — never throw TypeError on missing pack fields.
+    return {
+      metaTitle: "Advertising form",
+      metaDescription: "Advertising inquiry",
+      eyebrow: "Form",
+      title: "Advertising request",
+      lead: "Send your inquiry to info@vialongevita.com.",
+      thanks: "Thank you. Your inquiry was received.",
+      company: "Company",
+      contact: "Contact",
+      ico: "Company ID",
+      dic: "VAT ID",
+      email: "Email",
+      phone: "Phone",
+      type: "Format",
+      position: "Placement",
+      newsletterPosition: "Newsletter placement",
+      duration: "Duration",
+      targetUrl: "URL",
+      bannerUrl: "Banner URL",
+      adText: "Ad text",
+      includeNewsletter: "Include newsletter",
+      quote: "Quote:",
+      gdpr: "I agree to",
+      terms: "I agree to the",
+      termsLink: "terms",
+      error: "Sending failed.",
+      submit: "Send",
+      sending: "Sending…",
+      types: {},
+      positions: {},
+      newsletterSlots: {},
+      durations: {},
+    };
+  }
   const primary = primaryArticleLocale(normalizeLocale(locale ?? "cs"));
   const edition = primary === "cs" ? undefined : adRequestEdition(primary);
   if (!edition) return base;
@@ -392,7 +429,15 @@ export function getAdRequestCopy(locale?: string | null): AdRequestCopy {
   return {
     ...base,
     ...rest,
-    types: { ...base.types, ...Object.fromEntries(Object.entries(types ?? {}).filter((entry): entry is [string, string] => Boolean(entry[1]))) },
-    durations: { ...base.durations, ...Object.fromEntries(Object.entries(durations ?? {}).filter((entry): entry is [string, string] => Boolean(entry[1]))) },
+    types: {
+      ...(base.types || {}),
+      ...Object.fromEntries(Object.entries(types ?? {}).filter((entry): entry is [string, string] => Boolean(entry[1]))),
+    },
+    positions: { ...(base.positions || {}) },
+    newsletterSlots: { ...(base.newsletterSlots || {}) },
+    durations: {
+      ...(base.durations || {}),
+      ...Object.fromEntries(Object.entries(durations ?? {}).filter((entry): entry is [string, string] => Boolean(entry[1]))),
+    },
   };
 }
