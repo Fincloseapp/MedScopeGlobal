@@ -265,7 +265,7 @@ const PLANS = {
       currency: "czk",
       mode: "subscription",
       interval: "month",
-      name: "ViaLongeVita PRO měsíčně",
+      name: "Členství ViaLongeVita PRO (měsíční)",
       product: "public-month",
       maxAge: MONTH_MAX_AGE,
       trialDays: TRIAL_DAYS,
@@ -275,7 +275,7 @@ const PLANS = {
       currency: "czk",
       mode: "subscription",
       interval: "year",
-      name: "ViaLongeVita PRO ročně",
+      name: "Členství ViaLongeVita PRO (roční)",
       product: "public-year",
       maxAge: YEAR_MAX_AGE,
       trialDays: TRIAL_DAYS,
@@ -294,7 +294,7 @@ const PLANS = {
       currency: "czk",
       mode: "subscription",
       interval: "month",
-      name: "ViaLongeVita PRO monthly",
+      name: "ViaLongeVita PRO membership (monthly)",
       product: "public-month",
       maxAge: MONTH_MAX_AGE,
       trialDays: TRIAL_DAYS,
@@ -304,7 +304,7 @@ const PLANS = {
       currency: "czk",
       mode: "subscription",
       interval: "year",
-      name: "ViaLongeVita PRO yearly",
+      name: "ViaLongeVita PRO membership (yearly)",
       product: "public-year",
       maxAge: YEAR_MAX_AGE,
       trialDays: TRIAL_DAYS,
@@ -1271,7 +1271,9 @@ async function checkout(request, env) {
     body.set("line_items[1][price_data][unit_amount]", String(TRIPWIRE_AMOUNT));
     body.set(
       "line_items[1][price_data][product_data][name]",
-      locale === "en" ? "ViaLongeVita PRO — 14 days access" : "ViaLongeVita PRO — 14 dní přístupu"
+      locale === "en"
+        ? "ViaLongeVita PRO — 14-day trial access (Slim Plate Method)"
+        : "ViaLongeVita PRO — 14denní zkušební přístup (Metoda Štíhlý talíř)"
     );
     body.set("metadata[tripwire_czk]", "49");
   }
