@@ -4159,18 +4159,18 @@ const vlvPayWorker = {
   },
 
   async scheduled(event, env) {
-    const cron = String(event?.cron || "");
+    // Workers Free: one cron slot on this worker. Daily 07:00 UTC covers
+    // retention day 3/7/11, Monday PRO tip, and the 1st-of-month magazine blast
+    // (replaces separate 15 7 1 * * and 30 6 * * 1 schedules).
     try {
-      if (cron === "0 7 * * *") {
-        await runRetentionDayCron(env);
-        return;
-      }
-      if (cron === "30 6 * * 1") {
+      await runRetentionDayCron(env);
+      const now = new Date(event?.scheduledTime || Date.now());
+      if (now.getUTCDay() === 1) {
         await runRetentionMondayCron(env);
-        return;
       }
-      // Existing monthly magazine blast (15 7 1 * *).
-      await dispatchReadyIssues(env);
+      if (now.getUTCDate() === 1) {
+        await dispatchReadyIssues(env);
+      }
     } catch {
       /* free cron must never throw the isolate */
     }
