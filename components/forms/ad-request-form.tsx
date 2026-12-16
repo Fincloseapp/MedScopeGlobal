@@ -114,10 +114,10 @@ export function AdRequestForm({ locale = "cs" }: { locale?: string }) {
     );
   }
 
-  const types = copy?.types || {};
-  const positions = copy?.positions || {};
-  const newsletterSlots = copy?.newsletterSlots || {};
-  const durations = copy?.durations || {};
+  const typeLabels: Record<string, string> = { ...(copy?.types ?? {}) };
+  const positionLabels: Record<string, string> = { ...(copy?.positions ?? {}) };
+  const newsletterLabels: Record<string, string> = { ...(copy?.newsletterSlots ?? {}) };
+  const durationLabels: Record<string, string> = { ...(copy?.durations ?? {}) };
 
   return (
     <form onSubmit={onSubmit} className="space-y-5 rounded-2xl border border-[#cfe1f3] bg-white p-6">
@@ -153,9 +153,9 @@ export function AdRequestForm({ locale = "cs" }: { locale?: string }) {
             value={form.type}
             onChange={(e) => setForm({ ...form, type: e.target.value })}
           >
-            {(AD_TYPES || []).map((t) => (
-              <option key={t.id} value={t.id}>
-                {types[t.id] ?? t.label ?? t.id}
+            {AD_TYPES.map((entry) => (
+              <option key={entry.id} value={entry.id}>
+                {typeLabels[entry.id] || entry.label}
               </option>
             ))}
           </select>
@@ -168,7 +168,7 @@ export function AdRequestForm({ locale = "cs" }: { locale?: string }) {
           >
             {POSITION_IDS.map((id) => (
               <option key={id} value={id}>
-                {positions[id] ?? id}
+                {positionLabels[id] || id}
               </option>
             ))}
           </select>
@@ -180,9 +180,9 @@ export function AdRequestForm({ locale = "cs" }: { locale?: string }) {
             onChange={(e) => setForm({ ...form, position_newsletter: e.target.value })}
           >
             <option value="">—</option>
-            {(NEWSLETTER_POSITIONS || []).map((p) => (
-              <option key={p.id} value={p.id}>
-                {newsletterSlots[p.id] ?? p.label ?? p.id}
+            {NEWSLETTER_POSITIONS.map((entry) => (
+              <option key={entry.id} value={entry.id}>
+                {newsletterLabels[entry.id] || entry.label}
               </option>
             ))}
           </select>
@@ -195,7 +195,7 @@ export function AdRequestForm({ locale = "cs" }: { locale?: string }) {
           >
             {DURATION_IDS.map((id) => (
               <option key={id} value={id}>
-                {durations[id] ?? id}
+                {durationLabels[id] || id}
               </option>
             ))}
           </select>

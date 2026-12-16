@@ -416,10 +416,10 @@ export function getAdRequestCopy(locale?: string | null): AdRequestCopy {
       error: "Sending failed.",
       submit: "Send",
       sending: "Sending…",
-      types: {},
-      positions: {},
-      newsletterSlots: {},
-      durations: {},
+      types: {} as Record<string, string>,
+      positions: {} as Record<string, string>,
+      newsletterSlots: {} as Record<string, string>,
+      durations: {} as Record<string, string>,
     };
   }
   const primary = primaryArticleLocale(normalizeLocale(locale ?? "cs"));
