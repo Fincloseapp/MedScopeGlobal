@@ -16,6 +16,13 @@ import {
   tripwireTrustLine,
   verificationBoxHtml,
 } from "./vlv-conversion-home.js";
+import {
+  retentionAnchorSec,
+  runRetentionDayCron,
+  runRetentionMondayCron,
+  sendRetentionEmail,
+  tipsUnsubscribePage,
+} from "./vlv-retention-mail.js";
 
 const FREE_RATIO = 0.25;
 const MONTH_MAX_AGE = 31 * 86400;
@@ -900,6 +907,9 @@ async function grantFromStripeSession(env, session) {
     if (account.stripeSubscriptionId) {
       await stampSubscriptionPayerEmail(env, account.stripeSubscriptionId, email);
     }
+    if (!account.retentionAnchor) {
+      account.retentionAnchor = Math.floor(Date.now() / 1000);
+    }
   }
   await putAccount(env, account);
   try {
@@ -908,13 +918,18 @@ async function grantFromStripeSession(env, session) {
     /* non-blocking */
   }
   try {
-    await sendMagazineEmail(env, {
-      email,
-      locale,
-      kind: kind === "article" ? "article" : "subscription",
-      interval: account.interval || interval,
-      articlePath: String(session.metadata?.article_path || session.metadata?.return_path || ""),
-    });
+    if (kind === "article") {
+      await sendMagazineEmail(env, {
+        email,
+        locale,
+        kind: "article",
+        interval: account.interval || interval,
+        articlePath: String(session.metadata?.article_path || session.metadata?.return_path || ""),
+      });
+    } else {
+      // Day-0 retention tip (deduped). Replaces the old generic “PRO is active” blast.
+      await sendRetentionEmail(env, email, "day0");
+    }
   } catch {
     /* non-blocking */
   }
@@ -1339,6 +1354,8 @@ async function applySubscriptionObject(env, obj, { forceCancel = false } = {}) {
   if (typeof obj.id === "string" && String(obj.id).startsWith("sub_")) {
     account.stripeSubscriptionId = obj.id;
   }
+  // Anchor for retention day 3/7/11 (trial_start → created → existing).
+  account.retentionAnchor = retentionAnchorSec(account, obj);
   await putAccount(env, account);
   return account;
 }
@@ -1361,7 +1378,17 @@ async function stripeWebhook(request, env) {
     if (event?.type === "checkout.session.completed" && obj?.metadata?.source === "vialongevita") {
       await grantFromStripeSession(env, obj);
     }
-    if (event?.type === "customer.subscription.deleted" && obj) {
+    if (event?.type === "customer.subscription.created" && obj) {
+      const account = await applySubscriptionObject(env, obj);
+      const tipEmail = normEmail(account?.email || obj?.metadata?.payer_email || "");
+      if (tipEmail) {
+        try {
+          await sendRetentionEmail(env, tipEmail, "day0");
+        } catch {
+          /* non-blocking */
+        }
+      }
+    } else if (event?.type === "customer.subscription.deleted" && obj) {
       await applySubscriptionObject(env, obj, { forceCancel: true });
     } else if (
       (event?.type === "customer.subscription.updated" || event?.type === "customer.subscription.trial_will_end") &&
@@ -4061,6 +4088,12 @@ const vlvPayWorker = {
     }
 
     if (path === "/cs/dopis" || path === "/en/dopis") return letterPage(request, env);
+    if (
+      (request.method === "GET" || request.method === "HEAD") &&
+      (path === "/cs/tipy-odhlasit" || path === "/en/tipy-odhlasit" || path === "/en/unsubscribe-tips")
+    ) {
+      return tipsUnsubscribePage(request, env);
+    }
 
     if (isAccountPath(path)) {
       if (path.endsWith("/odhlasit") || path.endsWith("/logout")) return logout(request, env);
@@ -4125,8 +4158,18 @@ const vlvPayWorker = {
     return new Response("ViaLongeVita", { status: 404 });
   },
 
-  async scheduled(_event, env) {
+  async scheduled(event, env) {
+    const cron = String(event?.cron || "");
     try {
+      if (cron === "0 7 * * *") {
+        await runRetentionDayCron(env);
+        return;
+      }
+      if (cron === "30 6 * * 1") {
+        await runRetentionMondayCron(env);
+        return;
+      }
+      // Existing monthly magazine blast (15 7 1 * *).
       await dispatchReadyIssues(env);
     } catch {
       /* free cron must never throw the isolate */
