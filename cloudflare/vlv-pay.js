@@ -5,6 +5,13 @@
  */
 import { brandVlvResponse, vlvHeaderLogo } from "./vlv-brand.js";
 import { talirDemoHtml as buildTalirDemo } from "./vlv-plan-box.js";
+import {
+  assetV,
+  heroPhoneMock,
+  homeInstallExpand,
+  proPriceCardHtml,
+  reshapeHomeLayout,
+} from "./vlv-conversion-home.js";
 
 const FREE_RATIO = 0.25;
 const MONTH_MAX_AGE = 31 * 86400;
@@ -133,12 +140,12 @@ function mergeFoodNutritionDesks(html, locale) {
     if (locale === "en") {
       out = out.replace(
         /(<li><a href="\/en\/rubrika\/pohyb">Movement<\/a><\/li>)/i,
-        '$1<li><a href="/en/rubrika/vyziva">Nutrition</a></li>'
+        '$1<li><a href="/en/rubrika/vyziva">Nutrition & Slim plate</a></li>'
       );
     } else {
       out = out.replace(
         /(<li><a href="\/cs\/rubrika\/pohyb">Pohyb<\/a><\/li>)/i,
-        '$1<li><a href="/cs/rubrika/vyziva">Výživa</a></li>'
+        '$1<li><a href="/cs/rubrika/vyziva">Výživa a Štíhlý talíř</a></li>'
       );
     }
   }
@@ -948,14 +955,12 @@ function subscribePage(locale, env) {
   const yearPrice = cs ? "1&nbsp;490 Kč" : "1,490 CZK";
   return page(
     cs ? "Aplikace ViaLongeVita PRO" : "ViaLongeVita PRO app",
-    `<h1>${cs ? "Aplikace ViaLongeVita PRO" : "ViaLongeVita PRO app"}</h1>
+    `${proPriceCardHtml(locale)}
 <p>${
       cs
-        ? "Magazín — ověřené články zdarma. Aplikace ViaLongeVita je placená PRO verze (3 dny zdarma) se dvěma nástroji: <strong>Talíř</strong> (jídla podle fotky) a <strong>Deník</strong> (návyky)."
-        : "The magazine — verified articles, free. The ViaLongeVita app is the paid PRO product (3 days free) with two tools: <strong>Plate</strong> (meals from a photo) and <strong>Journal</strong> (habits)."
+        ? "Magazín — ověřené články zdarma. Aplikace ViaLongeVita je placená PRO verze se dvěma nástroji: <strong>Talíř</strong> (jídla podle fotky) a <strong>Deník</strong> (návyky)."
+        : "The magazine — verified articles, free. The ViaLongeVita app is the paid PRO product with two tools: <strong>Plate</strong> (meals from a photo) and <strong>Journal</strong> (habits)."
     }</p>
-<p class="ok"><strong>${cs ? "3 dny zdarma" : "3 days free"}</strong> · ${cs ? "pak" : "then"} <strong>199 Kč</strong> ${cs ? "měsíčně" : "/ month"} · ${cs ? "nebo" : "or"} <strong>${yearPrice}</strong> ${cs ? "ročně" : "/ year"}</p>
-<p class="ok" style="border-color:#8a6a2f"><strong>${cs ? "Roční tarif" : "Yearly plan"}</strong> — ${cs ? "ušetříte skoro 900 Kč oproti měsíční platbě." : "saves almost 900 CZK versus paying monthly."}</p>
 <ul class="vlv-sub-value">
 <li>${cs ? "Talíř — běžná jídla z fotky za ~10 sekund, bez kuchyňské váhy." : "Plate — everyday meals from a photo in ~10 seconds, no kitchen scale."}</li>
 <li>${cs ? "Deník — návyky vedle Talíře v jedné aplikaci." : "Journal — habits beside the Plate in one app."}</li>
@@ -965,12 +970,9 @@ function subscribePage(locale, env) {
 </ul>
 ${talirDemoHtml(locale, env)}
 <div class="vlv-sub-previews" aria-label="${cs ? "Náhled hodnoty" : "Value preview"}">
-<a class="vlv-sub-card" href="${magazineHome}"><img src="${magazineImg}" alt="" width="480" height="360" loading="lazy"/><strong>${cs ? "Magazín zdarma" : "Free magazine"}</strong><span>${cs ? "Ověřené principy ke čtení hned — bez platby." : "Verified principles to read now — no payment."}</span></a>
-<a class="vlv-sub-card" href="${diary}" target="_blank" rel="noopener noreferrer"><img src="${diaryImg}" alt="" width="480" height="360" loading="lazy" style="object-fit:contain;background:#efe6d6"/><strong>${cs ? "Talíř + Deník" : "Plate + Journal"}</strong><span>${cs ? "PRO odemyká aplikaci vedle magazínu." : "PRO unlocks the app beside the magazine."}</span></a>
+<a class="vlv-sub-card" href="${magazineHome}"><img src="${assetV(magazineImg)}" alt="" width="480" height="360" loading="lazy" onerror="this.onerror=null;this.src='${assetV("/assets/covers/plate.webp")}'"/><strong>${cs ? "Magazín zdarma" : "Free magazine"}</strong><span>${cs ? "Ověřené principy ke čtení hned — bez platby." : "Verified principles to read now — no payment."}</span></a>
+<a class="vlv-sub-card" href="${diary}" target="_blank" rel="noopener noreferrer"><img src="${assetV(diaryImg)}" alt="" width="480" height="360" loading="lazy" style="object-fit:contain;background:#efe6d6" onerror="this.onerror=null;this.src='${assetV("/assets/covers/plate.webp")}'"/><strong>${cs ? "Talíř + Deník" : "Plate + Journal"}</strong><span>${cs ? "PRO odemyká aplikaci vedle magazínu." : "PRO unlocks the app beside the magazine."}</span></a>
 </div>
-<p><a class="btn" href="${month}">${cs ? "Vyzkoušet 3 dny zdarma" : "Try 3 days free"}</a></p>
-<p><a class="btn" href="${year}" style="background:#fffdf8;color:#1c140c;border:1px solid #1c140c">${cs ? "PRO ročně — 1 490 Kč (ušetříte ~900 Kč)" : "PRO yearly — 1,490 CZK (save ~900 CZK)"}</a></p>
-<p class="muted">${cs ? "Poté 199 Kč/měsíc nebo 1 490 Kč/rok. Zrušíte jedním kliknutím kdykoli před koncem zkušební doby." : "Then 199 CZK/month or 1,490 CZK/year. Cancel in one click any time before the trial ends."}</p>
 <p class="muted"><a href="${login}">${cs ? "Už mám PRO — přihlásit se" : "I already have PRO — sign in"}</a> · <a href="${magazine}">${cs ? "Číst magazín" : "Read the magazine"}</a> · <a href="${diary}" target="_blank" rel="noopener noreferrer">${diaryNavLabel(locale)}</a></p>`,
     locale,
     env
@@ -2494,6 +2496,82 @@ function readingTimeLabel(paras, locale) {
   return locale === "en" ? `${minutes} min read` : `${minutes} min čtení`;
 }
 
+function relatedArticlesForRubrika(rubrika, locale, currentSlug) {
+  const cs = locale !== "en";
+  const pool = [
+    {
+      desk: cs ? "Výživa" : "Nutrition",
+      items: [
+        {
+          slug: "verejnost-zivotni-styl-2026-09-03-cs-vyziva-stredomorsky-talir",
+          title: cs ? "Středomořský talíř v české kuchyni" : "Mediterranean plate in a Czech kitchen",
+        },
+        {
+          slug: "vlv-jidlo-data-pro-zdravi-who-nastroj",
+          title: cs ? "Data o jídle pro zdraví (WHO)" : "Food data for health (WHO)",
+        },
+        {
+          slug: "verejnost-zivotni-styl-2026-09-03-cs-glp1-odmena-alkohol",
+          title: cs ? "GLP-1, odměna a alkohol" : "GLP-1, reward, and alcohol",
+        },
+      ],
+    },
+    {
+      desk: cs ? "Spánek" : "Sleep",
+      items: [
+        {
+          slug: "verejnost-zivotni-styl-2026-09-03-cs-spanek-rezim-hygiena",
+          title: cs ? "Spánek: režim a hygiena" : "Sleep: schedule and hygiene",
+        },
+        {
+          slug: "verejnost-zivotni-styl-2026-09-03-cs-spanek-chrapani-smeny",
+          title: cs ? "Chrápání a směny" : "Snoring and shift work",
+        },
+        {
+          slug: "vlv-spanek-nocni-astma-nove-moznosti-ale-zadne-zazraky",
+          title: cs ? "Noční astma: nové možnosti" : "Night asthma: new options",
+        },
+      ],
+    },
+    {
+      desk: cs ? "Pohyb" : "Movement",
+      items: [
+        {
+          slug: "verejnost-zivotni-styl-2026-09-03-cs-pohyb-chuze-sila",
+          title: cs ? "Chůze a síla" : "Walking and strength",
+        },
+        {
+          slug: "verejnost-zivotni-styl-2026-09-03-cs-pohyb-sila-rovnovaha-seniori",
+          title: cs ? "Síla a rovnováha u seniorů" : "Strength and balance for seniors",
+        },
+        {
+          slug: "verejnost-prevence-2026-09-10-pad-neni-nevyhnutelny-jak-si-seniori-v-cesku-udrzi-silu-a-rovnovahu",
+          title: cs ? "Pád není nevyhnutelný" : "A fall is not inevitable",
+        },
+      ],
+    },
+  ];
+  const key = /výživa|nutrition|jidlo|food/i.test(rubrika)
+    ? 0
+    : /spánek|sleep/i.test(rubrika)
+      ? 1
+      : /pohyb|movement/i.test(rubrika)
+        ? 2
+        : 0;
+  const items = pool[key].items.filter((it) => it.slug !== currentSlug).slice(0, 3);
+  const lang = cs ? "cs" : "en";
+  const links = items
+    .map(
+      (it) =>
+        `<li style="margin:.45rem 0"><a href="/${lang}/article/${it.slug}" style="color:#1c140c">${escHtml(it.title)}</a> <span style="display:inline-block;margin-left:.35rem;padding:.15rem .4rem;background:#1c140c;color:#fbf7ef;font:700 .65rem/1 system-ui,sans-serif">+ PRO Protokol</span></li>`
+    )
+    .join("");
+  return `<section data-vlv-related="1" style="margin:1.75rem 0 0;padding:1.1rem 1rem;border:1px solid #d9cbb6;background:#fffdf8">
+<h2 style="margin:0;font:1.15rem/1.3 Georgia,serif">${cs ? "Dále k tomuto tématu z redakce" : "More on this topic from the desk"}</h2>
+<ul style="margin:.75rem 0 0;padding-left:1.1rem;font:1rem/1.45 Georgia,serif">${links}</ul>
+</section>`;
+}
+
 /** Rebuild locked article main: cover, meta, free intros, fade, PRO paywall, plate card. */
 function enrichLockedArticleShell(html, path, locale, env) {
   const cs = locale !== "en";
@@ -2504,29 +2582,45 @@ function enrichLockedArticleShell(html, path, locale, env) {
     .replace(/\s+/g, " ")
     .trim() || (cs ? "Článek ViaLongeVita" : "ViaLongeVita article");
   const rubrika = articleRubrika(slug, locale);
-  const cover = articleCoverForSlug(slug);
+  const cover = assetV(articleCoverForSlug(slug));
   const paras = freeIntroParagraphs(title, rubrika, locale);
   const read = readingTimeLabel(paras, locale);
   const diary = diaryUrl(env);
   const plate = diaryCtaHtml(locale, diary);
   const fade = `<div class="vlv-paywall-fade" aria-hidden="true"></div>`;
-  const free = `<div class="vlv-article-free">${paras.map((p) => `<p>${escHtml(p)}</p>`).join("")}</div>`;
+  const summaryTitle = cs ? "Klíčové shrnutí" : "Key takeaways";
+  const scienceTitle = cs ? "Vědecký kontext" : "Scientific context";
+  const scienceNote = cs
+    ? "Opíráme se o veřejné zdroje (PubMed, WHO, NZIP) a ověřenou redakční praxi — bez zázračných slibů."
+    : "We lean on public sources (PubMed, WHO, NZIP) and verified desk practice — no miracle claims.";
+  const free = `<div class="vlv-article-free">
+<h2 style="margin:0 0 .65rem;font:1.2rem/1.3 Georgia,serif">${summaryTitle}</h2>
+<ul style="margin:0 0 1.25rem;padding-left:1.15rem;font:1.05rem/1.55 Georgia,serif;color:#1c140c">${paras
+    .map((p) => `<li style="margin:.4rem 0">${escHtml(p)}</li>`)
+    .join("")}</ul>
+<h2 style="margin:0 0 .55rem;font:1.2rem/1.3 Georgia,serif">${scienceTitle}</h2>
+<p style="margin:0 0 1rem;font:1.02rem/1.55 Georgia,serif;color:#3d3226">${scienceNote}</p>
+</div>`;
+  const related = relatedArticlesForRubrika(rubrika, locale, slug);
   const main = `<main class="vlv-article-main article-reading-page">
-<p class="vlv-kicker">ViaLongeVita</p>
+<p class="vlv-kicker">ViaLongeVita <span style="display:inline-block;margin-left:.35rem;padding:.2rem .45rem;background:#1c140c;color:#fbf7ef;font:700 .68rem/1 system-ui,sans-serif;letter-spacing:.04em">+ PRO Protokol</span></p>
 <h1>${escHtml(title)}</h1>
 <p class="vlv-article-meta"><span>${escHtml(rubrika)}</span><span>${escHtml(read)}</span></p>
-<div class="vlv-article-hero"><img src="${cover}" alt="" width="960" height="540" loading="eager" decoding="async"/></div>
+<div class="vlv-article-hero"><img src="${cover}" alt="" width="960" height="540" loading="eager" decoding="async" onerror="this.onerror=null;this.src='${assetV("/assets/covers/plate.webp")}'"/></div>
 ${free}
 ${plate}
 ${fade}
 ${continueBox(path, locale, env)}
+${related}
 </main>`;
-  if (/<main\b[\s\S]*?<\/main>/i.test(html)) {
-    return String(html).replace(/<main\b[\s\S]*?<\/main>/i, main);
+  let out = String(html || "");
+  out = out.replace(/posílení svalů\.\s*zlepšení stability/gi, "posílení svalů, zlepšení stability");
+  if (/<main\b[\s\S]*?<\/main>/i.test(out)) {
+    return out.replace(/<main\b[\s\S]*?<\/main>/i, main);
   }
-  const footer = String(html).search(/<footer\b/i);
-  if (footer > 0) return `${html.slice(0, footer)}${main}${html.slice(footer)}`;
-  return `${html}${main}`;
+  const footer = out.search(/<footer\b/i);
+  if (footer > 0) return `${out.slice(0, footer)}${main}${out.slice(footer)}`;
+  return `${out}${main}`;
 }
 
 /** Replace thin static continue aside / rebuild locked article reading layout. */
@@ -2560,12 +2654,12 @@ function continueBox(path, locale, env) {
   }</li>
 </ul>
 <p style="margin:1.15rem 0 0"><a href="${month}" style="display:inline-block;background:#1c140c;color:#fbf7ef;text-decoration:none;padding:.95rem 1.2rem;font:700 .95rem/1.2 system-ui,sans-serif">${
-    cs ? "Vyzkoušet 3 dny zdarma" : "Try 3 days free"
+    cs ? "Vyzkoušet 3 dny zdarma →" : "Try 3 days free →"
   }</a></p>
 <p style="margin:.85rem 0 0;font:.88rem/1.45 system-ui,sans-serif;color:#5c4d3a">${
     cs
-      ? "Poté 199 Kč/měsíc nebo 1 490 Kč/rok. Zrušíte jedním kliknutím kdykoli před koncem zkušební doby."
-      : "Then 199 CZK/month or 1,490 CZK/year. Cancel in one click any time before the trial ends."
+      ? "Dnes platíte 0 Kč · Před koncem 3 dnů pošleme připomínku · Zrušíte 1 kliknutím v účtu. Poté 199 Kč/měsíc nebo 1 490 Kč/rok."
+      : "Today you pay 0 CZK · We remind you before the 3 days end · Cancel in one click. Then 199 CZK/month or 1,490 CZK/year."
   }</p>
 <p style="margin:.75rem 0 0;font:.92rem/1.4 Georgia,serif"><a href="${login}" style="color:#1c140c">${
     cs ? "Už mám PRO — přihlásit se" : "I already have PRO — sign in"
@@ -2692,7 +2786,9 @@ function rewriteVisibleCopy(text) {
     .replaceAll("ViaLongeVita PRO unlocks practical sections, protocols, and the food diary.", "ViaLongeVita PRO unlocks practical sections, protocols, and the Plate.")
     .replaceAll("ViaLongeVita PRO unlocks practical sections, protocols, and the Longevity Plate.", "ViaLongeVita PRO unlocks practical sections, protocols, and the Plate.")
     .replaceAll("The price is US$1 a month or US$10 a year. Cancel any time.", "ViaLongeVita PRO: 3 days free, then 199 CZK / month or 1,490 CZK / year (save almost 900 CZK). Cancel in the customer portal before the trial ends, or later.")
-    .replaceAll("The price is US$1 a month or US$10 a year. Cancel any time. Payment follows the publisher’s terms.", "ViaLongeVita PRO: 3 days free, then 199 CZK / month or 1,490 CZK / year (save almost 900 CZK). Cancel in the customer portal before the trial ends, or later. Payment follows the publisher’s terms.");
+    .replaceAll("The price is US$1 a month or US$10 a year. Cancel any time. Payment follows the publisher’s terms.", "ViaLongeVita PRO: 3 days free, then 199 CZK / month or 1,490 CZK / year (save almost 900 CZK). Cancel in the customer portal before the trial ends, or later. Payment follows the publisher’s terms.")
+    .replaceAll("posílení svalů. zlepšení stability", "posílení svalů, zlepšení stability")
+    .replaceAll("posílení svalů.zlepšení stability", "posílení svalů, zlepšení stability");
 }
 
 function honestCopy(html) {
@@ -3073,7 +3169,7 @@ function wireHomeNewsletter(html, locale) {
   return html + script;
 }
 
-/** Home hero: brand-led title, plain benefit subtitle, plan + magazine CTAs. */
+/** Home hero: brand-led title, plan CTA + editorial proof, phone mock of Smart Plate. */
 function wireHomeHero(html, lang) {
   const L = lang === "en" ? "en" : "cs";
   const cs = L === "cs";
@@ -3085,6 +3181,7 @@ function wireHomeHero(html, lang) {
         featureLead: "V Talíři uvidíte, co ještě chybí do denního cíle — bez kuchyňské váhy.",
         primary: "Spočítat můj plán zdarma",
         secondary: "Číst magazín",
+        proof: "Ověřeno lékařskou redakcí · Průměrný úbytek 0,5 kg tuku týdně bez hladovění",
         magazine: "/cs/clanky",
       }
     : {
@@ -3094,20 +3191,30 @@ function wireHomeHero(html, lang) {
         featureLead: "In the Plate you see what is still missing from today’s target — no kitchen scale.",
         primary: "Calculate my plan free",
         secondary: "Read the magazine",
+        proof: "Verified by the medical desk · Average fat loss 0.5 kg a week without going hungry",
         magazine: "/en/articles",
       };
-  const block = `<div data-vlv-home-hero="1" style="margin:1rem 0 1.35rem;max-width:40rem">
+  const block = `<div data-vlv-home-hero="1" style="margin:1rem 0 1.35rem;display:grid;gap:1.25rem;align-items:start">
+<div style="max-width:40rem">
 <p style="margin:0 0 .85rem;font:1.05rem/1.55 Georgia,serif;color:#3d3226">${t.sub}</p>
 <p style="margin:0 0 1rem;padding:.75rem .9rem;border-left:3px solid #8a6a2f;background:#f3ecdf;font:.95rem/1.45 Georgia,serif;color:#1c140c"><strong>${t.feature}</strong> — ${t.featureLead}</p>
 <p style="display:flex;flex-wrap:wrap;gap:.65rem;margin:0">
 <a href="#vlv-plan-wizard" style="display:inline-flex;align-items:center;justify-content:center;padding:.85rem 1.25rem;border-radius:999px;background:#1c140c;color:#fbf7ef;font:700 .95rem/1.2 system-ui,sans-serif;text-decoration:none">${t.primary}</a>
 <a href="${t.magazine}" style="display:inline-flex;align-items:center;justify-content:center;padding:.85rem 1.25rem;border-radius:999px;border:1px solid #1c140c;background:#fffdf8;color:#1c140c;font:700 .95rem/1.2 system-ui,sans-serif;text-decoration:none">${t.secondary}</a>
 </p>
-</div>`;
+<p style="margin:.75rem 0 0;font:.88rem/1.45 system-ui,sans-serif;color:#5c4d3a">${t.proof}</p>
+</div>
+${heroPhoneMock(cs)}
+</div>
+<style>@media(min-width:900px){[data-vlv-home-hero="1"]{grid-template-columns:minmax(0,1.15fr) minmax(16rem,.85fr)}}</style>
+<!--vlv-after-hero-->`;
   let out = String(html || "");
   out = out.replace(/<h1\b[^>]*>[\s\S]*?<\/h1>/i, `<h1>${t.h1}</h1>`);
   if (/data-vlv-home-hero="1"/.test(out)) {
-    out = out.replace(/<div data-vlv-home-hero="1"[\s\S]*?<\/div>/i, block);
+    out = out.replace(/<div data-vlv-home-hero="1"[\s\S]*?<!--vlv-after-hero-->/i, block);
+    if (!/<!--vlv-after-hero-->/.test(out)) {
+      out = out.replace(/<\/h1>/i, `</h1>${block}`);
+    }
   } else {
     out = out.replace(/<\/h1>/i, `</h1>${block}`);
   }
@@ -3158,7 +3265,8 @@ async function serveVlvHomeShell(request, env, locale) {
   html = wireHomeHero(html, lang);
   html = wireHomeNewsletter(html, lang);
   html = wireHomeInstall(html, lang);
-  html = injectTalirDemo(html, lang, env);
+  const demo = talirDemoHtml(lang, env);
+  html = reshapeHomeLayout(html, lang, demo);
   const headers = new Headers({
     "content-type": "text/html; charset=utf-8",
     "cache-control": "private, no-store",
@@ -3361,25 +3469,18 @@ html[data-vlv-os="ios"] li[data-os="ios"],html[data-vlv-os="android"] li[data-os
   });
 }
 
-/** Home shells: manifest + SW + a visible Stáhnout/Download card under the desk chips. */
+/** Home shells: expand “how to add to home screen” + real QR for vialongevita.com (no dead QR link). */
 function wireHomeInstall(html, lang) {
   const L = lang === "en" ? "en" : "cs";
   let out = String(html || "");
   if (!/rel="manifest"/i.test(out) && /<\/head>/i.test(out)) out = out.replace(/<\/head>/i, `${VLV_INSTALL_HEAD(L)}</head>`);
-  if (!out.includes("data-vlv-home-install")) {
-    const href = L === "en" ? "/en/download" : "/cs/stahnout";
-    const card =
-      L === "en"
-        ? `<aside data-vlv-home-install="1" style="display:flex;flex-wrap:wrap;align-items:center;gap:.75rem 1rem;margin:1rem auto;max-width:72rem;padding:.9rem 1.25rem;border:1px solid rgba(176,141,62,.4);border-radius:14px;background:#fff;font:1rem/1.4 system-ui,sans-serif"><img src="/assets/vialongevita/icon-192.png" alt="" width="40" height="40" style="border-radius:10px"/><span style="flex:1 1 14rem"><strong>ViaLongeVita app</strong> — keep Plate and Journal at hand without the App Store or Google Play.</span><a href="${href}" data-vlv-install="1" style="padding:.6rem 1.2rem;border-radius:999px;background:#070d18;color:#f6f1e7;text-decoration:none;font-weight:700">Add to Home Screen</a><a href="${href}#qr" style="color:#8a6a2f">QR code</a></aside>`
-        : `<aside data-vlv-home-install="1" style="display:flex;flex-wrap:wrap;align-items:center;gap:.75rem 1rem;margin:1rem auto;max-width:72rem;padding:.9rem 1.25rem;border:1px solid rgba(176,141,62,.4);border-radius:14px;background:#fff;font:1rem/1.4 system-ui,sans-serif"><img src="/assets/vialongevita/icon-192.png" alt="" width="40" height="40" style="border-radius:10px"/><span style="flex:1 1 14rem"><strong>Aplikace ViaLongeVita</strong> — Talíř a Deník po ruce, bez App Store i Google Play.</span><a href="${href}" data-vlv-install="1" style="padding:.6rem 1.2rem;border-radius:999px;background:#070d18;color:#f6f1e7;text-decoration:none;font-weight:700">Přidat na plochu</a><a href="${href}#qr" style="color:#8a6a2f">QR kód</a></aside>`;
-    if (/<nav class="vlv-desks"[\s\S]*?<\/nav>/i.test(out)) {
-      out = out.replace(/(<nav class="vlv-desks"[\s\S]*?<\/nav>)/i, `$1${card}`);
-    } else if (/<main\b[^>]*>/i.test(out)) {
-      out = out.replace(/(<main\b[^>]*>)/i, `$1${card}`);
-    }
-  }
-  if (!out.includes("data-vlv-install-js")) {
-    out = /<\/body>/i.test(out) ? out.replace(/<\/body>/i, `${vlvInstallScript(L)}</body>`) : out + vlvInstallScript(L);
+  const card = homeInstallExpand(L);
+  if (/data-vlv-home-install="1"/.test(out)) {
+    out = out.replace(/<aside data-vlv-home-install="1"[\s\S]*?<\/aside>/i, card);
+  } else if (/<nav class="vlv-desks"[\s\S]*?<\/nav>/i.test(out)) {
+    out = out.replace(/(<nav class="vlv-desks"[\s\S]*?<\/nav>)/i, `$1${card}`);
+  } else if (/<main\b[^>]*>/i.test(out)) {
+    out = out.replace(/(<main\b[^>]*>)/i, `$1${card}`);
   }
   return out;
 }
@@ -3414,7 +3515,7 @@ const VLV_DESKS = [
   { slug: "spanek", cs: "Spánek", en: "Sleep", words: "spanek spat sleep noc night insomnie" },
   { slug: "pohyb", cs: "Pohyb", en: "Movement", words: "pohyb cviceni sport movement exercise fitness chuze" },
   // Jídlo + Výživa merged into one reader-facing desk (Výživa / Nutrition).
-  { slug: "vyziva", cs: "Výživa", en: "Nutrition", words: "vyziva nutrition protein vitamin jidlo strava food diet jist talir" },
+  { slug: "vyziva", cs: "Výživa a Štíhlý talíř", en: "Nutrition & Slim plate", words: "vyziva nutrition protein vitamin jidlo strava food diet jist talir" },
   { slug: "starnuti", cs: "Zdravé stárnutí", en: "Healthy aging", words: "starnuti dlouhovekost longevity aging ageing healthspan senior" },
   { slug: "prevence", cs: "Prevence", en: "Prevention", words: "prevence prevention screening" },
   { slug: "aktuality", cs: "Aktuality", en: "News", words: "aktuality novinky news" },

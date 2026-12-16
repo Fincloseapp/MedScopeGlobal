@@ -66,9 +66,13 @@ export function computePlan(state) {
   };
 }
 
+const ASSET_V = "20261216";
+
 function img(src, alt) {
-  const abs = src.startsWith("https://") ? src : `https://vialongevita.com${src}`;
-  return `<img src="${abs}" alt="${alt}" width="480" height="360" loading="lazy" decoding="async" data-vlv-plate-img="1" onerror="this.onerror=null;this.src='${PLATE}'"/>`;
+  const base = src.startsWith("https://") ? src : `https://vialongevita.com${src}`;
+  const abs = base.includes("?") ? `${base}&v=${ASSET_V}` : `${base}?v=${ASSET_V}`;
+  const fallback = `${PLATE}?v=${ASSET_V}`;
+  return `<img src="${abs}" alt="${alt}" width="480" height="360" loading="lazy" decoding="async" data-vlv-plate-img="1" onerror="this.onerror=null;this.src='${fallback}'"/>`;
 }
 
 function escAttr(value) {
@@ -102,8 +106,8 @@ function copyFor(cs) {
       howTitle: "Tři pilíře Metody Štíhlý talíř",
       how: [
         [
-          "Pravidlo ranní kotvy (30 g bílkovin)",
-          "Zastaví odpolední chutě na sladké a nastartuje spalování bez hladu.",
+          "Pravidlo ranní kotvy (přesný start metabolismu)",
+          "Zastaví odpolední chutě na sladké a nastartuje spalování tuků hned od rána — přesný poměr živin uvidíš ve svém osobním plánu.",
         ],
         [
           "10sekundový vizuální talíř",
@@ -157,6 +161,9 @@ function copyFor(cs) {
       planTitle: "Spočítat můj plán zdarma",
       planLead:
         "Tři krátké kroky Metody Štíhlý talíř. Vědecký výpočet nastaví denní kcal a bílkoviny tak, abyste hubli asi 0,5 kg týdně bez hladu.",
+      planLeadLose: "Cíl: zhubnout asi 0,5 kg tuku týdně — bez hladovění.",
+      planLeadKeep: "Cíl: stabilní váha a energie u běžného dne.",
+      planLeadGain: "Cíl: budování svalů a síly — bez zbytečných extrémů.",
       step1: "1. Cíl",
       goals: [
         ["lose", "Zhubnout"],
@@ -243,7 +250,17 @@ function copyFor(cs) {
         ["breakfast", "/assets/covers/food-3.webp", "Snídaně", "Snídaně", "Vejce na toastu s avokádem a špenátem", "280", "390", 24, 4],
         ["lunch", "/assets/covers/food-2.webp", "Oběd", "Oběd", "Mísa s vejcem, avokádem a zeleninou", "480", "540", 26, 8],
         ["dinner", "/assets/covers/produce.webp", "Večeře", "Večeře", "Šunka, sýr a zelenina z misek", "350", "420", 32, 6],
-        ["snack", "/assets/covers/food-4.webp", "Svačina", "Svačina", "Ovoce: jahody, citrus a rebarbora", "200", "160", 2, 5],
+        [
+          "snack",
+          "/assets/covers/yogurt.jpg",
+          "Svačina",
+          "Svačina",
+          "Řecký jogurt s borůvkami a vlašskými ořechy (200 g · 210 kcal, Bílkovina 16 g, Vláknina 4 g)",
+          "200",
+          "210",
+          16,
+          4,
+        ],
       ],
     };
   }
@@ -252,8 +269,8 @@ function copyFor(cs) {
     howTitle: "Three pillars of the Slim Plate Method",
     how: [
       [
-        "Morning anchor rule (30 g protein)",
-        "Stops the afternoon sweet cravings and starts fat use without hunger.",
+        "Morning anchor rule (precise metabolic start)",
+        "Stops the afternoon sweet cravings and starts fat burning first thing in the morning — you will see the exact nutrient ratio in your personal plan.",
       ],
       [
         "10-second visual plate",
@@ -307,6 +324,9 @@ function copyFor(cs) {
     planTitle: "Calculate my plan free",
     planLead:
       "Three short Slim Plate steps. A science-based calculation sets daily kcal and protein so you lose about 0.5 kg a week without hunger.",
+    planLeadLose: "Goal: lose about 0.5 kg of fat a week — without going hungry.",
+    planLeadKeep: "Goal: steady weight and energy for a normal day.",
+    planLeadGain: "Goal: build muscle and strength — without pointless extremes.",
     step1: "1. Goal",
     goals: [
       ["lose", "Lose weight"],
@@ -393,7 +413,17 @@ function copyFor(cs) {
       ["breakfast", "/assets/covers/food-3.webp", "Breakfast", "Breakfast", "Eggs on toast with avocado and spinach", "280", "390", 24, 4],
       ["lunch", "/assets/covers/food-2.webp", "Lunch", "Lunch", "A bowl with egg, avocado, and vegetables", "480", "540", 26, 8],
       ["dinner", "/assets/covers/produce.webp", "Dinner", "Dinner", "Ham, cheese, and vegetables from small bowls", "350", "420", 32, 6],
-      ["snack", "/assets/covers/food-4.webp", "Snack", "Snack", "Fruit: strawberries, citrus, and rhubarb", "200", "160", 2, 5],
+      [
+        "snack",
+        "/assets/covers/yogurt.jpg",
+        "Snack",
+        "Snack",
+        "Greek yogurt with blueberries and walnuts (200 g · 210 kcal, protein 16 g, fiber 4 g)",
+        "200",
+        "210",
+        16,
+        4,
+      ],
     ],
   };
 }
@@ -402,6 +432,10 @@ function planWizardScript(cs, diary) {
   const t = copyFor(cs);
   const text = {
     mealTap: t.mealTap,
+    planLead: t.planLead,
+    planLeadLose: t.planLeadLose,
+    planLeadKeep: t.planLeadKeep,
+    planLeadGain: t.planLeadGain,
     paceLose: t.paceLose,
     paceLoseNeedLower: t.paceLoseNeedLower,
     paceGain: t.paceGain,
@@ -526,8 +560,16 @@ function planWizardScript(cs, diary) {
       if(m) m.classList.add('is-on');
     }
   }
+  function syncLead(){
+    var lead=root.querySelector('.lead');
+    if(!lead) return;
+    if(state.goal==='lose') lead.textContent=T.planLeadLose||T.planLead;
+    else if(state.goal==='maintain') lead.textContent=T.planLeadKeep||T.planLead;
+    else if(state.goal==='gain') lead.textContent=T.planLeadGain||T.planLead;
+    else lead.textContent=T.planLead;
+  }
   root.querySelectorAll('[data-plan-goal]').forEach(function(btn){
-    btn.addEventListener('click', function(){ state.goal=btn.getAttribute('data-plan-goal')||''; mark('[data-plan-goal]','data-plan-goal',state.goal); err(''); });
+    btn.addEventListener('click', function(){ state.goal=btn.getAttribute('data-plan-goal')||''; mark('[data-plan-goal]','data-plan-goal',state.goal); syncLead(); err(''); });
   });
   root.querySelectorAll('[data-plan-sex]').forEach(function(btn){
     btn.addEventListener('click', function(){ state.sex=btn.getAttribute('data-plan-sex')||''; mark('[data-plan-sex]','data-plan-sex',state.sex); syncPitch(); err(''); });
@@ -653,9 +695,10 @@ function planWizardScript(cs, diary) {
   if(guide && guide.getAttribute('data-bound')!=='1'){
     guide.setAttribute('data-bound','1');
     var ans=guide.querySelector('[data-guide-answer]');
-    guide.querySelectorAll('[data-guide-q]').forEach(function(btn){
+    var guideBtns=guide.querySelectorAll('[data-guide-q]');
+    guideBtns.forEach(function(btn){
       btn.addEventListener('click', function(){
-        guide.querySelectorAll('[data-guide-q]').forEach(function(b){ b.classList.remove('is-on'); });
+        guideBtns.forEach(function(b){ b.classList.remove('is-on'); });
         btn.classList.add('is-on');
         if(ans){
           ans.hidden=false;
@@ -663,6 +706,14 @@ function planWizardScript(cs, diary) {
         }
       });
     });
+    // First guide answer open by default (belly).
+    if(guideBtns.length){
+      guideBtns[0].classList.add('is-on');
+      if(ans){
+        ans.hidden=false;
+        ans.querySelector('[data-guide-text]').textContent=guideBtns[0].getAttribute('data-guide-a')||'';
+      }
+    }
   }
 })();
 </script>`;
