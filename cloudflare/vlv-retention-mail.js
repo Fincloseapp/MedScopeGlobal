@@ -43,15 +43,24 @@ function tipsOptOutKey(email) {
   return `tipsoptout:${normEmail(email)}`;
 }
 
+function tipSecrets(env) {
+  // Prefer dedicated protocol HMAC, then webhook secrets (synced locally for audits).
+  // Never use the Stripe API key for tip unsubscribe signatures.
+  return [
+    ...new Set(
+      [
+        env?.PROTOCOL_PASS_SECRET,
+        env?.VLV_STRIPE_WEBHOOK_SECRET,
+        env?.STRIPE_WEBHOOK_SECRET,
+      ]
+        .map((v) => String(v || "").trim())
+        .filter(Boolean),
+    ),
+  ];
+}
+
 function tipSecret(env) {
-  return String(
-    env?.PROTOCOL_PASS_SECRET ||
-      env?.VLV_STRIPE_WEBHOOK_SECRET ||
-      env?.STRIPE_WEBHOOK_SECRET ||
-      env?.VLV_STRIPE_SECRET_KEY ||
-      env?.STRIPE_SECRET_KEY ||
-      "",
-  ).trim();
+  return tipSecrets(env)[0] || "";
 }
 
 async function hmacHex(secret, message) {
@@ -109,16 +118,24 @@ export async function setTipsOptOut(env, email) {
 }
 
 function buildTipMail(kind, unsubUrl) {
+  // Required pricing line on every retention mail (tripwire → year/month).
+  const PRICING_HTML =
+    "Cena: <strong>49&nbsp;Kč</strong> za 14 dní, poté <strong>1&nbsp;490&nbsp;Kč/rok</strong> nebo <strong>249&nbsp;Kč/měsíc</strong>. Zrušení jedním klikem v Účtu.";
+  const PRICING_TEXT =
+    "Cena: 49 Kč za 14 dní, poté 1 490 Kč/rok nebo 249 Kč/měsíc. Zrušení jedním klikem v Účtu.";
   const button = (label, href) =>
     `<p style="margin:0 0 1.1rem"><a href="${href}" style="display:inline-block;background:#1c140c;color:#fbf7ef;text-decoration:none;padding:.9rem 1.15rem;font:700 .95rem/1.2 system-ui,sans-serif">${escHtml(label)}</a></p>`;
   const wrap = (subject, headline, paragraphs, ctaLabel) => {
-    const leadHtml = paragraphs.map((p) => `<p style="margin:0 0 1rem;font-size:1.02rem;line-height:1.55">${p}</p>`).join("");
+    const withPricing = [...paragraphs, PRICING_HTML];
+    const leadHtml = withPricing.map((p) => `<p style="margin:0 0 1rem;font-size:1.02rem;line-height:1.55">${p}</p>`).join("");
     const text = [
       "Dobrý den,",
       "",
       headline,
       "",
       ...paragraphs.map((p) => p.replace(/<[^>]+>/g, "")),
+      "",
+      PRICING_TEXT,
       "",
       `${ctaLabel}: ${HOME}`,
       "",
@@ -401,13 +418,16 @@ export async function tipsUnsubscribePage(request, env) {
   const cs = locale !== "en";
   const email = normEmail(url.searchParams.get("e"));
   const sig = String(url.searchParams.get("s") || "");
-  const secret = tipSecret(env);
+  const secrets = tipSecrets(env);
   let ok = false;
-  if (validEmail(email) && secret && sig) {
-    const expect = await hmacHex(secret, `tips-optout:${email}`);
-    if (expect === sig) {
-      await setTipsOptOut(env, email);
-      ok = true;
+  if (validEmail(email) && secrets.length && sig) {
+    for (const secret of secrets) {
+      const expect = await hmacHex(secret, `tips-optout:${email}`);
+      if (expect === sig) {
+        await setTipsOptOut(env, email);
+        ok = true;
+        break;
+      }
     }
   }
   const title = cs ? "Odhlášení tipů" : "Unsubscribe tips";
