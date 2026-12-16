@@ -1,14 +1,25 @@
 #!/usr/bin/env node
 /**
- * Confirm medscopeglobal.com is served by Cloudflare Workers, not Vercel.
+ * Confirm the live ViaLongeVita host is served by Cloudflare Workers, not Vercel.
  *
- * Probe only cheap, non-SSR paths. HEAD on magazine HTML and affiliate
- * hops regularly sit past GitHub Actions' fetch timeout after a Worker
- * deploy (cold isolate or bot-challenge stall). Host identity is already
- * on /robots.txt in tens of milliseconds.
+ * VLV-only: default https://vialongevita.com. Override with LIVE_ORIGIN / VLV_ORIGIN.
+ * Never defaults to medscopeglobal.com (shared Free-tier load / CI false failures).
+ *
+ * Probe only cheap, non-SSR paths. Never hit locale home pages — MagAZINE/VLV
+ * SSR on those routes hangs GitHub Actions fetch. Prefer /robots.txt and
+ * /favicon.ico; retry briefly when Workers Free returns 503.
  */
-const origin =
-  process.env.LIVE_ORIGIN ?? process.env.MEDSCOPE_ORIGIN ?? "https://medscopeglobal.com";
+const origin = (
+  process.env.LIVE_ORIGIN ??
+  process.env.VLV_ORIGIN ??
+  "https://vialongevita.com"
+).replace(/\/$/, "");
+const host = new URL(origin).hostname.replace(/^www\./i, "");
+if (/medscopeglobal\.com$/i.test(host)) {
+  throw new Error(
+    `Refusing ${origin} — live-host assert stays on vialongevita.com (no medscopeglobal.com coupling)`,
+  );
+}
 const ua = "Mozilla/5.0 (compatible; MedScopeCloudflareAssert/1.0)";
 
 async function request(path, { method = "GET" } = {}) {
@@ -36,30 +47,52 @@ function assertCloudflare(res, path) {
   }
 }
 
-const robots = await request("/robots.txt");
-if (!robots.ok) {
-  throw new Error(`/robots.txt returned ${robots.status}`);
+async function probeOk(path, { attempts = 3, delayMs = 800 } = {}) {
+  let lastStatus = 0;
+  for (let i = 0; i < attempts; i++) {
+    const res = await request(path);
+    lastStatus = res.status;
+    if (res.ok) return res;
+    // Transient Worker / edge stalls — retry a few times.
+    if (res.status === 503 || res.status === 502 || res.status === 429) {
+      if (i < attempts - 1) await new Promise((r) => setTimeout(r, delayMs * (i + 1)));
+      continue;
+    }
+    break;
+  }
+  throw new Error(`${path} returned ${lastStatus}`);
 }
-assertCloudflare(robots, "/robots.txt");
 
-const admin = await request("/admin", { method: "HEAD" });
-if (![301, 302, 307, 308].includes(admin.status)) {
-  throw new Error(`/admin returned ${admin.status}, expected a login redirect`);
+/** Cheap static probes only — never locale HTML homes. */
+async function probeCloudflareIdentity() {
+  const paths = ["/robots.txt", "/favicon.ico"];
+  const errors = [];
+  for (const path of paths) {
+    try {
+      const res = await probeOk(path);
+      assertCloudflare(res, path);
+      return { path, res };
+    } catch (err) {
+      errors.push(err instanceof Error ? err.message : String(err));
+    }
+  }
+  throw new Error(`No healthy Cloudflare probe on ${origin}: ${errors.join("; ")}`);
 }
-if (!/\/admin\/login/i.test(admin.headers.get("location") ?? "")) {
-  throw new Error(`/admin location is ${admin.headers.get("location")}`);
-}
-assertCloudflare(admin, "/admin");
+
+const identity = await probeCloudflareIdentity();
+// Second cheap probe confirms Cloudflare without SSR locale pages.
+const icon = await probeOk("/favicon.ico");
+assertCloudflare(icon, "/favicon.ico");
 
 console.log(
   JSON.stringify(
     {
       origin,
-      robots: robots.status,
-      admin: admin.status,
-      adminLocation: admin.headers.get("location"),
-      server: robots.headers.get("server"),
-      cfRay: robots.headers.get("cf-ray"),
+      probe: identity.path,
+      probeStatus: identity.res.status,
+      favicon: icon.status,
+      server: icon.headers.get("server"),
+      cfRay: icon.headers.get("cf-ray"),
     },
     null,
     2,

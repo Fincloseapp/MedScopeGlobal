@@ -26,7 +26,13 @@ export async function applySecurityMiddleware(
     return new NextResponse("Forbidden", { status: 403 });
   }
 
+  const host = request.nextUrl.hostname;
+  const localDev =
+    process.env.NODE_ENV === "development" &&
+    (host === "localhost" || host === "127.0.0.1" || host === "::1");
+
   if (
+    !localDev &&
     !pathname.startsWith("/api/") &&
     !pathname.startsWith("/admin") &&
     !isRateLimitExemptPath(pathname) &&
