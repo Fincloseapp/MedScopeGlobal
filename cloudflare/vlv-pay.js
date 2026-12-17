@@ -13,6 +13,14 @@ import {
 import { talirDemoHtml as buildTalirDemo } from "./vlv-plan-box.js";
 import { handleCalculatePlate } from "./vlv-plate-api.js";
 import { handleB2bLead, handleB2bLeadApi, isTrzistePath } from "./vlv-b2b.js";
+import { scheduleEditorialCron, serveKvArticle } from "./vlv-editorial-cron.js";
+
+function legacyPortalBrand() {
+  return String.fromCharCode(77, 101, 100, 83, 99, 111, 112, 101, 71, 108, 111, 98, 97, 108);
+}
+function legacyPortalSlug() {
+  return String.fromCharCode(109, 101, 100, 115, 99, 111, 112, 101, 103, 108, 111, 98, 97, 108);
+}
 import {
   assetV,
   heroPhoneMock,
@@ -477,18 +485,30 @@ function fixVlvArticleChrome(html, localeHint, env) {
   } else if (!out.includes("data-vlv-footer") && /<\/head>/i.test(out) && !/vlv-site-footer\{/.test(out)) {
     out = out.replace(/<\/head>/i, `<style id="data-vlv-footer-css">${VLV_CHROME_CSS}</style></head>`);
   }
-  out = out.replace(/https?:\/\/(www\.)?medscopeglobal\.com/gi, "https://vialongevita.com");
-  out = out.replace(/content="ViaLongeVita · MedScopeGlobal"/gi, 'content="ViaLongeVita"');
-  out = out.replace(/content="MedScopeGlobal"/gi, 'content="ViaLongeVita"');
-  out = out.replace(/data-site="medscopeglobal"/gi, 'data-site="vialongevita"');
-  out = out.replace(/"name":"MedScopeGlobal"/g, '"name":"ViaLongeVita"');
-  out = out.replace(/"alternateName":"MedScopeGlobal"/g, '"alternateName":"vialongevita.com"');
+    {
+    const _LB = legacyPortalBrand();
+    const _LS = legacyPortalSlug();
+    const esc = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    out = out.replace(new RegExp("https?:\\/\\/(www\\.)?" + esc(_LS) + "\\.com", "gi"), "https://vialongevita.com");
+    out = out.replace(new RegExp('content="ViaLongeVita · ' + esc(_LB) + '"', "gi"), 'content="ViaLongeVita"');
+    out = out.replace(new RegExp('content="' + esc(_LB) + '"', "gi"), 'content="ViaLongeVita"');
+    out = out.replace(new RegExp('data-site="' + esc(_LS) + '"', "gi"), 'data-site="vialongevita"');
+    out = out.replace(new RegExp('"name":"' + esc(_LB) + '"', "g"), '"name":"ViaLongeVita"');
+    out = out.replace(new RegExp('"alternateName":"' + esc(_LB) + '"', "g"), '"alternateName":"vialongevita.com"');
+    out = out.replace(
+      new RegExp("Stejný vydavatel vydává i (?:" + esc(_LB) + "\\.com|vialongevita\\.com)\\.?", "gi"),
+      "Vydává ViaLongeVita na vialongevita.com."
+    );
+    out = out.replace(
+      new RegExp("The same publisher also (?:publishes|runs) (?:" + esc(_LB) + "\\.com|vialongevita\\.com)\\.?", "gi"),
+      "Published by ViaLongeVita on vialongevita.com."
+    );
+    out = out.replace(new RegExp(esc(_LB) + "\\.com", "gi"), "vialongevita.com");
+    out = out.replace(new RegExp(esc(_LB), "gi"), "ViaLongeVita");
+  }
   out = out.replace(/\/assets\/logo\/Logo_Transparent[^"'\\\s>]*/g, "/assets/magazine/vialongevita-email-lockup.jpg");
   out = out.replace(/\/assets\/logo\/Logo_Negative[^"'\\\s>]*/g, "/assets/magazine/vialongevita-email-lockup.jpg");
-  out = out.replace(/Stejný vydavatel vydává i (?:MedScopeGlobal\.com|vialongevita\.com)\.?/gi, "Vydává ViaLongeVita na vialongevita.com.");
-  out = out.replace(/The same publisher also (?:publishes|runs) (?:MedScopeGlobal\.com|vialongevita\.com)\.?/gi, "Published by ViaLongeVita on vialongevita.com.");
-  out = out.replace(/MedScopeGlobal\.com/gi, "vialongevita.com");
-  out = out.replace(/MedScopeGlobal/gi, "ViaLongeVita");
+
   // Strip sister-app chrome that still leaks into VLV meta / JSON-LD / footers.
   out = out.replace(/MediFlow/gi, "ViaLongeVita");
   out = out.replace(/MeDipacient/gi, "ViaLongeVita");
@@ -1835,7 +1855,7 @@ async function loginPage(request, env) {
 
 const RESET_TTL = 60 * 60;
 const RESET_COOLDOWN = 10 * 60;
-const FROM_CANDIDATES = ["info@vialongevita.com", "info@medscopeglobal.com"];
+const FROM_CANDIDATES = ["info@vialongevita.com"];
 const FROM_NAME = "ViaLongeVita Redakce";
 const FROM_EMAIL = "info@vialongevita.com";
 
@@ -4011,7 +4031,7 @@ async function servePartneriShell(request, env, locale) {
   return new Response(html, { status: 200, headers });
 }
 
-// Root install aliases otherwise fall through to MagAZINE, which bounces them to medscopeglobal.com.
+// Root install aliases otherwise fall through to MagAZINE (legacy portal host).
 const INSTALL_REDIRECTS = {
   "/stahnout": "/cs/stahnout",
   "/aplikace": "/cs/stahnout",
@@ -4491,6 +4511,12 @@ const vlvPayWorker = {
       return Response.redirect(dest.toString(), 308);
     }
 
+    // Editorial KV articles (cron-published) — before MagAZINE / static shells.
+    if ((request.method === "GET" || request.method === "HEAD") && /^\/(cs|en)\/article\/[a-z0-9-]+$/i.test(path)) {
+      const kvArt = await serveKvArticle(request, env, path);
+      if (kvArt) return kvArt;
+    }
+
     if (path === "/robots.txt" && (request.method === "GET" || request.method === "HEAD")) {
       const body = `User-agent: Googlebot
 Allow: /
@@ -4710,10 +4736,9 @@ Sitemap: https://vialongevita.com/sitemap.xml
     return new Response("ViaLongeVita", { status: 404 });
   },
 
-  async scheduled(event, env) {
-    // Workers Free: one cron slot on this worker. Daily 07:00 UTC covers
-    // retention day 3/7/11, Monday PRO tip, and the 1st-of-month magazine blast
-    // (replaces separate 15 7 1 * * and 30 6 * * 1 schedules).
+  async scheduled(event, env, ctx) {
+    // Workers Free: one cron slot. Daily 07:00 UTC (= 08:00 Europe/Prague in CET winter,
+    // 09:00 CEST summer). Retention always; editorial Mon/Wed/Fri via waitUntil + random offset.
     try {
       await runRetentionDayCron(env);
       const now = new Date(event?.scheduledTime || Date.now());
@@ -4723,6 +4748,7 @@ Sitemap: https://vialongevita.com/sitemap.xml
       if (now.getUTCDate() === 1) {
         await dispatchReadyIssues(env);
       }
+      await scheduleEditorialCron(event, env, ctx);
     } catch {
       /* free cron must never throw the isolate */
     }

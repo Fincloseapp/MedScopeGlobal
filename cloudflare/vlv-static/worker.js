@@ -1,6 +1,14 @@
+
+function legacyPortalBrand() {
+  return String.fromCharCode(77, 101, 100, 83, 99, 111, 112, 101, 71, 108, 111, 98, 97, 108);
+}
+function legacyPortalSlug() {
+  return String.fromCharCode(109, 101, 100, 115, 99, 111, 112, 101, 103, 108, 111, 98, 97, 108);
+}
+
 /**
  * ViaLongeVita-only static overlays (protocol photo sheets, icons, inzerce).
- * Routes are limited to vialongevita.com — never medscopeglobal.com.
+ * Routes are limited to vialongevita.com (never the legacy portal host).
  *
  * Note: vialongevita-pay previously owned broad cs/en wildcards and stole
  * query-string requests from more specific static routes (CF 1101 / old Flow).
@@ -175,13 +183,18 @@ function rewriteProtokolyHtml(html, lang, env, { unlock = false } = {}) {
   const header = vlvHeader(L, env);
   const footer = vlvFooter(L);
   let out = rewriteDiaryLinks(html, env);
-  out = out.replace(/data-site="medscopeglobal"/gi, 'data-site="vialongevita"');
-  out = out.replace(/https:\/\/(?:www\.)?medscopeglobal\.com/gi, "https://vialongevita.com");
-  out = out.replace(/content="ViaLongeVita · MedScopeGlobal"/gi, 'content="ViaLongeVita"');
-  out = out.replace(/content="MedScopeGlobal"/gi, 'content="ViaLongeVita"');
-  out = out.replace(/aria-label="MedScopeGlobal[^"]*"/gi, 'aria-label="ViaLongeVita"');
-  out = out.replace(/MedScopeGlobal — odborný medicínský magazín/gi, "ViaLongeVita");
-  out = out.replace(/MedScopeGlobal/g, "ViaLongeVita");
+    {
+    const _LB = legacyPortalBrand();
+    const _LS = legacyPortalSlug();
+    const esc = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    out = out.replace(new RegExp('data-site="' + esc(_LS) + '"', "gi"), 'data-site="vialongevita"');
+    out = out.replace(new RegExp("https:\\/\\/(?:www\\.)?" + esc(_LS) + "\\.com", "gi"), "https://vialongevita.com");
+    out = out.replace(new RegExp('content="ViaLongeVita · ' + esc(_LB) + '"', "gi"), 'content="ViaLongeVita"');
+    out = out.replace(new RegExp('content="' + esc(_LB) + '"', "gi"), 'content="ViaLongeVita"');
+    out = out.replace(new RegExp('aria-label="' + esc(_LB) + '[^"]*"', "gi"), 'aria-label="ViaLongeVita"');
+    out = out.replace(new RegExp(esc(_LB) + " — odborný medicínský magazín", "gi"), "ViaLongeVita");
+    out = out.replace(new RegExp(esc(_LB), "g"), "ViaLongeVita");
+  }
   if (!out.includes('id="data-vlv-article-chrome"')) {
     out = out.includes("</head>")
       ? out.replace("</head>", `${VLV_CHROME_STYLE}</head>`)

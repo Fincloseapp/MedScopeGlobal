@@ -8,8 +8,8 @@
   if (host !== "vialongevita.com" && host !== "www.vialongevita.com" && host !== "jidlo.vialongevita.com") {
     return;
   }
-  var SOURCE = "Zdroj: ViaLongeVita.com";
-  var SOURCE_EN = "Source: ViaLongeVita.com";
+  var SOURCE = "Zdroj: ViaLongeVita.com — Ověřené protokoly zdraví a dlouhověkosti.";
+  var SOURCE_EN = "Source: ViaLongeVita.com — Verified health and longevity protocols.";
   var isEn = (document.documentElement.lang || "").toLowerCase().indexOf("en") === 0;
   var label = isEn ? SOURCE_EN : SOURCE;
 

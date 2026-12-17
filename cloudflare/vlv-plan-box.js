@@ -1,70 +1,10 @@
 /**
- * Homepage / subscribe weight-plan box — Metoda Štíhlý talíř ViaLongeVita.
- * Science-based intake in the browser (~0.5 kg/week, floors 1200/1500 kcal).
- * Visitor copy stays plain — no formula names. Meal photos are absolute magazine URLs.
+ * Homepage / subscribe Štíhlý talíř UI — ViaLongeVita.
+ * Formulas and portion math live only on the worker (/api/vlv/calculate-plate).
+ * This module renders copy + posts inputs; it does not ship BMR/TDEE math to the browser.
  */
 
 const PLATE = "https://vialongevita.com/assets/covers/plate.webp";
-
-/** Diary `Ud` — keep the rounding so a 6 kg gap lands on 13 weeks at ~0.5 kg/week. Self-contained so toString() runs in the browser. */
-export function computePlan(state) {
-  const clamp = (n, a, b) => Math.min(b, Math.max(a, n));
-  const sex = state.sex === "m" ? "m" : "f";
-  const age = clamp(Math.round(Number(state.age)), 18, 90);
-  const height = clamp(Number(state.height), 130, 220);
-  const weight = clamp(Number(state.weight), 40, 250);
-  const target = clamp(Number(state.target), 40, 250);
-  const factors = { sedentary: 1.2, light: 1.375, moderate: 1.55, active: 1.725 };
-  const factor = factors[state.activity] || 1.55;
-  const bmr = 10 * weight + 6.25 * height - 5 * age + (sex === "m" ? 5 : -161);
-  const tdee = bmr * factor;
-  const floor = sex === "f" ? 1200 : 1500;
-  let kcal = tdee;
-  if (state.goal === "lose") kcal = Math.max(floor, tdee - (0.5 * 7700) / 7);
-  else if (state.goal === "gain") kcal = tdee + 250;
-  kcal = Math.round(kcal);
-  const pace = ((tdee - kcal) * 7) / 7700;
-  let proteinPerKg = 1.6;
-  if (state.goal === "lose") proteinPerKg = 2;
-  else if (state.goal === "gain") proteinPerKg = 1.8;
-  const protein = Math.round(proteinPerKg * weight);
-  let fat = (state.goal === "lose" ? 0.8 : 1) * weight;
-  const minFat = (kcal * 0.25) / 9;
-  const maxFat = (kcal * 0.35) / 9;
-  if (fat < minFat) fat = minFat;
-  if (state.goal !== "gain" && fat > maxFat) fat = maxFat;
-  fat = Math.round(fat);
-  let carbs = Math.round((kcal - protein * 4 - fat * 9) / 4);
-  if (carbs < 0) {
-    const over = protein * 4 + fat * 9 - kcal;
-    fat = Math.max(0, fat - Math.ceil(over / 9));
-    carbs = Math.max(0, Math.round((kcal - protein * 4 - fat * 9) / 4));
-  }
-  const fiber = clamp(Math.round((kcal / 1000) * 14), 25, 35);
-  // Soft daily free-sugar guide (~10 % of energy), never a punishment number.
-  const sugar = clamp(Math.round((kcal * 0.1) / 4), 25, 50);
-  const gap = weight - target;
-  let weeks = null;
-  if (state.goal === "lose" && gap > 0 && pace > 0.05) weeks = Math.ceil(gap / pace);
-  if (state.goal === "gain" && gap < 0 && pace < -0.05) weeks = Math.ceil(Math.abs(gap / pace));
-  return {
-    kcal,
-    protein,
-    fat,
-    carbs,
-    fiber,
-    sugar,
-    tdee: Math.round(tdee),
-    bmr: Math.round(bmr),
-    pace,
-    weeks,
-    birthYear: new Date().getFullYear() - age,
-    age,
-    height,
-    weight,
-    target,
-  };
-}
 
 const ASSET_V = "20261218d";
 

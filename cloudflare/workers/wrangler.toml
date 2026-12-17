@@ -1,0 +1,5 @@
+# Reference only. Deploy uses cloudflare/vlv-pay.wrangler.jsonc (worker vialongevita-pay).
+# Editorial cron is imported into vlv-pay.js — do not create a second Pages project.
+name = "vialongevita-pay-editorial-ref"
+main = "../vlv-pay.js"
+compatibility_date = "2026-10-31"
