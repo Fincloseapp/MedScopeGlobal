@@ -75,6 +75,38 @@
       "zone_name": "vialongevita.com"
     },
     {
+      "pattern": "vialongevita.com/cs/inzerce",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "vialongevita.com/cs/inzerce/*",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "vialongevita.com/en/inzerce",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "vialongevita.com/en/inzerce/*",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "www.vialongevita.com/cs/inzerce",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "www.vialongevita.com/cs/inzerce/*",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "www.vialongevita.com/en/inzerce",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "www.vialongevita.com/en/inzerce/*",
+      "zone_name": "vialongevita.com"
+    },
+    {
       "pattern": "vialongevita.com/cs/predplatne*",
       "zone_name": "vialongevita.com"
     },
