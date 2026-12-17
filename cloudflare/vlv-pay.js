@@ -3728,15 +3728,12 @@ function winterHomeIntroHtml(lang) {
 
 async function injectKvIntoHomeHtml(html, env, lang = "cs") {
   let out = String(html || "");
-  // Winter editorial — replace stale intro or inject when MagAZINE shell has none
-  if (/class="vlv-monthly-intro"/i.test(out) || /data-vlv-winter-intro=/i.test(out)) {
-    out = out.replace(
-      /<div class="vlv-monthly-intro"[^>]*>[\s\S]*?<\/div>/i,
-      winterHomeIntroHtml(lang)
-    );
-  } else if (/<main\b[^>]*>/i.test(out)) {
+  // Winter editorial — always ensure one visible intro (RSC payloads may still mention the class).
+  out = out.replace(/<div class="vlv-monthly-intro"[^>]*>[\s\S]*?<\/div>/gi, "");
+  out = out.replace(/<section\b[^>]*aria-label="Úvodník"[^>]*>[\s\S]*?<\/section>/gi, "");
+  if (/<main\b[^>]*>/i.test(out)) {
     out = out.replace(/<main\b[^>]*>/i, (m) => `${m}${winterHomeIntroHtml(lang)}`);
-  } else {
+  } else if (!/data-vlv-winter-intro=/i.test(out)) {
     out = winterHomeIntroHtml(lang) + out;
   }
   // Drop invented interview cards (pečovatelka Jana Novotná / pan Karel)
@@ -4186,11 +4183,17 @@ async function serveVlvHomeShell(request, env, locale) {
   const demo = talirDemoHtml(lang, env);
   html = reshapeHomeLayout(html, lang, demo);
   html = await injectKvIntoHomeHtml(html, env, lang);
+  if (!/data-vlv-winter-intro=/i.test(html)) {
+    html = /<main\b[^>]*>/i.test(html)
+      ? html.replace(/<main\b[^>]*>/i, (m) => `${m}${winterHomeIntroHtml(lang)}`)
+      : winterHomeIntroHtml(lang) + html;
+  }
   const headers = new Headers({
     "content-type": "text/html; charset=utf-8",
     "cache-control": "private, no-store",
     "cdn-cache-control": "no-store",
     "x-vlv-home": "1",
+    "x-vlv-winter": /data-vlv-winter-intro=/i.test(html) ? "1" : "0",
     "x-vlv-static-shell": "1",
     "x-vlv-static-overlay": "1",
     "x-vlv-kv-merge": "1",
