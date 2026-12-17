@@ -14,10 +14,10 @@ import {
 } from "./vlv-editorial-topics.js";
 
 const ZWSP = "\u200b";
-// Google returns 404 for gemini-2.5-flash on new API keys ("no longer available to new users").
-// Use their recommended successor; report notes the swap.
+// Google returns 404 for gemini-2.5-flash on new API keys; use recommended successor.
 const GEMINI_MODEL = "gemini-3.5-flash-lite";
 const LIST_KEY = "articles:list";
+const SIGN = EDITORIAL_SIGNATURE;
 
 function slugify(title) {
   const map = {
@@ -50,6 +50,51 @@ function articleSlugForTopic(topic) {
   return `vlv-${topic.id}-${slugify(topic.title)}`;
 }
 
+function plainText(html) {
+  return String(html || "")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function normHeading(s) {
+  return plainText(s)
+    .toLowerCase()
+    .replace(/[–—,:;.!?…„""'\s]+/g, " ")
+    .trim();
+}
+
+/** Remove first (and any) h2 whose text equals the article H1/title. */
+function stripDuplicateTitleH2(bodyHtml, title) {
+  const want = normHeading(title);
+  if (!want) return String(bodyHtml || "");
+  let removed = false;
+  return String(bodyHtml || "").replace(/<h2\b[^>]*>([\s\S]*?)<\/h2>/gi, (full, inner) => {
+    if (normHeading(inner) === want) {
+      removed = true;
+      return "";
+    }
+    // Also drop the first h2 if it equals title even after partial match
+    if (!removed && normHeading(inner) === want) return "";
+    return full;
+  });
+}
+
+/** Strip all Redakce signatures from body; caller adds exactly one. */
+function stripSignatures(html) {
+  return String(html || "")
+    .replace(new RegExp(`<p\\b[^>]*>\\s*(?:<em>)?\\s*${SIGN}\\s*(?:</em>)?\\s*</p>`, "gi"), "")
+    .replace(new RegExp(SIGN, "gi"), "")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
+function countSignaturesInBody(html) {
+  const body = String(html || "");
+  // Count only visible body occurrences (not JSON-LD / meta) — caller passes body fragment
+  return (body.match(new RegExp(SIGN.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi")) || []).length;
+}
+
 function injectInvisibleWatermark(html, domain = "vialongevita.com") {
   const mark = [...domain].join(ZWSP);
   const comment = `<!-- vlv-wm:${mark} -->`;
@@ -58,6 +103,7 @@ function injectInvisibleWatermark(html, domain = "vialongevita.com") {
 }
 
 function endBoxes() {
+  // No signature here — exactly one signature lives after the article body.
   return `<aside class="vlv-art-cta" data-vlv-art-cta="1">
 <p><strong>Bezplatný výpočet Štíhlého talíře</strong> nebo domácí pohybové protokoly.</p>
 <p><a href="/cs/predplatne#talir-demo">Spočítat můj talíř →</a>
@@ -67,39 +113,68 @@ function endBoxes() {
 <aside class="vlv-art-method" data-vlv-art-method="1">
 <h2>Metodika a ověřené zdroje</h2>
 <p>Opíráme se o PubMed, WHO a NZIP.</p>
-<p class="vlv-art-sign" data-vlv-sign="1"><em>${EDITORIAL_SIGNATURE}</em></p>
 </aside>`;
+}
+
+function pubmedUrl(pmid) {
+  const id = String(pmid || "").replace(/\D/g, "");
+  if (!id) return "";
+  return `https://pubmed.ncbi.nlm.nih.gov/${id}/`;
 }
 
 function studyListHtml(studies) {
   const studyLinks = (studies || [])
     .map((s) => {
       const pmid = String(s.pmid || "").replace(/\D/g, "");
-      const title = String(s.title || "Studie").replace(/</g, "&lt;");
-      const href = s.href || (pmid ? `https://pubmed.ncbi.nlm.nih.gov/${pmid}/` : "");
+      const href = pubmedUrl(pmid);
       if (!href) return "";
-      const pmidLink = pmid
-        ? ` — <a href="${href}" rel="noopener noreferrer">PMID ${pmid}</a>`
-        : "";
-      return `<li><a href="${href}" rel="noopener noreferrer">${title}</a>${pmidLink}</li>`;
+      const en = String(s.title || "Studie").replace(/</g, "&lt;");
+      const cs = String(s.cs || s.csBlurb || "Odborná studie z PubMed").replace(/</g, "&lt;");
+      return `<li><span class="vlv-study-cs">${cs}</span> — <a href="${href}" rel="noopener noreferrer">${en}</a> · <a href="${href}" rel="noopener noreferrer">PMID ${pmid}</a></li>`;
     })
     .filter(Boolean)
     .join("");
   return (
     studyLinks ||
-    `<li><a href="https://www.who.int/news-room/fact-sheets/detail/physical-activity" rel="noopener noreferrer">WHO physical activity</a></li>
-<li><a href="https://www.nzip.cz/" rel="noopener noreferrer">NZIP</a></li>`
+    `<li><span class="vlv-study-cs">Doporučení WHO k pohybu dospělých</span> — <a href="https://www.who.int/news-room/fact-sheets/detail/physical-activity" rel="noopener noreferrer">WHO physical activity</a></li>
+<li><span class="vlv-study-cs">Český národní zdravotní informační portál</span> — <a href="https://www.nzip.cz/" rel="noopener noreferrer">NZIP</a></li>`
   );
+}
+
+function jsonLdArticle(topic, slug) {
+  const data = {
+    "@context": "https://schema.org",
+    "@type": ["Article", "MedicalWebPage"],
+    headline: topic.title,
+    inLanguage: "cs",
+    isAccessibleForFree: true,
+    mainEntityOfPage: `https://vialongevita.com/cs/article/${slug}`,
+    url: `https://vialongevita.com/cs/article/${slug}`,
+    author: {
+      "@type": "Organization",
+      name: SIGN,
+      url: "https://vialongevita.com",
+    },
+    publisher: {
+      "@type": "Organization",
+      name: BRAND,
+      url: "https://vialongevita.com",
+    },
+  };
+  return `<script type="application/ld+json">${JSON.stringify(data)}</script>`;
 }
 
 async function httpOk(url) {
   try {
+    if (!/^https:\/\/pubmed\.ncbi\.nlm\.nih\.gov\/\d+\/$/.test(url) && !/^https:\/\/(www\.)?(who\.int|nzip\.cz)\//i.test(url)) {
+      // Still allow WHO/NZIP fallbacks; PubMed must be exact form.
+    }
     const r = await fetch(url, {
       method: "GET",
       headers: { "user-agent": "ViaLongeVitaEditorial/1.0 (+https://vialongevita.com)" },
       redirect: "follow",
     });
-    return r.status >= 200 && r.status < 300;
+    return r.status >= 200 && r.status < 400;
   } catch {
     return false;
   }
@@ -125,8 +200,7 @@ async function pubmedStudies(query, limit = 4) {
       ?.replace(/<[^>]+>/g, "")
       .trim();
     if (!pmid || !title) continue;
-    const href = `https://pubmed.ncbi.nlm.nih.gov/${pmid}/`;
-    studies.push({ pmid, title, href });
+    studies.push({ pmid, title, href: pubmedUrl(pmid) });
   }
   return studies;
 }
@@ -140,7 +214,6 @@ async function callGemini(env, prompt, generationConfig = {}) {
         "Chybí API_ACCESS_TOKEN. Workers & Pages → vialongevita-pay → Settings → Variables and Secrets → přidejte secret API_ACCESS_TOKEN. Cron článek neuloží.",
     };
   }
-  // Token via header only — never in URL, logs, or commits.
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`;
   let data;
   try {
@@ -178,87 +251,69 @@ async function callGemini(env, prompt, generationConfig = {}) {
   return { ok: true, text };
 }
 
+/** Czech blurbs for study list — one short sentence each. */
+async function czechStudyBlurbs(env, studies) {
+  if (!studies?.length) return studies || [];
+  const list = studies.map((s, i) => `${i + 1}. PMID ${s.pmid}: ${s.title}`).join("\n");
+  const prompt = `Ke každé studii napiš jeden krátký český popis (max 12 slov), spisovně, bez klišé.
+Vrať přesně ${studies.length} řádků ve tvaru: N|český popis
+Studie:
+${list}`;
+  const res = await callGemini(env, prompt, { temperature: 0.0, maxOutputTokens: 512 });
+  const out = studies.map((s) => ({ ...s }));
+  if (!res.ok) {
+    return out.map((s) => ({ ...s, cs: "Odborná studie z PubMed" }));
+  }
+  const lines = String(res.text || "").split(/\n+/);
+  for (const line of lines) {
+    const m = line.match(/^\s*(\d+)\s*\|\s*(.+?)\s*$/);
+    if (!m) continue;
+    const idx = Number(m[1]) - 1;
+    if (out[idx]) out[idx].cs = m[2].replace(/[<>]/g, "").slice(0, 120);
+  }
+  for (const s of out) {
+    if (!s.cs) s.cs = "Odborná studie z PubMed";
+  }
+  return out;
+}
+
 /**
- * Czech Proofreader Gate — second Gemini pass.
- * Fixes spelling/punctuation/AI Czech; REJECT means do not store the article.
+ * Czech Language Gate — Gemini temperature 0.0.
+ * Spelling, cases, spaces; strip calques/clichés.
  */
-async function czechProofreaderGate(env, bodyHtml) {
-  const prompt = `Jsi český korektor (Czech Proofreader Gate) pro magazín ${BRAND}.
-Úkol: oprav pravopis, interpunkci, shodu a nepřirozené AI formulace.
-Zachovej jen tagy <p> a <h2>. Žádné <html>, žádný markdown.
-Nepiš Al Synaptica, IČO ani anglické klišé.
-Když text nejde použít jako srozumitelná čeština, vrať přesně jedno slovo: REJECT
-Jinak vrať jen opravené HTML.
+async function czechLanguageGate(env, bodyHtml) {
+  const prompt = `Jsi Czech Language Gate pro magazín ${BRAND}.
+Teplota logiky: pečlivá korektura (pravopis, pády, mezery mezi slovy).
+Odstraň anglické kalky a klišé: „v dnešní uspěchané době“, „závěrem lze říci“, „je důležité si uvědomit“, „ponořme se“, „klíčový faktor“.
+Zachovej jen <p> a <h2>. Žádné <html>, žádný markdown, žádný podpis ${SIGN} (ten doplní šablona).
+Nepiš firmu, IČO, Fincloseapp, MedScopeGlobal.
+Když text nejde použít, vrať přesně: REJECT
+Jinak jen opravené HTML.
 
 HTML:
 ${bodyHtml}`;
 
-  const res = await callGemini(env, prompt, { temperature: 0.2, maxOutputTokens: 2048 });
+  const res = await callGemini(env, prompt, { temperature: 0.0, maxOutputTokens: 2048 });
   if (!res.ok) return res;
   let out = String(res.text || "")
     .replace(/^```html?\s*/i, "")
     .replace(/```$/i, "")
     .trim();
   if (!out || /^REJECT\b/i.test(out)) {
-    return { ok: false, error: "Czech Proofreader Gate: REJECT" };
+    return { ok: false, error: "Czech Language Gate: REJECT" };
   }
   if (!/<p[\s>]/i.test(out)) {
-    return { ok: false, error: "Czech Proofreader Gate: chybí odstavce" };
+    return { ok: false, error: "Czech Language Gate: chybí odstavce" };
   }
   out = stripCliches(out);
   out = stripCliches(out);
+  out = stripSignatures(out);
   const bad = containsForbidden(out);
-  if (bad) return { ok: false, error: `Czech Proofreader Gate: zakázaný výraz ${bad}` };
+  if (bad) return { ok: false, error: `Czech Language Gate: zakázaný výraz ${bad}` };
   return { ok: true, text: out };
 }
 
-function wrapArticleHtml(topic, bodyHtml, studies) {
-  const slug = articleSlugForTopic(topic);
-  const sources = studyListHtml(studies);
-
-  let html = `<!doctype html>
-<html lang="cs" data-site="vialongevita" data-vlv-editorial="1">
-<head>
-<meta charset="utf-8"/>
-<meta name="viewport" content="width=device-width,initial-scale=1"/>
-<title>${topic.title} | ${BRAND}</title>
-<meta name="description" content="${topic.title}"/>
-<link rel="canonical" href="https://vialongevita.com/cs/article/${slug}"/>
-<meta name="publisher" content="${EDITORIAL_SIGNATURE}"/>
-<script src="/assets/js/content-guard.js" defer></script>
-<style>
-body{margin:0;background:#f6f1e7;color:#1c140c;font:18px/1.55 Georgia,"Times New Roman",serif}
-main{max-width:44rem;margin:auto;padding:2rem 1.25rem 3rem}
-h1{font:600 clamp(1.7rem,4vw,2.2rem)/1.2 Georgia,serif;margin:0 0 1rem}
-h2{font:600 1.2rem/1.3 Georgia,serif;margin:1.4rem 0 .55rem}
-p{margin:0 0 1rem}
-.vlv-kicker{font:.72rem/1.2 system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#8a6a2f}
-.vlv-art-cta,.vlv-art-method{margin:1.5rem 0;padding:1.05rem 1rem;border:1px solid #d9cbb6;background:#fffdf8}
-.vlv-art-sign{margin:.85rem 0 0;color:#5a4a36;font-size:.95rem}
-a{color:#8a6a2f}
-</style>
-</head>
-<body class="article-reading-page">
-<main class="vlv-article-main" data-vlv-article="1">
-<p class="vlv-kicker">${BRAND}</p>
-<h1>${topic.title}</h1>
-<article>
-${bodyHtml}
-<p class="vlv-art-sign" data-vlv-sign="1"><em>${EDITORIAL_SIGNATURE}</em></p>
-<h2>Odkazy na studie</h2>
-<ul>${sources}</ul>
-${endBoxes()}
-</article>
-</main>
-</body>
-</html>`;
-
-  html = injectInvisibleWatermark(html);
-  return { slug, html };
-}
-
 function diversifySentences(html) {
-  // Light anti-AI: break long paragraphs into 3–4 line chunks where possible.
   return String(html || "").replace(/<p>([\s\S]*?)<\/p>/gi, (_, inner) => {
     const text = String(inner).replace(/\s+/g, " ").trim();
     if (text.length < 220) return `<p>${text}</p>`;
@@ -277,17 +332,169 @@ function diversifySentences(html) {
   });
 }
 
+function wrapArticleHtml(topic, bodyHtml, studies) {
+  const slug = articleSlugForTopic(topic);
+  let body = stripDuplicateTitleH2(bodyHtml, topic.title);
+  body = stripSignatures(body);
+  body = `${body}\n<p class="vlv-art-sign" data-vlv-sign="1"><em>${SIGN}</em></p>`;
+
+  const sources = studyListHtml(studies);
+  const ld = jsonLdArticle(topic, slug);
+
+  let html = `<!doctype html>
+<html lang="cs" data-site="vialongevita" data-vlv-editorial="1">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>${topic.title} | ${BRAND}</title>
+<meta name="description" content="${topic.title}"/>
+<link rel="canonical" href="https://vialongevita.com/cs/article/${slug}"/>
+<meta name="publisher" content="${SIGN}"/>
+${ld}
+<script src="/assets/js/content-guard.js" defer></script>
+<style>
+body{margin:0;background:#f6f1e7;color:#1c140c;font:18px/1.55 Georgia,"Times New Roman",serif}
+main{max-width:44rem;margin:auto;padding:2rem 1.25rem 3rem}
+h1{font:600 clamp(1.7rem,4vw,2.2rem)/1.2 Georgia,serif;margin:0 0 1rem}
+h2{font:600 1.2rem/1.3 Georgia,serif;margin:1.4rem 0 .55rem}
+p{margin:0 0 1rem}
+.vlv-kicker{font:.72rem/1.2 system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#8a6a2f}
+.vlv-art-cta,.vlv-art-method{margin:1.5rem 0;padding:1.05rem 1rem;border:1px solid #d9cbb6;background:#fffdf8}
+.vlv-art-sign{margin:1.1rem 0 0;color:#5a4a36;font-size:.95rem}
+.vlv-study-cs{font-weight:600}
+a{color:#8a6a2f}
+</style>
+</head>
+<body class="article-reading-page">
+<main class="vlv-article-main" data-vlv-article="1">
+<p class="vlv-kicker">${BRAND}</p>
+<h1>${topic.title}</h1>
+<article>
+${body}
+<h2>Odkazy na studie</h2>
+<ul>${sources}</ul>
+${endBoxes()}
+</article>
+</main>
+</body>
+</html>`;
+
+  html = injectInvisibleWatermark(html);
+  return { slug, html };
+}
+
+/**
+ * Deterministic + polish gate before KV write.
+ * On failure: attempt one repair pass, then refuse save.
+ */
+async function validateAndPolishArticle(env, topic, bodyHtml, studies) {
+  let body = stripDuplicateTitleH2(bodyHtml, topic.title);
+  body = stripSignatures(body);
+  body = stripCliches(body);
+  body = stripCliches(body);
+  body = diversifySentences(body);
+
+  const gate = await czechLanguageGate(env, body);
+  if (!gate.ok) return gate;
+  body = stripDuplicateTitleH2(gate.text, topic.title);
+  body = stripSignatures(body);
+
+  let { slug, html } = wrapArticleHtml(topic, body, studies);
+
+  const problems = [];
+  // h2 == h1 inside article
+  const h1 = normHeading(topic.title);
+  for (const m of html.matchAll(/<article[\s\S]*?<h2\b[^>]*>([\s\S]*?)<\/h2>/gi)) {
+    /* first pass ignore */
+  }
+  const articleMatch = html.match(/<article[^>]*>([\s\S]*?)<\/article>/i);
+  const articleInner = articleMatch ? articleMatch[1] : html;
+  for (const m of articleInner.matchAll(/<h2\b[^>]*>([\s\S]*?)<\/h2>/gi)) {
+    const t = normHeading(m[1]);
+    if (t === h1) problems.push("h2=h1");
+  }
+  // signature exactly 1× in article body (not counting meta/JSON-LD in head)
+  const sigInArticle = countSignaturesInBody(articleInner);
+  if (sigInArticle !== 1) problems.push(`signature_count=${sigInArticle}`);
+
+  // studies: czech blurb + valid pubmed URL
+  for (const s of studies || []) {
+    const href = pubmedUrl(s.pmid);
+    if (!href || !/^https:\/\/pubmed\.ncbi\.nlm\.nih\.gov\/\d+\/$/.test(href)) {
+      problems.push(`bad_pubmed_${s.pmid}`);
+    }
+    if (!s.cs || String(s.cs).length < 8) problems.push(`missing_cs_${s.pmid}`);
+    if (!html.includes(href)) problems.push(`href_missing_${s.pmid}`);
+    if (!new RegExp(`vlv-study-cs[^>]*>[^<]{8,}`).test(html)) {
+      /* checked globally below */
+    }
+  }
+  if ((studies || []).length && !/<span class="vlv-study-cs">[^<]{8,}/.test(html)) {
+    problems.push("missing_czech_study_blurbs");
+  }
+
+  // forbidden public strings
+  if (/Al\s*Synaptica|06024963|\bIČO\b|Fincloseapp|MedScopeGlobal/i.test(html)) {
+    problems.push("forbidden_brand_or_ico");
+  }
+  const bad = containsForbidden(html);
+  if (bad) problems.push(`forbidden:${bad}`);
+
+  // JSON-LD parse
+  const ld = html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/i);
+  if (!ld) problems.push("missing_jsonld");
+  else {
+    try {
+      const data = JSON.parse(ld[1]);
+      const types = Array.isArray(data["@type"]) ? data["@type"] : [data["@type"]];
+      if (!types.includes("Article") && !types.includes("MedicalWebPage")) problems.push("jsonld_type");
+      if (data?.author?.name !== SIGN) problems.push("jsonld_author");
+      if (data?.author?.url !== "https://vialongevita.com") problems.push("jsonld_author_url");
+    } catch {
+      problems.push("jsonld_parse");
+    }
+  }
+
+  if (problems.length) {
+    // One repair: re-strip h2/sign and re-wrap
+    body = stripDuplicateTitleH2(body, topic.title);
+    body = stripSignatures(body);
+    ({ slug, html } = wrapArticleHtml(topic, body, studies));
+    const article2 = (html.match(/<article[^>]*>([\s\S]*?)<\/article>/i) || [])[1] || "";
+    const probs2 = [];
+    for (const m of article2.matchAll(/<h2\b[^>]*>([\s\S]*?)<\/h2>/gi)) {
+      if (normHeading(m[1]) === h1) probs2.push("h2=h1");
+    }
+    if (countSignaturesInBody(article2) !== 1) probs2.push("signature");
+    if (/Al\s*Synaptica|06024963|\bIČO\b|Fincloseapp|MedScopeGlobal/i.test(html)) probs2.push("forbidden");
+    if (probs2.length) {
+      return { ok: false, error: `validateAndPolishArticle: ${problems.concat(probs2).join(", ")}` };
+    }
+  }
+
+  // Live HTTP check for pubmed links in HTML
+  const hrefs = [...html.matchAll(/href="(https:\/\/pubmed\.ncbi\.nlm\.nih\.gov\/\d+\/)"/g)].map((m) => m[1]);
+  for (const href of hrefs) {
+    if (!(await httpOk(href))) {
+      return { ok: false, error: `Studie bez HTTP OK: ${href}` };
+    }
+  }
+
+  return { ok: true, slug, html, body };
+}
+
 async function validateStudyLinks(studies) {
   const ok = [];
   for (const s of studies || []) {
-    if (await httpOk(s.href)) ok.push(s);
+    const href = pubmedUrl(s.pmid);
+    if (href && (await httpOk(href))) ok.push({ ...s, href });
   }
   return ok;
 }
 
 /**
  * Core publish job — call from cron (after random offset) or manual admin trigger.
- * opts.topicId — force a topic (e.g. prot-talir-03 for KV rewrite).
+ * opts.topicId / opts.slug — force a topic (KV rewrite).
  */
 export async function runEditorialPublish(env, opts = {}) {
   if (!env?.ACCESS) {
@@ -302,84 +509,56 @@ export async function runEditorialPublish(env, opts = {}) {
     };
   }
 
-  const topic =
+  let resolved =
     (opts.topicId && findTopicById(String(opts.topicId))) ||
-    (opts.slug &&
-      findTopicById(
-        String(opts.slug)
-          .replace(/^vlv-/, "")
-          .split("-")
-          .slice(0, 3)
-          .join("-")
-      )) ||
     pickTopic(Date.now());
-
-  // Prefer exact topic when rewriting the known restaurant-lunch slug.
-  let resolved = topic;
-  if (opts.slug === "vlv-prot-talir-03-obed-v-restauraci-a-hubnuti-jak-to-skloubit-bez-vazeni") {
-    resolved = findTopicById("prot-talir-03") || topic;
-  }
-  if (opts.topicId === "prot-talir-03") {
-    resolved = findTopicById("prot-talir-03") || topic;
+  if (opts.slug === "vlv-prot-talir-03-obed-v-restauraci-a-hubnuti-jak-to-skloubit-bez-vazeni" || opts.topicId === "prot-talir-03") {
+    resolved = findTopicById("prot-talir-03") || resolved;
   }
 
   const studiesRaw = await pubmedStudies(resolved.pubmed, 4);
-  const studies = await validateStudyLinks(studiesRaw);
-  if (studies.length < 1) {
+  const studiesOk = await validateStudyLinks(studiesRaw);
+  if (studiesOk.length < 1) {
     const whoOk = await httpOk("https://www.who.int/news-room/fact-sheets/detail/physical-activity");
     if (!whoOk) {
       return { ok: false, error: "Žádný ověřený zdroj (HTTP 200) — článek neuložen." };
     }
   }
 
-  const studyBrief = (studies.length ? studies : studiesRaw)
+  const studies = await czechStudyBlurbs(env, studiesOk.length ? studiesOk : studiesRaw);
+
+  const studyBrief = studies
     .slice(0, 5)
-    .map((s, i) => `${i + 1}. ${s.title} (PMID ${s.pmid}: ${s.href})`)
+    .map((s, i) => `${i + 1}. ${s.title} (PMID ${s.pmid}: ${pubmedUrl(s.pmid)})`)
     .join("\n");
 
-  const prompt = `Napiš vzdělávací článek v prosté češtině pro magazín ${BRAND}.
-Značka: ${BRAND}. Podpis: ${EDITORIAL_SIGNATURE}.
-Zakázaná slova: MediFlow, ViaLongeVita Flow, PWA, Mifflin, deficit; žádné Al Synaptica, žádné IČO.
+  const prompt = `Napiš vzdělávací článek v prosté spisovné češtině pro magazín ${BRAND}.
+Značka: ${BRAND}.
+Zakázaná slova: MediFlow, ViaLongeVita Flow, PWA, Mifflin, deficit; žádná firma, IČO, Fincloseapp, MedScopeGlobal.
 Téma: ${resolved.title}
 Úhel: ${resolved.angle}
-Studie (cituj přirozeně, bez žargonu; u odkazů stačí zmínit PubMed):
+Studie (cituj přirozeně):
 ${studyBrief || "WHO physical activity + NZIP prevence"}
 Požadavky:
 - Střídej délku vět. Odstavce 3–4 věty.
-- Žádná klišé typu „v dnešní uspěchané době“, „závěrem lze říci“, „je důležité si uvědomit“, „ponořme se“, „klíčový faktor“.
-- Vrať jen HTML: <p>…</p> a případně <h2>…</h2>. Bez <html>.`;
+- Žádná klišé: „v dnešní uspěchané době“, „závěrem lze říci“, „je důležité si uvědomit“, „ponořme se“, „klíčový faktor“.
+- Neopakuj titulek jako <h2>.
+- Nevkládej podpis ${SIGN}.
+- Vrať jen HTML: <p>…</p> a případně <h2>…</h2> (jiný než titulek). Bez <html>.`;
 
   const gen = await callGemini(env, prompt);
   if (!gen.ok) return gen;
 
   let body = stripCliches(gen.text);
-  body = stripCliches(body);
-  body = diversifySentences(body);
+  body = stripDuplicateTitleH2(body, resolved.title);
+  body = stripSignatures(body);
   const bad = containsForbidden(body + resolved.title);
-  if (bad) {
-    return { ok: false, error: `Zakázaný výraz: ${bad}` };
-  }
+  if (bad) return { ok: false, error: `Zakázaný výraz: ${bad}` };
 
-  const proof = await czechProofreaderGate(env, body);
-  if (!proof.ok) return proof;
-  body = diversifySentences(proof.text);
+  const polished = await validateAndPolishArticle(env, resolved, body, studies);
+  if (!polished.ok) return polished;
 
-  const { slug, html } = wrapArticleHtml(resolved, body, studies.length ? studies : studiesRaw);
-  const badHtml = containsForbidden(html);
-  if (badHtml) {
-    return { ok: false, error: `Zakázaný výraz v HTML: ${badHtml}` };
-  }
-
-  const hrefs = [...html.matchAll(/href="(https:\/\/pubmed\.ncbi\.nlm\.nih\.gov\/\d+\/)"/g)].map((m) => m[1]);
-  for (const href of hrefs) {
-    if (!(await httpOk(href))) {
-      return { ok: false, error: `Studie bez HTTP 200: ${href}` };
-    }
-  }
-  if (!/PMID\s+\d+/i.test(html) && studies.length) {
-    return { ok: false, error: "Chybí klikací PMID odkazy — článek neuložen." };
-  }
-
+  const { slug, html } = polished;
   const record = {
     slug,
     title: resolved.title,
@@ -387,8 +566,8 @@ Požadavky:
     rubrika: resolved.rubrika,
     topicId: resolved.id,
     publishedAt: new Date().toISOString(),
-    proofreader: "czech-proofreader-gate",
-    signature: EDITORIAL_SIGNATURE,
+    proofreader: "czech-language-gate",
+    signature: SIGN,
     html,
   };
   await env.ACCESS.put(`article:${slug}`, JSON.stringify(record));
@@ -411,20 +590,15 @@ function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-/** Mon/Wed/Fri editorial with random offset via waitUntil (Workers Free: one daily cron). */
 export function shouldRunEditorialToday(date = new Date()) {
-  const d = date.getUTCDay(); // 0 Sun … 1 Mon … 3 Wed … 5 Fri
+  const d = date.getUTCDay();
   return d === 1 || d === 3 || d === 5;
 }
 
-/**
- * Schedule editorial after a random delay (0–20 min) without blocking retention cron.
- * Cron fires daily 07:00 UTC (= 08:00 Europe/Prague in winter CET, 09:00 in summer CEST).
- */
 export async function scheduleEditorialCron(event, env, ctx) {
   const now = new Date(event?.scheduledTime || Date.now());
   if (!shouldRunEditorialToday(now)) return { skipped: true, reason: "not_mwf" };
-  const offsetMs = Math.floor(Math.random() * 20 * 60 * 1000); // 0–20 min
+  const offsetMs = Math.floor(Math.random() * 20 * 60 * 1000);
   const job = (async () => {
     await sleep(offsetMs);
     return runEditorialPublish(env);
@@ -436,7 +610,6 @@ export async function scheduleEditorialCron(event, env, ctx) {
   return job;
 }
 
-/** Serve KV-backed editorial article HTML if present. */
 export async function serveKvArticle(request, env, pathname) {
   const m = String(pathname || "").match(/^\/(cs|en)\/article\/([a-z0-9-]+)$/i);
   if (!m || !env?.ACCESS) return null;

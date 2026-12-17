@@ -98,7 +98,7 @@ function copyFor(cs) {
         ],
       ],
       methodFine:
-        "Metoda Štíhlý talíř ViaLongeVita™ — originální metodika a software redakce ViaLongeVita (Al Synaptica Research Institute s.r.o.). Všechna práva vyhrazena.",
+        "Metoda Štíhlý talíř ViaLongeVita™ — originální metodika a software redakce ViaLongeVita. Všechna práva vyhrazena.",
       demoTitle: "Talíř — jídla podle fotky",
       demoLead:
         "Snídaně, oběd, večeře i svačina podle fotky. Klepněte a uvidíte kcal a bílkoviny toho jídla.",
@@ -266,7 +266,7 @@ function copyFor(cs) {
       ],
     ],
     methodFine:
-      "ViaLongeVita Slim Plate Method™ — original method and software of the ViaLongeVita newsroom (Al Synaptica Research Institute s.r.o.). All rights reserved.",
+      "ViaLongeVita Slim Plate Method™ — original method and software of the ViaLongeVita newsroom. All rights reserved.",
     demoTitle: "Plate — meals from a photo",
     demoLead: "Breakfast, lunch, dinner, and a snack from the photo. Tap to see that meal’s kcal and protein.",
     meters: "Protein · Fiber",

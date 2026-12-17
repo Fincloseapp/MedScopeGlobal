@@ -151,10 +151,13 @@ export function brandVlvHtml(html, localeHint) {
       .replace(/<p class="vlv-footer-brand">[\s\S]*?<\/p>\s*/i, "")
       .replace(/<p class="vlv-domain">[\s\S]*?<\/p>\s*/i, "")
       .replace(/<p><strong>ViaLongeVita<\/strong>\s*·\s*vialongevita\.com<\/p>\s*/i, "")
-      .replace(/Al Synaptica Research s\.r\.o\./g, "Al Synaptica Research Institute s.r.o.");
+      .replace(/Al Synaptica Research(?: Institute)? s\.r\.o\.(?:,?\s*IČO\s*06024963)?/gi, "ViaLongeVita")
+      .replace(/IČO\s*06024963/gi, "")
+      .replace(
+        /<p class="vlv-fine">[\s\S]*?Al Synaptica[\s\S]*?<\/p>/gi,
+        '<p class="vlv-fine">Vydává ViaLongeVita · <a href="https://vialongevita.com">vialongevita.com</a> · <a href="mailto:info@vialongevita.com">info@vialongevita.com</a></p>'
+      );
     const logo = vlvFooterLogo(lang, footerDark);
-    const legal = f.match(/<p\b[^>]*>(?:(?!<\/p>)[\s\S])*Al Synaptica Research Institute s\.r\.o\.[\s\S]*?<\/p>/i);
-    if (legal) return f.replace(legal[0], `${logo}${legal[0]}`);
     return f.replace(/(<footer\b[^>]*>)/i, `$1${logo}`);
   });
 

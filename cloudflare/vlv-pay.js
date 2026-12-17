@@ -384,8 +384,11 @@ function vlvChromeFooter(locale = "cs") {
   const origin = "https://vialongevita.com";
   const home = `${origin}/${lang}/vialongevita`;
   const method = cs
-    ? "Metoda Štíhlý talíř ViaLongeVita™ — originální metodika a software redakce ViaLongeVita (Al Synaptica Research Institute s.r.o.). Všechna práva vyhrazena."
-    : "ViaLongeVita Slim Plate Method™ — original method and software of the ViaLongeVita newsroom (Al Synaptica Research Institute s.r.o.). All rights reserved.";
+    ? "Metoda Štíhlý talíř ViaLongeVita™ — originální metodika a software redakce ViaLongeVita. Všechna práva vyhrazena."
+    : "ViaLongeVita Slim Plate Method™ — original method and software of the ViaLongeVita newsroom. All rights reserved.";
+  const publisherLine = cs
+    ? 'Vydává ViaLongeVita · <a href="https://vialongevita.com">vialongevita.com</a> · <a href="mailto:info@vialongevita.com">info@vialongevita.com</a>'
+    : 'Published by ViaLongeVita · <a href="https://vialongevita.com">vialongevita.com</a> · <a href="mailto:info@vialongevita.com">info@vialongevita.com</a>';
   return `<footer class="vlv-site-footer" data-vlv-footer="1">
 <p class="vlv-footer-brand">ViaLongeVita</p>
 <p class="vlv-domain"><a href="https://vialongevita.com/${lang}">vialongevita.com</a></p>
@@ -399,8 +402,8 @@ function vlvChromeFooter(locale = "cs") {
 <a href="${origin}/${lang}/predplatne">${cs ? "Předplatné" : "Subscribe"}</a>
 </nav>
 <p class="vlv-fine">${method}</p>
-<p class="vlv-fine">${cs ? "Vydává ViaLongeVita na vialongevita.com. Texty jsou vzdělávací a nenahrazují vyšetření lékařem." : "Published by ViaLongeVita on vialongevita.com. Educational content — not a substitute for medical advice."}</p>
-<p class="vlv-fine">Al Synaptica Research Institute s.r.o., IČO 06024963 · <a href="mailto:info@vialongevita.com">info@vialongevita.com</a></p>
+<p class="vlv-fine">${cs ? "Texty jsou vzdělávací a nenahrazují vyšetření lékařem." : "Educational content — not a substitute for medical advice."}</p>
+<p class="vlv-fine">${publisherLine}</p>
 </footer>`;
 }
 
@@ -1786,7 +1789,7 @@ async function accountPage(request, env) {
 <input type="password" name="password2" minlength="8" required autocomplete="new-password">
 <button type="submit">${cs ? "Uložit a pokračovat" : "Save and continue"}</button>
 </form>
-<p class="muted">${cs ? "Platba přes Stripe. Vydavatel: Al Synaptica Research Institute s.r.o., IČO 06024963." : "Paid via Stripe. Publisher: Al Synaptica Research Institute s.r.o."}</p>`
+<p class="muted">${cs ? "Platba přes Stripe. Vydává ViaLongeVita · vialongevita.com · info@vialongevita.com." : "Paid via Stripe. Published by ViaLongeVita · vialongevita.com · info@vialongevita.com."}</p>`
   );
 }
 
@@ -2529,7 +2532,7 @@ function buildMagazineMail({ kind, locale, email, interval, articlePath: art, is
     <p style="margin:0 0 1rem;font-size:1.02rem;line-height:1.55">${lead}</p>
     <p style="margin:0 0 1.1rem"><a href="${primaryHref}" style="display:inline-block;background:#1c140c;color:#fbf7ef;text-decoration:none;padding:.9rem 1.15rem;font:700 .95rem/1.2 system-ui,sans-serif">${escHtml(primaryLabel)}</a></p>
     ${secondary}
-    <p style="margin:1.4rem 0 0;font-size:.82rem;color:#5c4d3a">${FROM_NAME} · <a href="mailto:${FROM_EMAIL}" style="color:#5c4d3a">${FROM_EMAIL}</a><br>${cs ? "Vydavatel: Al Synaptica Research Institute s.r.o." : "Publisher: Al Synaptica Research Institute s.r.o."}</p>
+    <p style="margin:1.4rem 0 0;font-size:.82rem;color:#5c4d3a">${FROM_NAME} · <a href="mailto:${FROM_EMAIL}" style="color:#5c4d3a">${FROM_EMAIL}</a><br>${cs ? "Vydává ViaLongeVita · vialongevita.com" : "Published by ViaLongeVita · vialongevita.com"}</p>
   </div>
 </div></body></html>`;
 
@@ -3239,7 +3242,7 @@ function enrichLockedArticleShell(html, path, locale, env) {
 </aside>
 <aside class="vlv-art-method" data-vlv-art-method="1" style="margin:1.25rem 0 0;padding:1.05rem 1rem;border:1px solid rgba(176,141,62,.35);background:#fbf7ef">
 <h2 style="margin:0 0 .45rem;font:1.15rem/1.3 Georgia,serif">Metodika a ověřené zdroje</h2>
-<p style="margin:0;font:.95rem/1.5 Georgia,serif;color:#3d3226">Opíráme se o PubMed, WHO a NZIP. Vydavatel: Al Synaptica Research Institute s.r.o.</p>
+<p style="margin:0;font:.95rem/1.5 Georgia,serif;color:#3d3226">Opíráme se o PubMed, WHO a NZIP. Vydává ViaLongeVita · vialongevita.com.</p>
 </aside>`
     : `<aside class="vlv-art-cta" data-vlv-art-cta="1" style="margin:1.5rem 0;padding:1.05rem 1rem;border:1px solid #d9cbb6;background:#fffdf8">
 <p style="margin:0 0 .55rem;font:1.05rem/1.45 Georgia,serif"><strong>Free Slim Plate calculation</strong> or home movement protocols.</p>
@@ -3247,7 +3250,7 @@ function enrichLockedArticleShell(html, path, locale, env) {
 </aside>
 <aside class="vlv-art-method" data-vlv-art-method="1" style="margin:1.25rem 0 0;padding:1.05rem 1rem;border:1px solid rgba(176,141,62,.35);background:#fbf7ef">
 <h2 style="margin:0 0 .45rem;font:1.15rem/1.3 Georgia,serif">Method and verified sources</h2>
-<p style="margin:0;font:.95rem/1.5 Georgia,serif;color:#3d3226">We lean on PubMed, WHO and NZIP. Publisher: Al Synaptica Research Institute s.r.o.</p>
+<p style="margin:0;font:.95rem/1.5 Georgia,serif;color:#3d3226">We lean on PubMed, WHO and NZIP. Published by ViaLongeVita · vialongevita.com.</p>
 </aside>`;
   const main = `<main class="vlv-article-main article-reading-page">
 <p class="vlv-kicker">ViaLongeVita <span style="display:inline-block;margin-left:.35rem;padding:.2rem .45rem;background:#1c140c;color:#fbf7ef;font:700 .68rem/1 system-ui,sans-serif;letter-spacing:.04em">+ PRO Protokol</span></p>

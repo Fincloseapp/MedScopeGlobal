@@ -25,8 +25,8 @@ export function tripwireCtaLabel(cs) {
 
 export function methodSeal(cs) {
   return cs
-    ? "ORIGINÁLNÍ METODIKA VIALONGEVITA™ · DATA WHO, EFSA & NZIP (Al Synaptica Research Institute s.r.o.)"
-    : "ORIGINAL VIALONGEVITA™ METHOD · WHO, EFSA & NZIP DATA (Al Synaptica Research Institute s.r.o.)";
+    ? "ORIGINÁLNÍ METODIKA VIALONGEVITA™ · DATA WHO, EFSA & NZIP"
+    : "ORIGINAL VIALONGEVITA™ METHOD · WHO, EFSA & NZIP DATA";
 }
 
 export function verificationBoxHtml(locale) {
