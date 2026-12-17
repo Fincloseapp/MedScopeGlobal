@@ -1,18 +1,22 @@
 # ViaLongeVita / MedScopeGlobal — agent rules
 
 ## Public site copy (vialongevita.com)
-- Firma (Al Synaptica Research Institute s.r.o.) a IČO 06024963 smí být **jen** na stránkách obchodních podmínek a ochrany soukromí (`/cs|/en/terms`, `/cs|/en/privacy` a aliasy).
-- Veřejné patičky, homepage, předplatné, inzerce, tržiště, články, e-maily: **bez** firmy a IČO. Text: `Vydává ViaLongeVita · vialongevita.com · info@vialongevita.com`.
-- Uživatelské texty: spisovná čeština (EN stránky spisovná angličtina). Žádné AI klišé („v dnešní uspěchané době“, „závěrem lze říci“, „je důležité si uvědomit“, „ponořme se“, „klíčový faktor“).
+- Firma (Al Synaptica Research Institute s.r.o.) a IČO 06024963 smí být **jen** na stránkách obchodních podmínek a ochrany soukromí (`/cs|/en/terms`, `/cs|/en/privacy` a aliasy). Sídlo: Třešňová 1046, Poruba, 73514 Orlová (ARES) — vždy správná čeština, žádný mojibake.
+- Veřejné patičky, homepage, předplatné, inzerce, tržiště, články, e-maily, o-nas: **bez** firmy a IČO. Text: `Vydává ViaLongeVita · vialongevita.com · info@vialongevita.com`.
+- Zakázané ve veřejném HTML/JS/JSON/worker výstupu: **MedScopeGlobal**, **medscopeglobal**, **OrdiZapis**, **MediFlow**, **MeDiprep**, **MeDipacient**, **Student LF**, **Lékař v praxi**, `demo-` v URL, `info@medscopeglobal.com`.
+- FAQ / předplatné: jen ViaLongeVita PRO — 14 dní 49 Kč, pak 1 490 Kč/rok nebo 249 Kč/měsíc.
+- Uživatelské texty: spisovná čeština (EN stránky spisovná angličtina). Kontrola UTF-8 (žádné `TÅ™e…`, `Ã¡`, `?` místo háčků). Žádné AI klišé („v dnešní uspěchané době“, „závěrem lze říci“, „je důležité si uvědomit“, „ponořme se“, „klíčový faktor“).
 
 ## Repo names vs public code
-- Názvy GitHub repa / org (Fincloseapp, MedScopeGlobal) **nepatří** do veřejně nasazovaného HTML/JS/CSS/API odpovědí na vialongevita.com.
+- Názvy GitHub repa / org (Fincloseapp, MedScopeGlobal) a interní CI **nepatří** do veřejně nasazovaného HTML/JS/CSS/API odpovědí na vialongevita.com.
 - Interní CI, wrangler binding resource names a nepřebíjené tooling mohou zůstat — ale ne v klientském výstupu.
 
 ## Editorial (Workers Cron + KV)
 - Před zápisem do KV vždy `validateAndPolishArticle` + Czech Language Gate (Gemini teplota 0.0).
-- Deterministic: žádné h2=h1, podpis „Redakce ViaLongeVita“ přesně 1× v těle, studie s českým popisem a platným `https://pubmed.ncbi.nlm.nih.gov/{pmid}/`, žádná firma/IČO/Fincloseapp/MedScopeGlobal.
-- Před deployem: kontrola HTML, JSON-LD a duplicit nadpisů/podpisů.
+- Cover: `pickCoverForRubrika` — soubor z `/assets/covers/` dané rubriky, který není mezi posledními 3 v `articles:list`.
+- Topics: ≥60 neopakujících se, mix 70/20/10.
+- Deterministic: žádné h2=h1, podpis „Redakce ViaLongeVita“ přesně 1× v těle, studie s českým popisem a platným `https://pubmed.ncbi.nlm.nih.gov/{pmid}/`, žádná firma/IČO/Fincloseapp/MedScopeGlobal/OrdiZapis/MediFlow/MeDiprep.
+- Před deployem: kontrola HTML, JSON-LD, UTF-8 češtiny a duplicit nadpisů/podpisů.
 
 ## Deploy
 - ViaLongeVita: jen wrangler na vialongevita.com (`vialongevita-pay`, `vialongevita-static`). Nikdy medscopeglobal.com / Vercel pro VLV surface.

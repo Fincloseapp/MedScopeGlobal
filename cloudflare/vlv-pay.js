@@ -520,13 +520,19 @@ function fixVlvArticleChrome(html, localeHint, env) {
   out = out.replace(/\/assets\/logo\/Logo_Transparent[^"'\\\s>]*/g, "/assets/magazine/vialongevita-email-lockup.jpg");
   out = out.replace(/\/assets\/logo\/Logo_Negative[^"'\\\s>]*/g, "/assets/magazine/vialongevita-email-lockup.jpg");
 
-  // Strip sister-app chrome that still leaks into VLV meta / JSON-LD / footers.
+  // Strip sister-app / legacy brand chrome from public HTML (not GitHub/CI).
   out = out.replace(/MediFlow/gi, "ViaLongeVita");
   out = out.replace(/MeDipacient/gi, "ViaLongeVita");
   out = out.replace(/MeDiprep/gi, "ViaLongeVita");
   out = out.replace(/OrdiZapis/gi, "ViaLongeVita");
   out = out.replace(/Student\s*LF/gi, "ViaLongeVita");
   out = out.replace(/Lékař v praxi/gi, "ViaLongeVita");
+  out = out.replace(/MedScope\s*Academy/gi, "ViaLongeVita");
+  out = out.replace(/MedScope\s*Global/gi, "ViaLongeVita");
+  out = out.replace(/MedScopeGlobal/gi, "ViaLongeVita");
+  out = out.replace(/medscopeglobal\.com/gi, "vialongevita.com");
+  out = out.replace(/info@medscopeglobal\.com/gi, "info@vialongevita.com");
+  out = out.replace(/demo-([a-z0-9-]+)/gi, "$1");
   out = out.replace(/\/assets\/vialongevita\/lockup\.png/gi, "/assets/magazine/vialongevita-email-lockup.jpg");
   out = out.replace(/\/og-default\.png/gi, "/assets/vialongevita/og-default.png");
   out = out.replace(/\/assets\/vialongevita\/og-default\.png/gi, "/assets/vialongevita/og-default.png");
@@ -1082,8 +1088,8 @@ function subscribePage(locale, env) {
   const year = `/api/vlv/checkout?locale=${locale}&interval=year&next=/${locale}/predplatne`;
   const login = `/${locale}/prihlaseni?next=/${locale}`;
   const diary = diaryUrl(env);
-  const magazine = cs ? `/${locale}` : `/${locale}`;
-  const magazineHome = `/${locale}/vialongevita`;
+  const magazine = `/${locale}`;
+  const magazineHome = `/${locale}`;
   const magazineImg = "/assets/covers/science.webp";
   const diaryImg = "/assets/covers/food.webp";
   const yearPrice = cs ? "1&nbsp;490 Kč" : "1,490 CZK";
@@ -1107,6 +1113,7 @@ ${talirDemoHtml(locale, env)}
 <a class="vlv-sub-card" href="${magazineHome}"><img src="${assetV(magazineImg)}" alt="" width="480" height="360" loading="lazy" onerror="this.onerror=null;this.src='${assetV("/assets/covers/plate.webp")}'"/><strong>${cs ? "Magazín zdarma" : "Free magazine"}</strong><span>${cs ? "Ověřené principy ke čtení hned — bez platby." : "Verified principles to read now — no payment."}</span></a>
 <a class="vlv-sub-card" href="${diary}" target="_blank" rel="noopener noreferrer"><img src="${assetV(diaryImg)}" alt="" width="480" height="360" loading="lazy" style="object-fit:contain;background:#efe6d6" onerror="this.onerror=null;this.src='${assetV("/assets/covers/plate.webp")}'"/><strong>${cs ? "Talíř + Deník" : "Plate + Journal"}</strong><span>${cs ? "PRO odemyká aplikaci vedle magazínu." : "PRO unlocks the app beside the magazine."}</span></a>
 </div>
+${subscribeFaqHtml(locale)}
 <p class="muted"><a href="${login}">${cs ? "Už mám PRO — přihlásit se" : "I already have PRO — sign in"}</a> · <a href="${magazine}">${cs ? "Číst magazín" : "Read the magazine"}</a> · <a href="${diary}" target="_blank" rel="noopener noreferrer">${diaryNavLabel(locale)}</a></p>`,
     locale,
     env
@@ -3420,6 +3427,18 @@ function rewriteVisibleCopy(text) {
     .replaceAll("ViaLongeVita Flow", "ViaLongeVita")
     .replaceAll("vialongevita flow", "ViaLongeVita")
     .replaceAll("MediFlow", "ViaLongeVita")
+    .replaceAll("OrdiZapis", "ViaLongeVita")
+    .replaceAll("MeDiprep", "ViaLongeVita")
+    .replaceAll("MeDipacient", "ViaLongeVita")
+    .replaceAll("MedScope Academy", "ViaLongeVita")
+    .replaceAll("MedScopeGlobal", "ViaLongeVita")
+    .replaceAll("MedScope Global", "ViaLongeVita")
+    .replaceAll("medscopeglobal.com", "vialongevita.com")
+    .replaceAll("info@medscopeglobal.com", "info@vialongevita.com")
+    .replaceAll("Student LF", "ViaLongeVita")
+    .replaceAll("Lékař v praxi", "ViaLongeVita")
+    .replaceAll("Redakce 25 Kč", "ViaLongeVita PRO 49 Kč")
+    .replaceAll("89 Kč", "249 Kč")
     .replaceAll("Časopis", "Magazín")
     .replaceAll("Hledat v časopise", "Hledat v magazínu")
     .replaceAll("Zpět na časopis", "Zpět na magazín")
@@ -3455,7 +3474,12 @@ function rewriteVisibleCopy(text) {
     .replaceAll("posílení svalů. zlepšení", "posílení svalů, zlepšení")
     .replaceAll("strengthening muscles. improving stability", "strengthening muscles, improving stability")
     .replaceAll("strengthening muscles.improving stability", "strengthening muscles, improving stability")
-    .replaceAll("muscle strength. improving balance", "muscle strength, improving balance");
+    .replaceAll("muscle strength. improving balance", "muscle strength, improving balance")
+    // Mojibake → correct Czech street from lib/config/legal-entity.ts
+    .replace(/T\?\?e\?\?\?\?ov\?\?/g, "Třešňová")
+    .replace(/TÅ™eÅ¡ÅˆovÃ¡/g, "Třešňová")
+    .replace(/TÅeÅ¡ÅovÃ¡/g, "Třešňová")
+    .replace(/Etiqueta/g, "Etiketa");
 }
 
 function rewriteStalePricingEverywhere(html) {
@@ -3537,10 +3561,80 @@ function isLegalPath(pathname) {
 
 /** Legal pages are server HTML. Next hydration on this host replaces them with "Application error". */
 function calmLegalHtml(html) {
-  return String(html || "")
+  // Registered office from lib/config/legal-entity.ts (ARES IČO 06024963).
+  const SEAT = "Třešňová 1046, Poruba, 73514 Orlová, Česká republika";
+  let out = String(html || "")
     .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "")
-    .replace(/<link\b[^>]*\bas=["']script["'][^>]*>/gi, "")
-    .replace(/<p[^>]*>\s*T\?\?e\?\?\?\?ov\?\?[\s\S]*?<\/p>/gi, "");
+    .replace(/<link\b[^>]*\bas=["']script["'][^>]*>/gi, "");
+  // Fix mojibake / placeholder street; firma+IČO stay (allowed only on terms/privacy).
+  out = out.replace(/T\?\?e\?\?\?\?ov\?\?/g, "Třešňová");
+  out = out.replace(/TÅ™eÅ¡ÅˆovÃ¡/g, "Třešňová");
+  out = out.replace(/TÅeÅ¡ÅovÃ¡/g, "Třešňová");
+  out = out.replace(/MedScope\s*Academy/gi, "ViaLongeVita");
+  out = out.replace(/MedScopeGlobal/gi, "ViaLongeVita");
+  out = out.replace(/MedScope\s*Global/gi, "ViaLongeVita");
+  out = out.replace(/medscopeglobal\.com/gi, "vialongevita.com");
+  out = out.replace(/info@medscopeglobal\.com/gi, "info@vialongevita.com");
+  // If seat was stripped/garbled, restore a clean Czech line once.
+  if (!/Třešňová\s*1046/.test(out) && /sídlo|adresa provozovatele|registered office|provozovatel/i.test(out)) {
+    out = out.replace(
+      /(adresa provozovatele|sídlo|registered office)([^<]{0,40})/i,
+      `$1: ${SEAT}`
+    );
+  }
+  return out;
+}
+
+function subscribeFaqHtml(locale) {
+  const cs = locale !== "en";
+  if (cs) {
+    return `<section id="faq" data-vlv-faq="1" style="margin:2.25rem 0 1rem;padding:1.25rem 1.15rem;border:1px solid #d9cbb6;background:#fffdf8">
+<h2 style="margin:0 0 1rem;font:600 1.25rem/1.3 Georgia,serif">Časté otázky</h2>
+<details style="margin:0 0 .75rem"><summary style="cursor:pointer;font:600 1rem/1.4 system-ui,sans-serif">Co je ViaLongeVita PRO?</summary>
+<p style="margin:.55rem 0 0;font:1rem/1.5 Georgia,serif">Placená aplikace vedle bezplatného magazínu: Metoda Štíhlý talíř, domácí protokoly a osobní tipy. Magazín zůstává zdarma.</p></details>
+<details style="margin:0 0 .75rem"><summary style="cursor:pointer;font:600 1rem/1.4 system-ui,sans-serif">Kolik to stojí?</summary>
+<p style="margin:.55rem 0 0;font:1rem/1.5 Georgia,serif">14 dní za 49 Kč, pak 1 490 Kč / rok nebo 249 Kč / měsíc. Jiné tarify nenabízíme.</p></details>
+<details style="margin:0 0 .75rem"><summary style="cursor:pointer;font:600 1rem/1.4 system-ui,sans-serif">Mohu zrušit?</summary>
+<p style="margin:.55rem 0 0;font:1rem/1.5 Georgia,serif">Ano — v zákaznickém portálu před koncem 14 dnů i později. Platba jde přes Stripe.</p></details>
+<details style="margin:0"><summary style="cursor:pointer;font:600 1rem/1.4 system-ui,sans-serif">Nahrazuje to lékaře?</summary>
+<p style="margin:.55rem 0 0;font:1rem/1.5 Georgia,serif">Ne. Texty a nástroje jsou vzdělávací. Opíráme se o WHO, EFSA, NZIP a PubMed — nenahrazují vyšetření.</p></details>
+</section>`;
+  }
+  return `<section id="faq" data-vlv-faq="1" style="margin:2.25rem 0 1rem;padding:1.25rem 1.15rem;border:1px solid #d9cbb6;background:#fffdf8">
+<h2 style="margin:0 0 1rem;font:600 1.25rem/1.3 Georgia,serif">FAQ</h2>
+<details style="margin:0 0 .75rem"><summary style="cursor:pointer;font:600 1rem/1.4 system-ui,sans-serif">What is ViaLongeVita PRO?</summary>
+<p style="margin:.55rem 0 0;font:1rem/1.5 Georgia,serif">The paid app beside the free magazine: Slim Plate Method, home protocols, and personal tips. The magazine stays free.</p></details>
+<details style="margin:0 0 .75rem"><summary style="cursor:pointer;font:600 1rem/1.4 system-ui,sans-serif">How much does it cost?</summary>
+<p style="margin:.55rem 0 0;font:1rem/1.5 Georgia,serif">14 days for 49 CZK, then 1,490 CZK / year or 249 CZK / month.</p></details>
+<details style="margin:0 0 .75rem"><summary style="cursor:pointer;font:600 1rem/1.4 system-ui,sans-serif">Can I cancel?</summary>
+<p style="margin:.55rem 0 0;font:1rem/1.5 Georgia,serif">Yes — in the customer portal before the 14 days end, or later. Payment runs through Stripe.</p></details>
+<details style="margin:0"><summary style="cursor:pointer;font:600 1rem/1.4 system-ui,sans-serif">Is this medical advice?</summary>
+<p style="margin:.55rem 0 0;font:1rem/1.5 Georgia,serif">No. Content is educational (WHO, EFSA, NZIP, PubMed) and does not replace a clinical visit.</p></details>
+</section>`;
+}
+
+function aboutPage(locale) {
+  const cs = locale !== "en";
+  const lang = cs ? "cs" : "en";
+  const body = cs
+    ? `<main style="max-width:42rem;margin:auto;padding:2.25rem 1.25rem 3rem">
+<p class="vlv-kicker" style="margin:0 0 .4rem;font:.72rem/1.2 system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#8a6a2f">ViaLongeVita</p>
+<h1 style="margin:0 0 1rem;font:600 clamp(1.7rem,4vw,2.2rem)/1.2 Georgia,serif">O nás</h1>
+<p>ViaLongeVita je vzdělávací magazín o zdraví, pohybu a dlouhověkosti. Vysvětlujeme ověřené principy srozumitelně — bez zázračných doplňků a bez paniky z internetu.</p>
+<p><strong>Metoda Štíhlý talíř</strong> ukazuje, jak skládat běžná jídla podle fotky a porcí, které člověk opravdu jí. Domácí pohybové protokoly doplňují články o spánku, výživě a zdravém stárnutí.</p>
+<p>Opíráme se o veřejné zdroje <strong>WHO</strong>, <strong>EFSA</strong>, <strong>NZIP</strong> a studie v <strong>PubMed</strong>. Texty nenahrazují vyšetření lékařem.</p>
+<p><a href="/cs">Aktuální číslo</a> · <a href="/cs/predplatne">Předplatné PRO</a> · <a href="/cs/vialongevita/protokoly">${VLV_PROTO_NAV_CS}</a> · <a href="mailto:info@vialongevita.com">info@vialongevita.com</a></p>
+</main>`
+    : `<main style="max-width:42rem;margin:auto;padding:2.25rem 1.25rem 3rem">
+<p class="vlv-kicker" style="margin:0 0 .4rem;font:.72rem/1.2 system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#8a6a2f">ViaLongeVita</p>
+<h1 style="margin:0 0 1rem;font:600 clamp(1.7rem,4vw,2.2rem)/1.2 Georgia,serif">About us</h1>
+<p>ViaLongeVita is an educational magazine on health, movement, and longevity. We explain verified principles clearly — without miracle supplements or internet panic.</p>
+<p>The <strong>Slim Plate Method</strong> helps people build everyday meals from photos and real portions. Home movement protocols sit beside articles on sleep, nutrition, and healthy aging.</p>
+<p>We draw on <strong>WHO</strong>, <strong>EFSA</strong>, <strong>NZIP</strong>, and <strong>PubMed</strong>. Content does not replace a clinical visit.</p>
+<p><a href="/en">Current issue</a> · <a href="/en/predplatne">PRO subscribe</a> · <a href="/en/vialongevita/protokoly">${VLV_PROTO_NAV_EN}</a> · <a href="mailto:info@vialongevita.com">info@vialongevita.com</a></p>
+</main>`;
+  const html = `<!doctype html><html lang="${lang}" data-site="vialongevita"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>${cs ? "O nás" : "About"} | ViaLongeVita</title><meta name="description" content="${cs ? "ViaLongeVita — edukace zdraví, Metoda Štíhlý talíř, pohyb a dlouhověkost. WHO, EFSA, NZIP, PubMed." : "ViaLongeVita — health education, Slim Plate Method, movement and longevity."}"/><style>body{margin:0;background:#f6f1e7;color:#1c140c;font:18px/1.55 Georgia,"Times New Roman",serif}a{color:#8a6a2f}</style></head><body>${vlvChromeHeader(lang)}${body}${vlvChromeFooter(lang)}</body></html>`;
+  return htmlResponse(html, { "x-vlv-about": "1" }, { cacheable: true });
 }
 
 function legalDownPage(locale) {
@@ -3625,8 +3719,30 @@ async function injectKvIntoListingHtml(html, env, { lang = "cs", rubrika = null 
   return out + grid;
 }
 
+function winterHomeIntroHtml(lang) {
+  if (lang === "en") {
+    return `<div class="vlv-monthly-intro" data-vlv-winter-intro="1"><h3>ViaLongeVita · December 2026: Winter anchors</h3><p>Short days, heating, and holiday tables. This issue focuses on sleep rhythm, winter walking, and the Slim Plate Method for restaurant meals — with links to real articles in the magazine, not invented interviews.</p></div>`;
+  }
+  return `<div class="vlv-monthly-intro" data-vlv-winter-intro="1"><h3>ViaLongeVita · prosinec 2026: zimní kotvy</h3><p>Krátké dny, topení a sváteční stoly. V tomto čísle držíme spánkový rytmus, zimní chůzi a Metodu Štíhlý talíř u oběda v restauraci — s odkazy na skutečné články v magazínu, ne na fiktivní rozhovory.</p></div>`;
+}
+
 async function injectKvIntoHomeHtml(html, env, lang = "cs") {
   let out = String(html || "");
+  // Winter editorial — replace stale autumn intro
+  out = out.replace(
+    /<div class="vlv-monthly-intro">[\s\S]*?<\/div>/i,
+    winterHomeIntroHtml(lang)
+  );
+  // Drop invented interview cards (pečovatelka Jana Novotná / pan Karel)
+  out = out.replace(
+    /<article\b[^>]*>[\s\S]*?(?:Jana Novotná|pečovatelkou Jana|příběh pana Karla|pana Karla)[\s\S]*?<\/article>/gi,
+    ""
+  );
+  out = out.replace(
+    /<li>\s*<a href="\/(?:cs|en)\/article\/[^"]*rozhovory[^"]*"[^>]*>[\s\S]*?(?:pečovatel|Novotná|infarktu)[\s\S]*?<\/a>\s*<\/li>/gi,
+    ""
+  );
+
   const kv = await listKvArticles(env);
   if (!kv.length) return out;
 
@@ -4953,10 +5069,42 @@ Sitemap: https://vialongevita.com/sitemap.xml
       if (home) return home;
     }
 
+    // /{lang}/o-nas — native About (MagAZINE shell was a thin fallback).
+    if (
+      (request.method === "GET" || request.method === "HEAD") &&
+      (path === "/cs/o-nas" || path === "/en/o-nas" || path === "/en/about" || path === "/cs/about" ||
+        path === "/de/o-nas" || path === "/de/about" || path === "/pl/o-nas" || path === "/pl/about")
+    ) {
+      const locale = path.startsWith("/en") ? "en" : "cs";
+      const about = aboutPage(locale);
+      if (request.method === "HEAD") return new Response(null, { status: 200, headers: about.headers });
+      return about;
+    }
+
+    // 301: /{lang}/vialongevita → /{lang}; /{lang}/vialongevita/<rest> → /{lang}/<rest>
+    // Keep protokoly under /vialongevita/protokoly (existing shells + Stripe return).
+    if ((request.method === "GET" || request.method === "HEAD") && /^\/(cs|en|de|pl)\/vialongevita\/?$/.test(path)) {
+      const lang = path.match(/^\/(cs|en|de|pl)/i)?.[1]?.toLowerCase() || "cs";
+      return Response.redirect(`${ORIGIN}/${lang}`, 301);
+    }
+    if (
+      (request.method === "GET" || request.method === "HEAD") &&
+      /^\/(cs|en|de|pl)\/vialongevita\/(?!protokoly(?:\/|$))([a-z0-9/-]+)$/i.test(path)
+    ) {
+      const m = path.match(/^\/(cs|en|de|pl)\/vialongevita\/(.+)$/i);
+      if (m) return Response.redirect(`${ORIGIN}/${m[1].toLowerCase()}/${m[2]}`.replace(/\/$/, ""), 301);
+    }
+
+    // 301: demo- slugs → clean article slug
+    if ((request.method === "GET" || request.method === "HEAD") && /^\/(cs|en|de|pl)\/article\/demo-[a-z0-9-]+$/i.test(path)) {
+      const dest = path.replace(/\/article\/demo-/i, "/article/");
+      return Response.redirect(`${ORIGIN}${dest}`, 301);
+    }
+
     // Home nav "Zboží a služby" → B2B Tržiště (employer licences). Clinics stay on /inzerce.
-    if ((request.method === "GET" || request.method === "HEAD") && /^\/(cs|en)\/vialongevita\/trziste$/.test(path)) {
-      const dest = path.startsWith("/en/") ? `${ORIGIN}/en/trziste` : `${ORIGIN}/cs/trziste`;
-      return Response.redirect(dest, 302);
+    if ((request.method === "GET" || request.method === "HEAD") && /^\/(cs|en|de|pl)\/vialongevita\/trziste$/.test(path)) {
+      const lang = path.match(/^\/(cs|en|de|pl)/i)?.[1]?.toLowerCase() || "cs";
+      return Response.redirect(`${ORIGIN}/${lang}/trziste`, 301);
     }
 
     if (isTrzistePath(path) || path === "/cs/trziste" || path === "/en/trziste") {

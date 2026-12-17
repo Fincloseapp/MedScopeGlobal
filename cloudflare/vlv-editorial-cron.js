@@ -11,6 +11,7 @@ import {
   findTopicById,
   stripCliches,
   containsForbidden,
+  coversForRubrika,
 } from "./vlv-editorial-topics.js";
 
 const ZWSP = "\u200b";
@@ -20,19 +21,30 @@ const LIST_KEY = "articles:list";
 const SIGN = EDITORIAL_SIGNATURE;
 const ORIGIN = "https://vialongevita.com";
 
-/** Rubrika → existing /assets/covers/* (verified on static). */
+/** Rubrika → default cover (first in pool). Prefer pickCoverForRubrika with KV history. */
 export function coverForRubrika(rubrika) {
-  const r = String(rubrika || "")
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "");
-  if (/vyziva|jidlo|food|nutrition|talir/.test(r)) return "/assets/covers/food-4.webp";
-  if (/spanek|sleep/.test(r)) return "/assets/covers/sleep.webp";
-  if (/pohyb|movement/.test(r)) return "/assets/covers/movement.webp";
-  if (/starnuti|senior|aging/.test(r)) return "/assets/covers/seniors.webp";
-  if (/prevence/.test(r)) return "/assets/covers/vitals.webp";
-  if (/aktuality|news/.test(r)) return "/assets/covers/science.webp";
-  return "/assets/covers/food-2.webp";
+  const pool = coversForRubrika(rubrika);
+  return pool[0] || "/assets/covers/food-2.webp";
+}
+
+/** Pick cover from rubrika pool that is not among the last 3 covers stored in articles:list. */
+export async function pickCoverForRubrika(env, rubrika) {
+  const pool = coversForRubrika(rubrika);
+  let recent = [];
+  try {
+    const list = JSON.parse((await env?.ACCESS?.get(LIST_KEY)) || "[]");
+    if (Array.isArray(list)) {
+      recent = list
+        .slice(0, 3)
+        .map((row) => row && row.cover)
+        .filter(Boolean);
+    }
+  } catch {
+    recent = [];
+  }
+  const fresh = pool.filter((c) => !recent.includes(c));
+  const pickFrom = fresh.length ? fresh : pool;
+  return pickFrom[Math.floor(Math.random() * pickFrom.length)] || pool[0];
 }
 
 export function coverAltCs(title, rubrika) {
@@ -376,9 +388,9 @@ function diversifySentences(html) {
   });
 }
 
-function wrapArticleHtml(topic, bodyHtml, studies) {
+function wrapArticleHtml(topic, bodyHtml, studies, coverOverride) {
   const slug = articleSlugForTopic(topic);
-  const cover = coverForRubrika(topic.rubrika);
+  const cover = coverOverride || coverForRubrika(topic.rubrika);
   const alt = escapeAttr(coverAltCs(topic.title, topic.rubrika));
   const coverAbs = `${ORIGIN}${cover}`;
   let body = stripDuplicateTitleH2(bodyHtml, topic.title);
@@ -467,7 +479,8 @@ async function validateAndPolishArticle(env, topic, bodyHtml, studies) {
   body = stripDuplicateTitleH2(gate.text, topic.title);
   body = stripSignatures(body);
 
-  let { slug, html, cover, rubrika } = wrapArticleHtml(topic, body, studies);
+  const coverPick = await pickCoverForRubrika(env, topic.rubrika);
+  let { slug, html, cover, rubrika } = wrapArticleHtml(topic, body, studies, coverPick);
 
   const problems = [];
   // h2 == h1 inside article
@@ -527,7 +540,7 @@ async function validateAndPolishArticle(env, topic, bodyHtml, studies) {
     // One repair: re-strip h2/sign and re-wrap
     body = stripDuplicateTitleH2(body, topic.title);
     body = stripSignatures(body);
-    ({ slug, html, cover, rubrika } = wrapArticleHtml(topic, body, studies));
+    ({ slug, html, cover, rubrika } = wrapArticleHtml(topic, body, studies, coverPick));
     const article2 = (html.match(/<article[^>]*>([\s\S]*?)<\/article>/i) || [])[1] || "";
     const probs2 = [];
     for (const m of article2.matchAll(/<h2\b[^>]*>([\s\S]*?)<\/h2>/gi)) {

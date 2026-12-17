@@ -160,7 +160,7 @@
 
 .vlv-protocol-filters button,
 .vlv-paywall button,
-.vlv-mediflow-row button {
+.vlv-ViaLongeVita-row button {
   border: 1px solid rgba(138, 106, 47, 0.45);
   background: transparent;
   color: #1c140c;
@@ -208,7 +208,7 @@
 }
 
 .vlv-protocol-day header,
-.vlv-mediflow-row {
+.vlv-ViaLongeVita-row {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
@@ -488,12 +488,12 @@
 }
 
 .vlv-protocol-promo a,
-.vlv-mediflow-row a {
+.vlv-ViaLongeVita-row a {
   color: #1c140c;
   font-weight: 700;
 }
 
-.vlv-mediflow-row button {
+.vlv-ViaLongeVita-row button {
   background: #1c140c;
   color: #f6f1e7;
 }
@@ -877,7 +877,7 @@
 .vlv-journal-switch,
 .vlv-report-actions,
 .vlv-board form,
-.vlv-mediflow-row {
+.vlv-ViaLongeVita-row {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;

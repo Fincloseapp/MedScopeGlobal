@@ -33,17 +33,17 @@ export type LegalEntityConfig = {
 
 const DEFAULTS = {
   name: "Al Synaptica Research Institute s.r.o.",
-  tradeName: "MedScopeGlobal",
+  tradeName: "ViaLongeVita",
   ico: "06024963",
   /** Neplátce DPH dle ARES (stavZdrojeDph: NEEXISTUJICI) */
   dic: null as string | null,
   address: "Třešňová 1046, Poruba, 73514 Orlová, Česká republika",
   courtFile: "C 70336/KSOS",
-  supportEmail: "info@medscopeglobal.com",
+  supportEmail: "info@vialongevita.com",
   supportPhone: "+420 736 532 952",
-  domain: "medscopeglobal.com",
-  brandWordmark: "MedScopeGlobal",
-  brandAliases: ["MedScope Global", "Medscopeglobal.com", "MedScope Academy"],
+  domain: "vialongevita.com",
+  brandWordmark: "ViaLongeVita",
+  brandAliases: ["ViaLongeVita", "vialongevita.com"],
 } as const;
 
 function envOrNull(key: string): string | null {
