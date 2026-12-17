@@ -3,14 +3,17 @@
  * Plain Czech. No MediFlow, Flow, PWA, Mifflin, deficit jargon.
  */
 
-export const PUBLISHER = "Al Synaptica Research Institute s.r.o.";
-export const PUBLISHER_ICO = "06024963";
 export const BRAND = "ViaLongeVita";
+export const EDITORIAL_SIGNATURE = "Redakce ViaLongeVita";
 
 const _forbiddenExtra = [
   String.fromCharCode(70, 105, 110, 99, 108, 111, 115, 101, 97, 112, 112),
   String.fromCharCode(77, 101, 100, 83, 99, 111, 112, 101, 71, 108, 111, 98, 97, 108),
   String.fromCharCode(109, 101, 100, 115, 99, 111, 112, 101, 103, 108, 111, 98, 97, 108),
+  // Do not publish legacy legal entity strings on vialongevita.com articles.
+  String.fromCharCode(65, 108, 32, 83, 121, 110, 97, 112, 116, 105, 99, 97),
+  "06024963",
+  "IČO",
 ];
 export const FORBIDDEN = [
   "MediFlow",
@@ -146,6 +149,10 @@ export function pickTopic(seed = Date.now()) {
     if (n < 0) return t;
   }
   return TOPICS[0];
+}
+
+export function findTopicById(id) {
+  return TOPICS.find((t) => t.id === id) || null;
 }
 
 export function stripCliches(text) {

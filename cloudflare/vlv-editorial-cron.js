@@ -6,9 +6,9 @@
 
 import {
   BRAND,
-  PUBLISHER,
-  PUBLISHER_ICO,
+  EDITORIAL_SIGNATURE,
   pickTopic,
+  findTopicById,
   stripCliches,
   containsForbidden,
 } from "./vlv-editorial-topics.js";
@@ -46,6 +46,10 @@ function slugify(title) {
   return (s || "clanek").slice(0, 72);
 }
 
+function articleSlugForTopic(topic) {
+  return `vlv-${topic.id}-${slugify(topic.title)}`;
+}
+
 function injectInvisibleWatermark(html, domain = "vialongevita.com") {
   const mark = [...domain].join(ZWSP);
   const comment = `<!-- vlv-wm:${mark} -->`;
@@ -62,8 +66,30 @@ function endBoxes() {
 </aside>
 <aside class="vlv-art-method" data-vlv-art-method="1">
 <h2>Metodika a ověřené zdroje</h2>
-<p>Opíráme se o PubMed, WHO a NZIP. Vydavatel: ${PUBLISHER}, IČO ${PUBLISHER_ICO}.</p>
+<p>Opíráme se o PubMed, WHO a NZIP.</p>
+<p class="vlv-art-sign" data-vlv-sign="1"><em>${EDITORIAL_SIGNATURE}</em></p>
 </aside>`;
+}
+
+function studyListHtml(studies) {
+  const studyLinks = (studies || [])
+    .map((s) => {
+      const pmid = String(s.pmid || "").replace(/\D/g, "");
+      const title = String(s.title || "Studie").replace(/</g, "&lt;");
+      const href = s.href || (pmid ? `https://pubmed.ncbi.nlm.nih.gov/${pmid}/` : "");
+      if (!href) return "";
+      const pmidLink = pmid
+        ? ` — <a href="${href}" rel="noopener noreferrer">PMID ${pmid}</a>`
+        : "";
+      return `<li><a href="${href}" rel="noopener noreferrer">${title}</a>${pmidLink}</li>`;
+    })
+    .filter(Boolean)
+    .join("");
+  return (
+    studyLinks ||
+    `<li><a href="https://www.who.int/news-room/fact-sheets/detail/physical-activity" rel="noopener noreferrer">WHO physical activity</a></li>
+<li><a href="https://www.nzip.cz/" rel="noopener noreferrer">NZIP</a></li>`
+  );
 }
 
 async function httpOk(url) {
@@ -105,7 +131,7 @@ async function pubmedStudies(query, limit = 4) {
   return studies;
 }
 
-async function callGemini(env, prompt) {
+async function callGemini(env, prompt, generationConfig = {}) {
   const token = String(env.API_ACCESS_TOKEN || env.GEMINI_API_KEY || "").trim();
   if (!token) {
     return {
@@ -123,7 +149,11 @@ async function callGemini(env, prompt) {
       headers: { "content-type": "application/json", "x-goog-api-key": token },
       body: JSON.stringify({
         contents: [{ parts: [{ text: prompt }] }],
-        generationConfig: { temperature: 0.85, maxOutputTokens: 2048 },
+        generationConfig: {
+          temperature: 0.85,
+          maxOutputTokens: 2048,
+          ...generationConfig,
+        },
       }),
     });
     if (!resp.ok) {
@@ -148,15 +178,43 @@ async function callGemini(env, prompt) {
   return { ok: true, text };
 }
 
+/**
+ * Czech Proofreader Gate — second Gemini pass.
+ * Fixes spelling/punctuation/AI Czech; REJECT means do not store the article.
+ */
+async function czechProofreaderGate(env, bodyHtml) {
+  const prompt = `Jsi český korektor (Czech Proofreader Gate) pro magazín ${BRAND}.
+Úkol: oprav pravopis, interpunkci, shodu a nepřirozené AI formulace.
+Zachovej jen tagy <p> a <h2>. Žádné <html>, žádný markdown.
+Nepiš Al Synaptica, IČO ani anglické klišé.
+Když text nejde použít jako srozumitelná čeština, vrať přesně jedno slovo: REJECT
+Jinak vrať jen opravené HTML.
+
+HTML:
+${bodyHtml}`;
+
+  const res = await callGemini(env, prompt, { temperature: 0.2, maxOutputTokens: 2048 });
+  if (!res.ok) return res;
+  let out = String(res.text || "")
+    .replace(/^```html?\s*/i, "")
+    .replace(/```$/i, "")
+    .trim();
+  if (!out || /^REJECT\b/i.test(out)) {
+    return { ok: false, error: "Czech Proofreader Gate: REJECT" };
+  }
+  if (!/<p[\s>]/i.test(out)) {
+    return { ok: false, error: "Czech Proofreader Gate: chybí odstavce" };
+  }
+  out = stripCliches(out);
+  out = stripCliches(out);
+  const bad = containsForbidden(out);
+  if (bad) return { ok: false, error: `Czech Proofreader Gate: zakázaný výraz ${bad}` };
+  return { ok: true, text: out };
+}
+
 function wrapArticleHtml(topic, bodyHtml, studies) {
-  const slug = `vlv-${topic.id}-${slugify(topic.title)}`;
-  const studyLinks = (studies || [])
-    .map((s) => `<li><a href="${s.href}">${s.title}</a></li>`)
-    .join("");
-  const sources =
-    studyLinks ||
-    `<li><a href="https://www.who.int/news-room/fact-sheets/detail/physical-activity">WHO physical activity</a></li>
-<li><a href="https://www.nzip.cz/">NZIP</a></li>`;
+  const slug = articleSlugForTopic(topic);
+  const sources = studyListHtml(studies);
 
   let html = `<!doctype html>
 <html lang="cs" data-site="vialongevita" data-vlv-editorial="1">
@@ -166,7 +224,7 @@ function wrapArticleHtml(topic, bodyHtml, studies) {
 <title>${topic.title} | ${BRAND}</title>
 <meta name="description" content="${topic.title}"/>
 <link rel="canonical" href="https://vialongevita.com/cs/article/${slug}"/>
-<meta name="publisher" content="${PUBLISHER}"/>
+<meta name="publisher" content="${EDITORIAL_SIGNATURE}"/>
 <script src="/assets/js/content-guard.js" defer></script>
 <style>
 body{margin:0;background:#f6f1e7;color:#1c140c;font:18px/1.55 Georgia,"Times New Roman",serif}
@@ -176,6 +234,7 @@ h2{font:600 1.2rem/1.3 Georgia,serif;margin:1.4rem 0 .55rem}
 p{margin:0 0 1rem}
 .vlv-kicker{font:.72rem/1.2 system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#8a6a2f}
 .vlv-art-cta,.vlv-art-method{margin:1.5rem 0;padding:1.05rem 1rem;border:1px solid #d9cbb6;background:#fffdf8}
+.vlv-art-sign{margin:.85rem 0 0;color:#5a4a36;font-size:.95rem}
 a{color:#8a6a2f}
 </style>
 </head>
@@ -185,6 +244,7 @@ a{color:#8a6a2f}
 <h1>${topic.title}</h1>
 <article>
 ${bodyHtml}
+<p class="vlv-art-sign" data-vlv-sign="1"><em>${EDITORIAL_SIGNATURE}</em></p>
 <h2>Odkazy na studie</h2>
 <ul>${sources}</ul>
 ${endBoxes()}
@@ -227,8 +287,9 @@ async function validateStudyLinks(studies) {
 
 /**
  * Core publish job — call from cron (after random offset) or manual admin trigger.
+ * opts.topicId — force a topic (e.g. prot-talir-03 for KV rewrite).
  */
-export async function runEditorialPublish(env) {
+export async function runEditorialPublish(env, opts = {}) {
   if (!env?.ACCESS) {
     return { ok: false, error: "KV ACCESS binding chybí. Workers & Pages → vialongevita-pay → nastavte KV namespace." };
   }
@@ -241,11 +302,30 @@ export async function runEditorialPublish(env) {
     };
   }
 
-  const topic = pickTopic(Date.now());
-  const studiesRaw = await pubmedStudies(topic.pubmed, 4);
+  const topic =
+    (opts.topicId && findTopicById(String(opts.topicId))) ||
+    (opts.slug &&
+      findTopicById(
+        String(opts.slug)
+          .replace(/^vlv-/, "")
+          .split("-")
+          .slice(0, 3)
+          .join("-")
+      )) ||
+    pickTopic(Date.now());
+
+  // Prefer exact topic when rewriting the known restaurant-lunch slug.
+  let resolved = topic;
+  if (opts.slug === "vlv-prot-talir-03-obed-v-restauraci-a-hubnuti-jak-to-skloubit-bez-vazeni") {
+    resolved = findTopicById("prot-talir-03") || topic;
+  }
+  if (opts.topicId === "prot-talir-03") {
+    resolved = findTopicById("prot-talir-03") || topic;
+  }
+
+  const studiesRaw = await pubmedStudies(resolved.pubmed, 4);
   const studies = await validateStudyLinks(studiesRaw);
   if (studies.length < 1) {
-    // Still allow WHO/NZIP fallbacks in wrap — but prefer at least one live PubMed.
     const whoOk = await httpOk("https://www.who.int/news-room/fact-sheets/detail/physical-activity");
     if (!whoOk) {
       return { ok: false, error: "Žádný ověřený zdroj (HTTP 200) — článek neuložen." };
@@ -254,15 +334,15 @@ export async function runEditorialPublish(env) {
 
   const studyBrief = (studies.length ? studies : studiesRaw)
     .slice(0, 5)
-    .map((s, i) => `${i + 1}. ${s.title} (${s.href})`)
+    .map((s, i) => `${i + 1}. ${s.title} (PMID ${s.pmid}: ${s.href})`)
     .join("\n");
 
   const prompt = `Napiš vzdělávací článek v prosté češtině pro magazín ${BRAND}.
-Značka: ${BRAND}. Vydavatel: ${PUBLISHER} (IČO ${PUBLISHER_ICO}).
-Zakázaná slova: MediFlow, ViaLongeVita Flow, PWA, Mifflin, deficit; plus legacy portal brand names.
-Téma: ${topic.title}
-Úhel: ${topic.angle}
-Studie (cituj přirozeně, bez žargonu):
+Značka: ${BRAND}. Podpis: ${EDITORIAL_SIGNATURE}.
+Zakázaná slova: MediFlow, ViaLongeVita Flow, PWA, Mifflin, deficit; žádné Al Synaptica, žádné IČO.
+Téma: ${resolved.title}
+Úhel: ${resolved.angle}
+Studie (cituj přirozeně, bez žargonu; u odkazů stačí zmínit PubMed):
 ${studyBrief || "WHO physical activity + NZIP prevence"}
 Požadavky:
 - Střídej délku vět. Odstavce 3–4 věty.
@@ -273,34 +353,42 @@ Požadavky:
   if (!gen.ok) return gen;
 
   let body = stripCliches(gen.text);
-  body = stripCliches(body); // second pass
+  body = stripCliches(body);
   body = diversifySentences(body);
-  const bad = containsForbidden(body + topic.title);
+  const bad = containsForbidden(body + resolved.title);
   if (bad) {
     return { ok: false, error: `Zakázaný výraz: ${bad}` };
   }
 
-  const { slug, html } = wrapArticleHtml(topic, body, studies.length ? studies : studiesRaw);
+  const proof = await czechProofreaderGate(env, body);
+  if (!proof.ok) return proof;
+  body = diversifySentences(proof.text);
+
+  const { slug, html } = wrapArticleHtml(resolved, body, studies.length ? studies : studiesRaw);
   const badHtml = containsForbidden(html);
   if (badHtml) {
     return { ok: false, error: `Zakázaný výraz v HTML: ${badHtml}` };
   }
 
-  // Re-check study hrefs present in HTML
   const hrefs = [...html.matchAll(/href="(https:\/\/pubmed\.ncbi\.nlm\.nih\.gov\/\d+\/)"/g)].map((m) => m[1]);
   for (const href of hrefs) {
     if (!(await httpOk(href))) {
       return { ok: false, error: `Studie bez HTTP 200: ${href}` };
     }
   }
+  if (!/PMID\s+\d+/i.test(html) && studies.length) {
+    return { ok: false, error: "Chybí klikací PMID odkazy — článek neuložen." };
+  }
 
   const record = {
     slug,
-    title: topic.title,
+    title: resolved.title,
     locale: "cs",
-    rubrika: topic.rubrika,
-    topicId: topic.id,
+    rubrika: resolved.rubrika,
+    topicId: resolved.id,
     publishedAt: new Date().toISOString(),
+    proofreader: "czech-proofreader-gate",
+    signature: EDITORIAL_SIGNATURE,
     html,
   };
   await env.ACCESS.put(`article:${slug}`, JSON.stringify(record));
@@ -311,12 +399,12 @@ Požadavky:
   } catch {
     list = [];
   }
-  list = [{ slug, title: topic.title, publishedAt: record.publishedAt, locale: "cs" }, ...list.filter((x) => x.slug !== slug)].slice(
+  list = [{ slug, title: resolved.title, publishedAt: record.publishedAt, locale: "cs" }, ...list.filter((x) => x.slug !== slug)].slice(
     0,
     200
   );
   await env.ACCESS.put(LIST_KEY, JSON.stringify(list));
-  return { ok: true, slug, title: topic.title };
+  return { ok: true, slug, title: resolved.title, proofreader: true };
 }
 
 function sleep(ms) {

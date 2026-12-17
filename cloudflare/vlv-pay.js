@@ -4662,7 +4662,19 @@ Sitemap: https://vialongevita.com/sitemap.xml
       const auth = String(request.headers.get("authorization") || "");
       const token = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
       if (!secret || token !== secret) return Response.json({ ok: false, error: "unauthorized" }, { status: 401 });
-      const result = await runEditorialPublish(env);
+      let opts = {};
+      if (request.method === "POST") {
+        try {
+          const body = await request.json();
+          if (body && typeof body === "object") {
+            if (body.topicId) opts.topicId = String(body.topicId);
+            if (body.slug) opts.slug = String(body.slug);
+          }
+        } catch {
+          opts = {};
+        }
+      }
+      const result = await runEditorialPublish(env, opts);
       return Response.json(result, { status: result.ok ? 200 : 500 });
     }
 
