@@ -31,11 +31,7 @@
       "/en/vialongevita/protokoly.html",
       "/en/vlv-protokoly",
       "/en/vlv-protokoly/",
-      "/en/vlv-protokoly.html",
-      "/cs/inzerce",
-      "/cs/inzerce/",
-      "/en/inzerce",
-      "/en/inzerce/"
+      "/en/vlv-protokoly.html"
     ]
   },
   "routes": [
@@ -57,22 +53,6 @@
     },
     {
       "pattern": "vialongevita.com/_next/static/css/app/*",
-      "zone_name": "vialongevita.com"
-    },
-    {
-      "pattern": "vialongevita.com/cs/inzerce",
-      "zone_name": "vialongevita.com"
-    },
-    {
-      "pattern": "vialongevita.com/cs/inzerce/",
-      "zone_name": "vialongevita.com"
-    },
-    {
-      "pattern": "vialongevita.com/en/inzerce",
-      "zone_name": "vialongevita.com"
-    },
-    {
-      "pattern": "vialongevita.com/en/inzerce/",
       "zone_name": "vialongevita.com"
     },
     {
