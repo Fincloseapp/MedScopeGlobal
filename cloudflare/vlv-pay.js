@@ -13,7 +13,15 @@ import {
 import { talirDemoHtml as buildTalirDemo } from "./vlv-plan-box.js";
 import { handleCalculatePlate } from "./vlv-plate-api.js";
 import { handleB2bLead, handleB2bLeadApi, isTrzistePath } from "./vlv-b2b.js";
-import { runEditorialPublish, scheduleEditorialCron, serveKvArticle } from "./vlv-editorial-cron.js";
+import {
+  coverAltCs,
+  coverForRubrika,
+  listKvArticles,
+  patchKvArticlesMedia,
+  runEditorialPublish,
+  scheduleEditorialCron,
+  serveKvArticle,
+} from "./vlv-editorial-cron.js";
 
 function legacyPortalBrand() {
   return String.fromCharCode(77, 101, 100, 83, 99, 111, 112, 101, 71, 108, 111, 98, 97, 108);
@@ -3563,6 +3571,98 @@ function magazineDownPage(locale, path) {
   );
 }
 
+function kvListCardHtml(article, lang) {
+  const cover = article.cover || coverForRubrika(article.rubrika);
+  const alt = htmlEscape(coverAltCs(article.title, article.rubrika));
+  const href = `/${lang}/article/${article.slug}`;
+  const cta = lang === "en" ? "Open" : "Otevřít";
+  return `<article class="vlv-list-card" data-vlv-kv="1" data-published="${htmlEscape(article.publishedAt || "")}"><a href="${href}"><div class="vlv-list-media"><img src="${cover}" alt="${alt}" width="640" height="360" loading="lazy" decoding="async"/></div><div class="vlv-list-copy"><h2>${htmlEscape(article.title)}</h2><span class="vlv-list-cta">${cta}</span></div></a></article>`;
+}
+
+function filterKvForRubrika(articles, rubrika) {
+  const want = String(rubrika || "").toLowerCase();
+  if (!want) return articles;
+  return articles.filter((a) => {
+    const r = String(a.rubrika || "").toLowerCase();
+    if (want === "vyziva" || want === "jidlo") return r === "vyziva" || r === "jidlo";
+    return r === want;
+  });
+}
+
+/** Merge KV ACCESS articles into static listing shells; newest publishedAt first. */
+async function injectKvIntoListingHtml(html, env, { lang = "cs", rubrika = null } = {}) {
+  let out = String(html || "");
+  const kvAll = await listKvArticles(env);
+  const kv = filterKvForRubrika(kvAll, rubrika);
+  if (!kv.length) return out;
+
+  if (/class="vlv-list-grid"/i.test(out)) {
+    const cards = kv.map((a) => kvListCardHtml(a, lang)).join("");
+    out = out.replace(/<div class="vlv-list-grid"([^>]*)>([\s\S]*?)<\/div>/i, (full, attrs, inner) => {
+      const existing = String(inner || "");
+      // Drop static duplicates of KV slugs
+      let cleaned = existing;
+      for (const a of kv) {
+        const re = new RegExp(
+          `<article class="vlv-list-card"[^>]*>\\s*<a href="/(?:cs|en)/article/${a.slug.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}[^"]*"[\\s\\S]*?</article>`,
+          "gi"
+        );
+        cleaned = cleaned.replace(re, "");
+      }
+      const count = (cleaned.match(/vlv-list-card/g) || []).length + kv.length;
+      const nextAttrs = /data-vlv-article-count=/.test(attrs)
+        ? attrs.replace(/data-vlv-article-count="\d+"/i, `data-vlv-article-count="${count}"`)
+        : `${attrs} data-vlv-article-count="${count}" data-vlv-kv-merge="1"`;
+      return `<div class="vlv-list-grid"${nextAttrs}>${cards}${cleaned}</div>`;
+    });
+    return out;
+  }
+
+  // Fallback: inject a grid before </main>
+  const cards = kv.map((a) => kvListCardHtml(a, lang)).join("");
+  const grid = `<div class="vlv-list-grid" data-vlv-article-count="${kv.length}" data-vlv-kv-merge="1">${cards}</div>`;
+  if (/<\/main>/i.test(out)) return out.replace(/<\/main>/i, `${grid}</main>`);
+  return out + grid;
+}
+
+async function injectKvIntoHomeHtml(html, env, lang = "cs") {
+  let out = String(html || "");
+  const kv = await listKvArticles(env);
+  if (!kv.length) return out;
+
+  // TOC — prepend KV entries at top of Obsah čísla
+  if (/<div class="vlv-toc">[\s\S]*?<ol>/i.test(out)) {
+    const items = kv
+      .slice(0, 8)
+      .map(
+        (a, i) =>
+          `<li data-vlv-kv="1"><a href="/${lang}/article/${a.slug}?cteni=1"><span>${String(i + 1).padStart(2, "0")}</span><span>${htmlEscape(a.title)}</span></a></li>`
+      )
+      .join("");
+    out = out.replace(/(<div class="vlv-toc">[\s\S]*?<ol>)/i, `$1${items}`);
+  }
+
+  // Page grid — prepend home-style cards for KV (newest first)
+  if (/<div class="vlv-page-grid">/i.test(out)) {
+    const deskLabel = (r) => {
+      const d = VLV_DESKS.find((x) => x.slug === r || (r === "jidlo" && x.slug === "vyziva"));
+      return d ? (lang === "en" ? d.en : d.cs) : lang === "en" ? "Magazine" : "Magazín";
+    };
+    const cards = kv
+      .slice(0, 6)
+      .map((a) => {
+        const cover = a.cover || coverForRubrika(a.rubrika);
+        const alt = htmlEscape(coverAltCs(a.title, a.rubrika));
+        const href = `/${lang}/article/${a.slug}?cteni=1`;
+        return `<article class="group flex h-full flex-col overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm transition hover:-translate-y-0.5 hover:border-[#005B96]/30 hover:shadow-md " data-vlv-kv="1"><a aria-label="${lang === "en" ? "Read" : "Číst článek"}: ${htmlEscape(a.title)}" class="relative overflow-hidden bg-slate-100 aspect-[16/10]" href="${href}"><img src="${cover}" alt="${alt}" class="h-full w-full object-cover object-center" loading="lazy" decoding="async"/></a><div class="flex flex-1 flex-col p-5 "><p class="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#005B96]">${htmlEscape(deskLabel(a.rubrika))}</p><h2 class="mt-2 font-display font-semibold leading-snug text-[#021d33] group-hover:text-[#005B96] text-lg"><a href="${href}">${htmlEscape(a.title)}</a></h2><a class="mt-4 inline-flex text-sm font-semibold text-[#005B96] hover:underline" href="${href}">${lang === "en" ? "Read article" : "Číst článek"} →</a></div></article>`;
+      })
+      .join("");
+    out = out.replace(/<div class="vlv-page-grid">/i, `<div class="vlv-page-grid" data-vlv-kv-merge="1">${cards}`);
+  }
+
+  return out;
+}
+
 async function serveListingShell(request, env, locale, kind) {
   const lang = locale === "en" ? "en" : "cs";
   const cs = lang === "cs";
@@ -3601,11 +3701,13 @@ async function serveListingShell(request, env, locale, kind) {
       : `<!doctype html><html lang="en" data-site="vialongevita"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>Articles | ViaLongeVita</title></head><body>${vlvChromeHeader("en")}<main style="max-width:40rem;margin:auto;padding:2.5rem 1.25rem"><p>ViaLongeVita</p><h1>Issue articles</h1><p>Open the current issue — the articles are saved with it.</p><p><a href="/en">Current issue</a> · <a href="/en/predplatne">Subscribe</a> · <a href="/en/vialongevita/protokoly">${VLV_PROTO_NAV_EN}</a></p></main>${vlvChromeFooter("en")}</body></html>`;
   }
   html = fixVlvArticleChrome(html, lang);
+  html = await injectKvIntoListingHtml(html, env, { lang, rubrika: null });
   const headers = new Headers({
     "content-type": "text/html; charset=utf-8",
     "cache-control": "public, max-age=60, must-revalidate",
     "x-vlv-listing": kind || "clanky",
     "x-vlv-static-overlay": "1",
+    "x-vlv-kv-merge": "1",
   });
   if (request.method === "HEAD") return new Response(null, { status: 200, headers });
   return new Response(html, { status: 200, headers });
@@ -3953,7 +4055,7 @@ async function serveVlvHomeShell(request, env, locale) {
   if (!upstream || !upstream.ok) return null;
   const raw = await upstream.text();
   if (!raw || raw.length < 500) return null;
-  let html = fixVlvArticleChrome(honestCopy(raw), lang, env);
+  let   html = fixVlvArticleChrome(honestCopy(raw), lang, env);
   html = applyLocaleTikTok(html, lang);
   html = stripNextHydration(html);
   html = wireHomeHero(html, lang);
@@ -3961,6 +4063,7 @@ async function serveVlvHomeShell(request, env, locale) {
   html = wireHomeInstall(html, lang);
   const demo = talirDemoHtml(lang, env);
   html = reshapeHomeLayout(html, lang, demo);
+  html = await injectKvIntoHomeHtml(html, env, lang);
   const headers = new Headers({
     "content-type": "text/html; charset=utf-8",
     "cache-control": "private, no-store",
@@ -3968,6 +4071,7 @@ async function serveVlvHomeShell(request, env, locale) {
     "x-vlv-home": "1",
     "x-vlv-static-shell": "1",
     "x-vlv-static-overlay": "1",
+    "x-vlv-kv-merge": "1",
     "x-vlv-tiktok": lang,
     "x-vlv-tiktok-id": vlvTikTokIdForLocale(lang),
   });
@@ -4255,6 +4359,21 @@ async function serveSearchPage(request, env, path) {
       items.set(m[1], item);
     }
   });
+  // KV editorial articles — searchable with desk tags
+  try {
+    const kvArts = await listKvArticles(env);
+    for (const a of kvArts) {
+      const href = `/${lang}/article/${a.slug}`;
+      const desk =
+        VLV_DESKS.find((d) => d.slug === a.rubrika || (a.rubrika === "jidlo" && d.slug === "vyziva")) || vyzivaDesk;
+      const item = items.get(href) || { href, title: a.title, desks: [] };
+      if (desk && !item.desks.includes(desk)) item.desks.push(desk);
+      item.title = a.title || item.title;
+      items.set(href, item);
+    }
+  } catch {
+    /* KV optional */
+  }
   const tokens = foldText(q).split(/[^a-z0-9]+/).filter((t) => t.length > 1);
   const deskHits = tokens.length ? VLV_DESKS.filter((d) => tokens.some((t) => foldText(`${d.cs} ${d.en} ${d.words}`).includes(t))) : [];
   const results = tokens.length
@@ -4454,15 +4573,127 @@ async function serveRubrikaShell(request, env, pathname) {
     html = `<!doctype html><html lang="${lang}" data-site="vialongevita"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>${title} | ViaLongeVita</title></head><body>${vlvChromeHeader(lang)}<main style="max-width:44rem;margin:auto;padding:2rem 1.25rem"><p class="muted">${lang === "cs" ? "Rubrika" : "Desk"}</p><h1>${title}</h1><p><a href="/${lang}">${lang === "cs" ? "Zpět na číslo" : "Back to issue"}</a></p></main>${vlvChromeFooter(lang)}</body></html>`;
   }
   html = fixVlvArticleChrome(html, lang);
+  html = await injectKvIntoListingHtml(html, env, { lang, rubrika: slug === "jidlo" ? "vyziva" : slug });
   const headers = new Headers({
     "content-type": "text/html; charset=utf-8",
     "cache-control": "public, max-age=60, must-revalidate",
     "x-vlv-rubrika": "1",
     "x-vlv-footer": "1",
     "x-vlv-static-overlay": "1",
+    "x-vlv-kv-merge": "1",
   });
   if (request.method === "HEAD") return new Response(null, { status: 200, headers });
   return new Response(html, { status: 200, headers });
+}
+
+function feedEsc(s) {
+  return String(s || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+/** Sitemap + RSS: MagAZINE upstream + all KV ACCESS articles. */
+async function serveVlvFeeds(path, env) {
+  const kv = await listKvArticles(env);
+  let upstreamXml = "";
+  try {
+    if (env?.MAGAZINE) {
+      const up = await env.MAGAZINE.fetch(
+        new Request(`https://vialongevita.com${path}`, {
+          method: "GET",
+          headers: { accept: "application/xml, application/rss+xml, text/xml, */*" },
+        })
+      );
+      if (up && up.ok) upstreamXml = await up.text();
+    }
+  } catch {
+    upstreamXml = "";
+  }
+
+  if (path === "/sitemap.xml") {
+    const kvUrls = kv.map((a) => ({
+      loc: a.url || `${ORIGIN}/cs/article/${a.slug}`,
+      lastmod: String(a.publishedAt || "").slice(0, 10) || new Date().toISOString().slice(0, 10),
+    }));
+    if (upstreamXml && /<urlset[\s>]/i.test(upstreamXml)) {
+      let xml = upstreamXml;
+      for (const u of kvUrls) {
+        if (xml.includes(u.loc)) continue;
+        xml = xml.replace(
+          /<\/urlset>/i,
+          `<url><loc>${feedEsc(u.loc)}</loc><lastmod>${feedEsc(u.lastmod)}</lastmod></url>\n</urlset>`
+        );
+      }
+      return new Response(xml, {
+        headers: {
+          "content-type": "application/xml; charset=utf-8",
+          "cache-control": "public, max-age=900",
+          "x-vlv-kv-sitemap": String(kvUrls.length),
+        },
+      });
+    }
+    const staticUrls = [
+      `${ORIGIN}/cs`,
+      `${ORIGIN}/en`,
+      `${ORIGIN}/cs/magazin`,
+      `${ORIGIN}/cs/predplatne`,
+      `${ORIGIN}/cs/search`,
+      ...VLV_DESKS.map((d) => `${ORIGIN}/cs/rubrika/${d.slug}`),
+    ];
+    const urls = [
+      ...staticUrls.map((loc) => ({ loc, lastmod: new Date().toISOString().slice(0, 10) })),
+      ...kvUrls,
+    ];
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls
+      .map((u) => `<url><loc>${feedEsc(u.loc)}</loc><lastmod>${feedEsc(u.lastmod)}</lastmod></url>`)
+      .join("\n")}\n</urlset>`;
+    return new Response(xml, {
+      headers: {
+        "content-type": "application/xml; charset=utf-8",
+        "cache-control": "public, max-age=900",
+        "x-vlv-kv-sitemap": String(kvUrls.length),
+      },
+    });
+  }
+
+  // RSS / feed — endpoint already exists via MagAZINE growth; merge KV items.
+  if (upstreamXml && /<channel[\s>]/i.test(upstreamXml)) {
+    let xml = upstreamXml;
+    for (const a of kv) {
+      const link = a.url || `${ORIGIN}/cs/article/${a.slug}`;
+      if (xml.includes(link)) continue;
+      const item = `<item><title>${feedEsc(a.title)}</title><link>${feedEsc(link)}</link><guid>${feedEsc(link)}</guid><pubDate>${feedEsc(
+        new Date(a.publishedAt || Date.now()).toUTCString()
+      )}</pubDate><description>${feedEsc(a.title)}</description></item>`;
+      xml = xml.replace(/<\/channel>/i, `${item}</channel>`);
+    }
+    return new Response(xml, {
+      headers: {
+        "content-type": "application/rss+xml; charset=utf-8",
+        "cache-control": "public, max-age=900",
+        "x-vlv-kv-rss": String(kv.length),
+      },
+    });
+  }
+  const items = kv
+    .slice(0, 40)
+    .map((a) => {
+      const link = a.url || `${ORIGIN}/cs/article/${a.slug}`;
+      return `<item><title>${feedEsc(a.title)}</title><link>${feedEsc(link)}</link><guid>${feedEsc(link)}</guid><pubDate>${feedEsc(
+        new Date(a.publishedAt || Date.now()).toUTCString()
+      )}</pubDate><description>${feedEsc(a.title)}</description></item>`;
+    })
+    .join("");
+  const rss = `<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0"><channel><title>ViaLongeVita</title><link>${ORIGIN}/cs</link><description>Magazín o spánku, pohybu, výživě a zdravém stárnutí.</description><language>cs</language>${items}</channel></rss>`;
+  return new Response(rss, {
+    headers: {
+      "content-type": "application/rss+xml; charset=utf-8",
+      "cache-control": "public, max-age=900",
+      "x-vlv-kv-rss": String(kv.length),
+    },
+  });
 }
 
 const vlvPayWorker = {
@@ -4518,6 +4749,16 @@ const vlvPayWorker = {
     if ((request.method === "GET" || request.method === "HEAD") && /^\/(cs|en)\/article\/[a-z0-9-]+$/i.test(path)) {
       const kvArt = await serveKvArticle(request, env, path);
       if (kvArt) return kvArt;
+    }
+
+    // Sitemap + RSS — merge MagAZINE feed with KV ACCESS articles.
+    if (
+      (request.method === "GET" || request.method === "HEAD") &&
+      (path === "/sitemap.xml" || path === "/rss.xml" || path === "/feed.xml" || path === "/feed-cs.xml")
+    ) {
+      const feed = await serveVlvFeeds(path, env);
+      if (request.method === "HEAD") return new Response(null, { status: 200, headers: feed.headers });
+      return feed;
     }
 
     if (path === "/robots.txt" && (request.method === "GET" || request.method === "HEAD")) {
@@ -4672,10 +4913,19 @@ Sitemap: https://vialongevita.com/sitemap.xml
           if (body && typeof body === "object") {
             if (body.topicId) opts.topicId = String(body.topicId);
             if (body.slug) opts.slug = String(body.slug);
+            if (body.patchMedia) opts.patchMedia = true;
           }
         } catch {
           opts = {};
         }
+      } else if (new URL(request.url).searchParams.get("patchMedia") === "1") {
+        opts.patchMedia = true;
+        const s = new URL(request.url).searchParams.get("slug");
+        if (s) opts.slug = s;
+      }
+      if (opts.patchMedia) {
+        const result = await patchKvArticlesMedia(env, { slug: opts.slug });
+        return Response.json(result, { status: result.ok ? 200 : 500 });
       }
       const result = await runEditorialPublish(env, opts);
       return Response.json(result, { status: result.ok ? 200 : 500 });

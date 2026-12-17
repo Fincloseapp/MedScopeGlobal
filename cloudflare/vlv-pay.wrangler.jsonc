@@ -348,6 +348,38 @@
       "zone_name": "vialongevita.com"
     },
     {
+      "pattern": "vialongevita.com/sitemap.xml",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "www.vialongevita.com/sitemap.xml",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "vialongevita.com/rss.xml",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "www.vialongevita.com/rss.xml",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "vialongevita.com/feed.xml",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "vialongevita.com/feed-cs.xml",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "www.vialongevita.com/feed.xml",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "www.vialongevita.com/feed-cs.xml",
+      "zone_name": "vialongevita.com"
+    },
+    {
       "pattern": "vialongevita.com/stahnout*",
       "zone_name": "vialongevita.com"
     },

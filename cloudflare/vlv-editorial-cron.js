@@ -18,6 +18,44 @@ const ZWSP = "\u200b";
 const GEMINI_MODEL = "gemini-3.5-flash-lite";
 const LIST_KEY = "articles:list";
 const SIGN = EDITORIAL_SIGNATURE;
+const ORIGIN = "https://vialongevita.com";
+
+/** Rubrika → existing /assets/covers/* (verified on static). */
+export function coverForRubrika(rubrika) {
+  const r = String(rubrika || "")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+  if (/vyziva|jidlo|food|nutrition|talir/.test(r)) return "/assets/covers/food-4.webp";
+  if (/spanek|sleep/.test(r)) return "/assets/covers/sleep.webp";
+  if (/pohyb|movement/.test(r)) return "/assets/covers/movement.webp";
+  if (/starnuti|senior|aging/.test(r)) return "/assets/covers/seniors.webp";
+  if (/prevence/.test(r)) return "/assets/covers/vitals.webp";
+  if (/aktuality|news/.test(r)) return "/assets/covers/science.webp";
+  return "/assets/covers/food-2.webp";
+}
+
+export function coverAltCs(title, rubrika) {
+  const t = String(title || "").trim();
+  const desk =
+    {
+      vyziva: "Výživa a Štíhlý talíř",
+      jidlo: "Výživa a Štíhlý talíř",
+      spanek: "Spánek",
+      pohyb: "Pohyb",
+      starnuti: "Zdravé stárnutí",
+      prevence: "Prevence",
+      aktuality: "Aktuality",
+    }[String(rubrika || "").toLowerCase()] || "Magazín ViaLongeVita";
+  return t ? `${t} — ${desk}` : `Ilustrace rubriky ${desk}`;
+}
+
+function escapeAttr(s) {
+  return String(s || "")
+    .replace(/&/g, "&amp;")
+    .replace(/"/g, "&quot;")
+    .replace(/</g, "&lt;");
+}
 
 function slugify(title) {
   const map = {
@@ -141,24 +179,30 @@ function studyListHtml(studies) {
   );
 }
 
-function jsonLdArticle(topic, slug) {
+function jsonLdArticle(topic, slug, cover) {
+  const image = `${ORIGIN}${cover || coverForRubrika(topic.rubrika)}`;
   const data = {
     "@context": "https://schema.org",
     "@type": ["Article", "MedicalWebPage"],
     headline: topic.title,
     inLanguage: "cs",
     isAccessibleForFree: true,
-    mainEntityOfPage: `https://vialongevita.com/cs/article/${slug}`,
-    url: `https://vialongevita.com/cs/article/${slug}`,
+    mainEntityOfPage: `${ORIGIN}/cs/article/${slug}`,
+    url: `${ORIGIN}/cs/article/${slug}`,
+    image: [image],
     author: {
       "@type": "Organization",
       name: SIGN,
-      url: "https://vialongevita.com",
+      url: ORIGIN,
     },
     publisher: {
       "@type": "Organization",
       name: BRAND,
-      url: "https://vialongevita.com",
+      url: ORIGIN,
+      logo: {
+        "@type": "ImageObject",
+        url: `${ORIGIN}/assets/vialongevita/logo-full-footer.svg`,
+      },
     },
   };
   return `<script type="application/ld+json">${JSON.stringify(data)}</script>`;
@@ -334,22 +378,43 @@ function diversifySentences(html) {
 
 function wrapArticleHtml(topic, bodyHtml, studies) {
   const slug = articleSlugForTopic(topic);
+  const cover = coverForRubrika(topic.rubrika);
+  const alt = escapeAttr(coverAltCs(topic.title, topic.rubrika));
+  const coverAbs = `${ORIGIN}${cover}`;
   let body = stripDuplicateTitleH2(bodyHtml, topic.title);
   body = stripSignatures(body);
   body = `${body}\n<p class="vlv-art-sign" data-vlv-sign="1"><em>${SIGN}</em></p>`;
 
   const sources = studyListHtml(studies);
-  const ld = jsonLdArticle(topic, slug);
+  const ld = jsonLdArticle(topic, slug, cover);
+  const deskLabel =
+    {
+      vyziva: "Výživa a Štíhlý talíř",
+      jidlo: "Výživa a Štíhlý talíř",
+      spanek: "Spánek",
+      pohyb: "Pohyb",
+      starnuti: "Zdravé stárnutí",
+      prevence: "Prevence",
+      aktuality: "Aktuality",
+    }[String(topic.rubrika || "").toLowerCase()] || "Magazín";
 
   let html = `<!doctype html>
-<html lang="cs" data-site="vialongevita" data-vlv-editorial="1">
+<html lang="cs" data-site="vialongevita" data-vlv-editorial="1" data-vlv-rubrika="${escapeAttr(topic.rubrika || "")}">
 <head>
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1"/>
 <title>${topic.title} | ${BRAND}</title>
-<meta name="description" content="${topic.title}"/>
-<link rel="canonical" href="https://vialongevita.com/cs/article/${slug}"/>
+<meta name="description" content="${escapeAttr(topic.title)}"/>
+<link rel="canonical" href="${ORIGIN}/cs/article/${slug}"/>
 <meta name="publisher" content="${SIGN}"/>
+<meta property="og:type" content="article"/>
+<meta property="og:title" content="${escapeAttr(topic.title)}"/>
+<meta property="og:description" content="${escapeAttr(topic.title)}"/>
+<meta property="og:url" content="${ORIGIN}/cs/article/${slug}"/>
+<meta property="og:image" content="${coverAbs}"/>
+<meta property="og:image:alt" content="${alt}"/>
+<meta name="twitter:card" content="summary_large_image"/>
+<meta name="twitter:image" content="${coverAbs}"/>
 ${ld}
 <script src="/assets/js/content-guard.js" defer></script>
 <style>
@@ -359,6 +424,8 @@ h1{font:600 clamp(1.7rem,4vw,2.2rem)/1.2 Georgia,serif;margin:0 0 1rem}
 h2{font:600 1.2rem/1.3 Georgia,serif;margin:1.4rem 0 .55rem}
 p{margin:0 0 1rem}
 .vlv-kicker{font:.72rem/1.2 system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#8a6a2f}
+.vlv-article-hero{margin:0 0 1.25rem;aspect-ratio:16/9;overflow:hidden;background:#e8e0d2}
+.vlv-article-hero img{display:block;width:100%;height:100%;object-fit:cover}
 .vlv-art-cta,.vlv-art-method{margin:1.5rem 0;padding:1.05rem 1rem;border:1px solid #d9cbb6;background:#fffdf8}
 .vlv-art-sign{margin:1.1rem 0 0;color:#5a4a36;font-size:.95rem}
 .vlv-study-cs{font-weight:600}
@@ -367,7 +434,8 @@ a{color:#8a6a2f}
 </head>
 <body class="article-reading-page">
 <main class="vlv-article-main" data-vlv-article="1">
-<p class="vlv-kicker">${BRAND}</p>
+<p class="vlv-kicker">${BRAND} · ${deskLabel}</p>
+<div class="vlv-article-hero" data-vlv-cover="1"><img src="${cover}" alt="${alt}" width="960" height="540" loading="lazy" decoding="async"/></div>
 <h1>${topic.title}</h1>
 <article>
 ${body}
@@ -380,7 +448,7 @@ ${endBoxes()}
 </html>`;
 
   html = injectInvisibleWatermark(html);
-  return { slug, html };
+  return { slug, html, cover, rubrika: topic.rubrika || "" };
 }
 
 /**
@@ -399,7 +467,7 @@ async function validateAndPolishArticle(env, topic, bodyHtml, studies) {
   body = stripDuplicateTitleH2(gate.text, topic.title);
   body = stripSignatures(body);
 
-  let { slug, html } = wrapArticleHtml(topic, body, studies);
+  let { slug, html, cover, rubrika } = wrapArticleHtml(topic, body, studies);
 
   const problems = [];
   // h2 == h1 inside article
@@ -459,7 +527,7 @@ async function validateAndPolishArticle(env, topic, bodyHtml, studies) {
     // One repair: re-strip h2/sign and re-wrap
     body = stripDuplicateTitleH2(body, topic.title);
     body = stripSignatures(body);
-    ({ slug, html } = wrapArticleHtml(topic, body, studies));
+    ({ slug, html, cover, rubrika } = wrapArticleHtml(topic, body, studies));
     const article2 = (html.match(/<article[^>]*>([\s\S]*?)<\/article>/i) || [])[1] || "";
     const probs2 = [];
     for (const m of article2.matchAll(/<h2\b[^>]*>([\s\S]*?)<\/h2>/gi)) {
@@ -480,7 +548,7 @@ async function validateAndPolishArticle(env, topic, bodyHtml, studies) {
     }
   }
 
-  return { ok: true, slug, html, body };
+  return { ok: true, slug, html, body, cover, rubrika };
 }
 
 async function validateStudyLinks(studies) {
@@ -558,12 +626,14 @@ Požadavky:
   const polished = await validateAndPolishArticle(env, resolved, body, studies);
   if (!polished.ok) return polished;
 
-  const { slug, html } = polished;
+  const { slug, html, cover, rubrika } = polished;
+  const coverPath = cover || coverForRubrika(resolved.rubrika);
   const record = {
     slug,
     title: resolved.title,
     locale: "cs",
-    rubrika: resolved.rubrika,
+    rubrika: rubrika || resolved.rubrika || "vyziva",
+    cover: coverPath,
     topicId: resolved.id,
     publishedAt: new Date().toISOString(),
     proofreader: "czech-language-gate",
@@ -578,12 +648,175 @@ Požadavky:
   } catch {
     list = [];
   }
-  list = [{ slug, title: resolved.title, publishedAt: record.publishedAt, locale: "cs" }, ...list.filter((x) => x.slug !== slug)].slice(
-    0,
-    200
-  );
+  list = [
+    {
+      slug,
+      title: resolved.title,
+      publishedAt: record.publishedAt,
+      locale: "cs",
+      rubrika: record.rubrika,
+      cover: coverPath,
+    },
+    ...list.filter((x) => x.slug !== slug),
+  ].slice(0, 200);
   await env.ACCESS.put(LIST_KEY, JSON.stringify(list));
-  return { ok: true, slug, title: resolved.title, proofreader: true };
+  return { ok: true, slug, title: resolved.title, rubrika: record.rubrika, cover: coverPath, proofreader: true };
+}
+
+/** Read articles:list (+ hydrate cover/rubrika from article:<slug> when missing). */
+export async function listKvArticles(env) {
+  if (!env?.ACCESS) return [];
+  let list = [];
+  try {
+    list = JSON.parse((await env.ACCESS.get(LIST_KEY)) || "[]");
+    if (!Array.isArray(list)) list = [];
+  } catch {
+    return [];
+  }
+  const out = [];
+  for (const row of list) {
+    if (!row || !row.slug) continue;
+    let rubrika = row.rubrika || "";
+    let cover = row.cover || "";
+    let title = row.title || row.slug;
+    let publishedAt = row.publishedAt || row.published_at || "";
+    if (!rubrika || !cover) {
+      try {
+        const raw = await env.ACCESS.get(`article:${row.slug}`);
+        if (raw) {
+          const rec = JSON.parse(raw);
+          rubrika = rubrika || rec.rubrika || "";
+          cover = cover || rec.cover || "";
+          title = title || rec.title || row.slug;
+          publishedAt = publishedAt || rec.publishedAt || "";
+        }
+      } catch {
+        /* keep list row */
+      }
+    }
+    if (!rubrika && /talir|vyziva|jidlo|obed|hubnut/.test(row.slug)) rubrika = "vyziva";
+    cover = cover || coverForRubrika(rubrika);
+    out.push({
+      slug: row.slug,
+      title,
+      rubrika: rubrika || "aktuality",
+      cover,
+      publishedAt,
+      locale: row.locale || "cs",
+      url: `${ORIGIN}/cs/article/${row.slug}`,
+    });
+  }
+  out.sort((a, b) => String(b.publishedAt || "").localeCompare(String(a.publishedAt || "")));
+  return out;
+}
+
+/**
+ * Patch stored KV HTML + list: cover image, og:image, JSON-LD image, rubrika.
+ * Does not call Gemini — safe for live rewrite of media/meta.
+ */
+export async function patchKvArticlesMedia(env, { slug } = {}) {
+  if (!env?.ACCESS) return { ok: false, error: "KV ACCESS chybí" };
+  const list = await listKvArticles(env);
+  const targets = slug ? list.filter((a) => a.slug === slug) : list;
+  if (slug && !targets.length) {
+    // Still try direct key
+    const raw = await env.ACCESS.get(`article:${slug}`);
+    if (!raw) return { ok: false, error: `article:${slug} nenalezen` };
+    targets.push({ slug });
+  }
+  const patched = [];
+  for (const item of targets) {
+    const key = `article:${item.slug}`;
+    let raw = await env.ACCESS.get(key);
+    if (!raw) continue;
+    let record;
+    try {
+      record = JSON.parse(raw);
+    } catch {
+      continue;
+    }
+    let rubrika = record.rubrika || item.rubrika || "";
+    if (!rubrika && /talir|vyziva|jidlo|obed|hubnut/.test(item.slug)) rubrika = "vyziva";
+    if (item.slug === "vlv-prot-talir-03-obed-v-restauraci-a-hubnuti-jak-to-skloubit-bez-vazeni") {
+      rubrika = "vyziva";
+    }
+    rubrika = rubrika || "vyziva";
+    const cover = coverForRubrika(rubrika);
+    const title = record.title || item.title || item.slug;
+    const alt = escapeAttr(coverAltCs(title, rubrika));
+    const coverAbs = `${ORIGIN}${cover}`;
+    let html = String(record.html || "");
+    if (!html) continue;
+
+    // Hero cover at start of main
+    if (!/data-vlv-cover="1"/.test(html)) {
+      const hero = `<div class="vlv-article-hero" data-vlv-cover="1"><img src="${cover}" alt="${alt}" width="960" height="540" loading="lazy" decoding="async"/></div>`;
+      if (/<p class="vlv-kicker"[^>]*>[\s\S]*?<\/p>/i.test(html)) {
+        html = html.replace(/(<p class="vlv-kicker"[^>]*>[\s\S]*?<\/p>)/i, `$1\n${hero}`);
+      } else if (/<h1\b/i.test(html)) {
+        html = html.replace(/<h1\b/i, `${hero}\n<h1`);
+      } else {
+        html = html.replace(/<main[^>]*>/i, (m) => `${m}\n${hero}`);
+      }
+    } else {
+      html = html.replace(
+        /<div class="vlv-article-hero"[^>]*>[\s\S]*?<\/div>/i,
+        `<div class="vlv-article-hero" data-vlv-cover="1"><img src="${cover}" alt="${alt}" width="960" height="540" loading="lazy" decoding="async"/></div>`
+      );
+    }
+
+    // og:image / twitter
+    if (/property="og:image"/i.test(html)) {
+      html = html.replace(/<meta property="og:image" content="[^"]*"/i, `<meta property="og:image" content="${coverAbs}"`);
+    } else {
+      html = html.replace(/<\/head>/i, `<meta property="og:image" content="${coverAbs}"/>\n<meta property="og:image:alt" content="${alt}"/>\n</head>`);
+    }
+    if (/name="twitter:image"/i.test(html)) {
+      html = html.replace(/<meta name="twitter:image" content="[^"]*"/i, `<meta name="twitter:image" content="${coverAbs}"`);
+    } else {
+      html = html.replace(/<\/head>/i, `<meta name="twitter:card" content="summary_large_image"/>\n<meta name="twitter:image" content="${coverAbs}"/>\n</head>`);
+    }
+
+    // JSON-LD image
+    html = html.replace(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/i, (full, json) => {
+      try {
+        const data = JSON.parse(json);
+        data.image = [coverAbs];
+        return `<script type="application/ld+json">${JSON.stringify(data)}</script>`;
+      } catch {
+        return full;
+      }
+    });
+
+    // Ensure rubrika attribute + desk kicker
+    html = html.replace(/data-vlv-rubrika="[^"]*"/i, `data-vlv-rubrika="${escapeAttr(rubrika)}"`);
+    if (!/data-vlv-rubrika=/.test(html)) {
+      html = html.replace(/<html\b/i, `<html data-vlv-rubrika="${escapeAttr(rubrika)}"`);
+    }
+
+    record.rubrika = rubrika;
+    record.cover = cover;
+    record.html = html;
+    await env.ACCESS.put(key, JSON.stringify(record));
+    patched.push({ slug: item.slug, rubrika, cover });
+  }
+
+  // Refresh list index
+  let listRaw = [];
+  try {
+    listRaw = JSON.parse((await env.ACCESS.get(LIST_KEY)) || "[]");
+    if (!Array.isArray(listRaw)) listRaw = [];
+  } catch {
+    listRaw = [];
+  }
+  const bySlug = new Map(patched.map((p) => [p.slug, p]));
+  listRaw = listRaw.map((row) => {
+    const p = bySlug.get(row.slug);
+    if (!p) return row;
+    return { ...row, rubrika: p.rubrika, cover: p.cover };
+  });
+  await env.ACCESS.put(LIST_KEY, JSON.stringify(listRaw));
+  return { ok: true, patched: patched.length, items: patched };
 }
 
 function sleep(ms) {
