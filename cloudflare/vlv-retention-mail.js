@@ -6,7 +6,7 @@
 const ORIGIN = "https://vialongevita.com";
 const FROM_NAME = "Redakce ViaLongeVita";
 const FROM_EMAIL = "info@vialongevita.com";
-const FROM_CANDIDATES = ["info@vialongevita.com", "info@medscopeglobal.com"];
+const FROM_CANDIDATES = ["info@vialongevita.com"];
 const HOME = "https://vialongevita.com";
 
 const RETENTION_KINDS = {

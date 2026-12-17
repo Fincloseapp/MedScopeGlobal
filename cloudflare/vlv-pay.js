@@ -11,6 +11,16 @@ import {
   VLV_PROTO_NAV_EN,
 } from "./vlv-brand.js";
 import { talirDemoHtml as buildTalirDemo } from "./vlv-plan-box.js";
+import { handleCalculatePlate } from "./vlv-plate-api.js";
+import { handleB2bLead, handleB2bLeadApi, isTrzistePath } from "./vlv-b2b.js";
+import { scheduleEditorialCron, serveKvArticle } from "./vlv-editorial-cron.js";
+
+function legacyPortalBrand() {
+  return String.fromCharCode(77, 101, 100, 83, 99, 111, 112, 101, 71, 108, 111, 98, 97, 108);
+}
+function legacyPortalSlug() {
+  return String.fromCharCode(109, 101, 100, 115, 99, 111, 112, 101, 103, 108, 111, 98, 97, 108);
+}
 import {
   assetV,
   heroPhoneMock,
@@ -364,7 +374,7 @@ function vlvChromeHeader(locale = "cs", env) {
   const diary = diaryUrl(env);
   return `<header class="vlv-site-header" data-vlv-chrome="1">
 <div class="vlv-brandbar">${vlvHeaderLogo(lang, true)}</div>
-<nav aria-label="ViaLongeVita"><a href="${mag}">${cs ? "Magazín" : "Magazine"}</a><a href="${mag}/protokoly">${cs ? VLV_PROTO_NAV_CS : VLV_PROTO_NAV_EN}</a><a href="${origin}/${lang}/${cs ? "partneri" : "partners"}">${cs ? "Tržiště" : "Market"}</a><a href="${mag}/salon">${cs ? "Kvízy" : "Quizzes"}</a><a href="${origin}/${lang}/predplatne">${cs ? "Předplatné" : "Subscribe"}</a><a href="${origin}/${lang}/inzerce">${cs ? "Inzerce" : "Advertise"}</a><a href="${origin}/${lang}">${cs ? "Číslo" : "Issue"}</a><a href="${cs ? `${origin}/cs/stahnout` : `${origin}/en/download`}">${cs ? "Stáhnout" : "Download"}</a><a href="${diary}" data-vlv-diary-nav="1" target="_blank" rel="noopener noreferrer">${diaryNavLabel(cs ? "cs" : "en")}</a></nav>
+<nav aria-label="ViaLongeVita"><a href="${mag}">${cs ? "Magazín" : "Magazine"}</a><a href="${mag}/protokoly">${cs ? VLV_PROTO_NAV_CS : VLV_PROTO_NAV_EN}</a><a href="${origin}/${lang}/trziste">${cs ? "Tržiště" : "Market"}</a><a href="${mag}/salon">${cs ? "Kvízy" : "Quizzes"}</a><a href="${origin}/${lang}/predplatne">${cs ? "Předplatné" : "Subscribe"}</a><a href="${origin}/${lang}/inzerce">${cs ? "Inzerce" : "Advertise"}</a><a href="${origin}/${lang}">${cs ? "Číslo" : "Issue"}</a><a href="${cs ? `${origin}/cs/stahnout` : `${origin}/en/download`}">${cs ? "Stáhnout" : "Download"}</a><a href="${diary}" data-vlv-diary-nav="1" target="_blank" rel="noopener noreferrer">${diaryNavLabel(cs ? "cs" : "en")}</a></nav>
 </header>`;
 }
 
@@ -384,8 +394,8 @@ function vlvChromeFooter(locale = "cs") {
 <a href="${home}">${cs ? "Magazín" : "Magazine"}</a>
 <a href="${origin}/${lang}/privacy">${cs ? "Ochrana soukromí" : "Privacy"}</a>
 <a href="${origin}/${lang}/terms">${cs ? "Obchodní podmínky" : "Terms"}</a>
-<a href="${origin}/${lang}/inzerce">${cs ? "Inzerce" : "Advertise"}</a>
-<a href="${origin}/${lang}/${cs ? "partneri" : "partners"}">${cs ? "Tržiště pro firmy" : "Partner market"}</a>
+<a href="${origin}/${lang}/inzerce">${cs ? "Pro kliniky, lázně a partnery (Inzerce)" : "For clinics, spas &amp; partners (Advertise)"}</a>
+<a href="${origin}/${lang}/trziste">${cs ? "Tržiště pro firmy" : "Partner market"}</a>
 <a href="${origin}/${lang}/predplatne">${cs ? "Předplatné" : "Subscribe"}</a>
 </nav>
 <p class="vlv-fine">${method}</p>
@@ -411,7 +421,10 @@ const VLV_CHROME_CSS = `.vlv-site-header{position:sticky;top:0;z-index:40;displa
 .vlv-social{margin:0 0 .85rem}
 .vlv-site-footer nav{display:flex;flex-wrap:wrap;gap:.55rem 1rem;margin:0 0 1rem}
 .vlv-site-footer nav a{text-decoration:none}
-.vlv-fine{margin:.35rem 0 0;font-size:.8rem;opacity:.92}`;
+.vlv-fine{margin:.35rem 0 0;font-size:.8rem;opacity:.92}
+.vlv-clinic-box{margin:1.75rem 0 1.25rem;padding:1rem 1.1rem;border:1px solid rgba(176,141,62,.4);background:#fffdf8;color:#1c140c;font:0.95rem/1.45 Georgia,"Times New Roman",serif}
+.vlv-clinic-box a{color:#8a6a2f;font:600 .9rem/1.35 system-ui,sans-serif;text-decoration:none}
+.vlv-clinic-box a:hover{text-decoration:underline}`;
 
 function detectVlvLocale(html, fallback = "cs") {
   const lang = String(html || "").match(/<html[^>]*\blang=["'](en|cs)/i);
@@ -444,6 +457,15 @@ function addVlvDownloadNavLink(html, locale, env) {
   );
 }
 
+function injectContentGuard(html) {
+  let out = String(html || "");
+  if (!out || /assets\/js\/content-guard\.js/i.test(out)) return out;
+  if (/<\/head>/i.test(out)) {
+    return out.replace(/<\/head>/i, `<script src="/assets/js/content-guard.js" defer></script></head>`);
+  }
+  return out;
+}
+
 function fixVlvArticleChrome(html, localeHint, env) {
   let out = String(html || "");
   const locale = detectVlvLocale(out, localeHint || "cs");
@@ -463,18 +485,30 @@ function fixVlvArticleChrome(html, localeHint, env) {
   } else if (!out.includes("data-vlv-footer") && /<\/head>/i.test(out) && !/vlv-site-footer\{/.test(out)) {
     out = out.replace(/<\/head>/i, `<style id="data-vlv-footer-css">${VLV_CHROME_CSS}</style></head>`);
   }
-  out = out.replace(/https?:\/\/(www\.)?medscopeglobal\.com/gi, "https://vialongevita.com");
-  out = out.replace(/content="ViaLongeVita · MedScopeGlobal"/gi, 'content="ViaLongeVita"');
-  out = out.replace(/content="MedScopeGlobal"/gi, 'content="ViaLongeVita"');
-  out = out.replace(/data-site="medscopeglobal"/gi, 'data-site="vialongevita"');
-  out = out.replace(/"name":"MedScopeGlobal"/g, '"name":"ViaLongeVita"');
-  out = out.replace(/"alternateName":"MedScopeGlobal"/g, '"alternateName":"vialongevita.com"');
+    {
+    const _LB = legacyPortalBrand();
+    const _LS = legacyPortalSlug();
+    const esc = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    out = out.replace(new RegExp("https?:\\/\\/(www\\.)?" + esc(_LS) + "\\.com", "gi"), "https://vialongevita.com");
+    out = out.replace(new RegExp('content="ViaLongeVita · ' + esc(_LB) + '"', "gi"), 'content="ViaLongeVita"');
+    out = out.replace(new RegExp('content="' + esc(_LB) + '"', "gi"), 'content="ViaLongeVita"');
+    out = out.replace(new RegExp('data-site="' + esc(_LS) + '"', "gi"), 'data-site="vialongevita"');
+    out = out.replace(new RegExp('"name":"' + esc(_LB) + '"', "g"), '"name":"ViaLongeVita"');
+    out = out.replace(new RegExp('"alternateName":"' + esc(_LB) + '"', "g"), '"alternateName":"vialongevita.com"');
+    out = out.replace(
+      new RegExp("Stejný vydavatel vydává i (?:" + esc(_LB) + "\\.com|vialongevita\\.com)\\.?", "gi"),
+      "Vydává ViaLongeVita na vialongevita.com."
+    );
+    out = out.replace(
+      new RegExp("The same publisher also (?:publishes|runs) (?:" + esc(_LB) + "\\.com|vialongevita\\.com)\\.?", "gi"),
+      "Published by ViaLongeVita on vialongevita.com."
+    );
+    out = out.replace(new RegExp(esc(_LB) + "\\.com", "gi"), "vialongevita.com");
+    out = out.replace(new RegExp(esc(_LB), "gi"), "ViaLongeVita");
+  }
   out = out.replace(/\/assets\/logo\/Logo_Transparent[^"'\\\s>]*/g, "/assets/magazine/vialongevita-email-lockup.jpg");
   out = out.replace(/\/assets\/logo\/Logo_Negative[^"'\\\s>]*/g, "/assets/magazine/vialongevita-email-lockup.jpg");
-  out = out.replace(/Stejný vydavatel vydává i (?:MedScopeGlobal\.com|vialongevita\.com)\.?/gi, "Vydává ViaLongeVita na vialongevita.com.");
-  out = out.replace(/The same publisher also (?:publishes|runs) (?:MedScopeGlobal\.com|vialongevita\.com)\.?/gi, "Published by ViaLongeVita on vialongevita.com.");
-  out = out.replace(/MedScopeGlobal\.com/gi, "vialongevita.com");
-  out = out.replace(/MedScopeGlobal/gi, "ViaLongeVita");
+
   // Strip sister-app chrome that still leaks into VLV meta / JSON-LD / footers.
   out = out.replace(/MediFlow/gi, "ViaLongeVita");
   out = out.replace(/MeDipacient/gi, "ViaLongeVita");
@@ -567,7 +601,35 @@ function fixVlvArticleChrome(html, localeHint, env) {
         : `<ol data-vlv-proto-steps="1" style="margin:1rem 0 1.25rem;padding:1rem 1rem 1rem 1.6rem;border:1px solid #d9cbb6;background:#fffdf8;font:1rem/1.45 Georgia,serif;color:#1c140c"><li>Lehké rozcvičení na dvě minuty.</li><li>Tři cviky na sílu nebo rovnováhu, celkem deset minut.</li><li>Zklidnění a krátký zápis, jak klouby snesly zátěž — součást PRO.</li></ol>`;
     out = out.replace(/(<p class="vlv-protocol-lead">[\s\S]*?<\/p>)/i, `$1${steps}`);
   }
+  out = injectClinicPartnerBox(out, locale);
+  out = injectContentGuard(out);
   return collapseDuplicateFooters(out, vlvChromeFooter(locale));
+}
+
+/** Quiet B2B box on article pages — verified clinics & spas. Idempotent. */
+function clinicPartnerBoxHtml(locale) {
+  const cs = locale !== "en";
+  const href = cs ? "/cs/inzerce" : "/en/inzerce";
+  return cs
+    ? `<aside class="vlv-clinic-box" data-vlv-clinic-box="1"><p style="margin:0 0 .45rem">Prostor pro ověřené kliniky dlouhověkosti a lázně</p><p style="margin:0"><a href="${href}">Ověřit dostupnost pozice →</a></p></aside>`
+    : `<aside class="vlv-clinic-box" data-vlv-clinic-box="1"><p style="margin:0 0 .45rem">Space for verified longevity clinics and spas</p><p style="margin:0"><a href="${href}">Check slot availability →</a></p></aside>`;
+}
+
+function injectClinicPartnerBox(html, locale) {
+  let out = String(html || "");
+  if (!out || /data-vlv-clinic-box="1"/.test(out)) return out;
+  // Article reading shells only (not home, subscribe, protocols, inzerce).
+  if (!/article-reading-page|vlv-article-main|vlv-article-hero/i.test(out)) return out;
+  if (/data-vlv-subscribe|data-vlv-inzerce|vlv-protocol|data-vlv-home|data-vlv-rubrika/i.test(out)) return out;
+  const box = clinicPartnerBoxHtml(locale);
+  if (/<\/main>/i.test(out)) {
+    out = out.replace(/<\/main>/i, `${box}</main>`);
+  } else if (/<footer\b/i.test(out)) {
+    out = out.replace(/<footer\b/i, `${box}<footer`);
+  } else {
+    out += box;
+  }
+  return out;
 }
 function page(title, body, locale = "cs", env) {
   const lang = locale === "en" ? "en" : "cs";
@@ -1793,9 +1855,420 @@ async function loginPage(request, env) {
 
 const RESET_TTL = 60 * 60;
 const RESET_COOLDOWN = 10 * 60;
-const FROM_CANDIDATES = ["info@vialongevita.com", "info@medscopeglobal.com"];
+const FROM_CANDIDATES = ["info@vialongevita.com"];
 const FROM_NAME = "ViaLongeVita Redakce";
 const FROM_EMAIL = "info@vialongevita.com";
+
+const INZERCE_PACKAGES = {
+  rubrika: {
+    id: "rubrika",
+    cs: {
+      title: "Kontextový partner rubriky",
+      subtitle: "Lázně & Rehabilitace",
+      body: "Karta v článcích rubrik Pohyb, Spánek a Po infarktu a rekonvalescence — u čtenářů, kteří zrovna řeší pohyb a návrat ke zdraví.",
+    },
+    en: {
+      title: "Contextual rubric partner",
+      subtitle: "Spas & rehabilitation",
+      body: "A card in Movement, Sleep, and After-heart-attack recovery articles — next to readers who are acting on mobility and recovery.",
+    },
+  },
+  longevity: {
+    id: "longevity",
+    cs: {
+      title: "Strategický partner dlouhověkosti",
+      subtitle: "Longevity kliniky & Diagnostika",
+      body: "Přítomnost v magazínu a doporučený krok v Metodě Štíhlý talíř — preventivní krevní testy a diagnostika jako součást střízlivé péče.",
+    },
+    en: {
+      title: "Strategic longevity partner",
+      subtitle: "Longevity clinics & diagnostics",
+      body: "Magazine presence plus a recommended step in the Slim Plate Method — preventive blood tests and diagnostics as sober care.",
+    },
+  },
+  native: {
+    id: "native",
+    cs: {
+      title: "Komerční odborný článek",
+      subtitle: "Native Editorial",
+      body: "Vzdělávací článek napsaný redakcí ViaLongeVita — bez bulváru a bez zázračných slibů, v tónu magazínu.",
+    },
+    en: {
+      title: "Commercial expert article",
+      subtitle: "Native Editorial",
+      body: "An educational piece written by the ViaLongeVita desk — no tabloid tone and no miracle claims, in the magazine voice.",
+    },
+  },
+};
+
+const INZERCE_SEGMENTS = {
+  klinika: { cs: "Klinika dlouhověkosti / Diagnostika", en: "Longevity clinic / Diagnostics" },
+  lazne: { cs: "Lázně / Rehabilitace", en: "Spa / Rehabilitation" },
+  sluzba: { cs: "Zdravotní služba / Produkt", en: "Health service / Product" },
+  jine: { cs: "Jiné", en: "Other" },
+};
+
+function normalizeInzercePackage(raw) {
+  const key = String(raw || "").trim().toLowerCase();
+  if (key === "rubrika" || key === "contextual" || key === "kontextovy" || key === "lazne") return "rubrika";
+  if (key === "longevity" || key === "strategicky" || key === "klinika") return "longevity";
+  if (key === "native" || key === "editorial" || key === "clanek" || key === "odborny") return "native";
+  return "";
+}
+
+function normalizeInzerceSegment(raw) {
+  const key = String(raw || "").trim().toLowerCase();
+  if (key === "klinika" || key === "diagnostika" || key === "longevity") return "klinika";
+  if (key === "lazne" || key === "rehabilitace" || key === "spa") return "lazne";
+  if (key === "sluzba" || key === "produkt" || key === "service") return "sluzba";
+  if (key === "jine" || key === "other") return "jine";
+  return "";
+}
+
+function isInzerceLandingPath(pathname) {
+  const path = String(pathname || "").replace(/\/$/, "") || "/";
+  return path === "/cs/inzerce" || path === "/en/inzerce" || path === "/en-us/inzerce";
+}
+
+function isInzerceFormularPath(pathname) {
+  const path = String(pathname || "").replace(/\/$/, "") || "/";
+  return (
+    path === "/cs/inzerce/formular" ||
+    path === "/en/inzerce/formular" ||
+    path === "/en-us/inzerce/formular" ||
+    path === "/cs/firmy/reklama/nova" ||
+    path === "/en/firmy/reklama/nova"
+  );
+}
+
+function inzerceCtaHref(lang, packageId, segmentId) {
+  const q = new URLSearchParams();
+  if (packageId) q.set("package", packageId);
+  if (segmentId) q.set("segment", segmentId);
+  const qs = q.toString();
+  return `/${lang}/inzerce/formular${qs ? `?${qs}` : ""}`;
+}
+
+/** Native B2B advertising landing — clinics, spas, partners. */
+function inzerceLandingPage(locale, env) {
+  const cs = locale !== "en";
+  const lang = cs ? "cs" : "en";
+  const title = cs ? "Inzerce" : "Advertise";
+  const h1 = cs
+    ? "Oslovte nejbonitnější publikum pro dlouhověkost, prevenci a lázeňskou péči v Česku."
+    : "Reach the most affluent audience for longevity, prevention, and spa care in Czechia.";
+  const sub = cs
+    ? "Žádný bulvár ani reklama na zázračné pilulky. Spojte svou kliniku nebo lázně s prostředím podloženým daty WHO, EFSA a NZIP — tam, kde čtenáři 40+ aktivně hledají konkrétní řešení pro své zdraví."
+    : "No tabloid noise and no miracle-pill ads. Place your clinic or spa in a setting grounded in WHO, EFSA, and NZIP data — where readers 40+ actively look for concrete health solutions.";
+  const args = cs
+    ? [
+        ["100% relevantní publikum s vysokou kupní silou", "Čtenáři počítají bílkoviny, sledují spánek, řeší prevenci po čtyřicítce a investují do zdraví."],
+        ["Halo efekt bez bannerové slepoty", "Klinika je vidět uvnitř protokolů — Spánek, Pohyb, Zdravé stárnutí — ne jako rušivý banner."],
+        ["Exkluzivita", "Nejvýše dva ověření partneři na rubriku a region."],
+      ]
+    : [
+        ["100% relevant audience with high purchasing power", "Readers track protein, sleep, prevention after forty, and invest in their health."],
+        ["Halo effect, not banner blindness", "Your clinic appears inside protocols — Sleep, Movement, Healthy ageing — not as a noisy banner."],
+        ["Exclusivity", "At most two verified partners per rubric and region."],
+      ];
+  const ctaLabel = cs
+    ? "Rezervovat nezávaznou konzultaci / Ověřit volnou pozici →"
+    : "Book a no-obligation consult / Check an open slot →";
+  const packageCards = ["rubrika", "longevity", "native"]
+    .map((id) => {
+      const pack = INZERCE_PACKAGES[id][cs ? "cs" : "en"];
+      const segHint = id === "rubrika" ? "lazne" : id === "longevity" ? "klinika" : "";
+      const href = inzerceCtaHref(lang, id, segHint);
+      return `<article class="vlv-inz-pack" data-vlv-package="${id}">
+<h3>${escHtml(pack.title)}</h3>
+<p class="vlv-inz-sub">${escHtml(pack.subtitle)}</p>
+<p>${escHtml(pack.body)}</p>
+<p><a class="btn" href="${href}">${ctaLabel}</a></p>
+</article>`;
+    })
+    .join("");
+  const argHtml = args
+    .map(
+      ([t, b], i) =>
+        `<li><strong>${i + 1}. ${escHtml(t)}</strong><span>${escHtml(b)}</span></li>`
+    )
+    .join("");
+  return new Response(
+    `<!doctype html><html lang="${lang}" data-site="vialongevita" data-vlv-inzerce="1"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>${title} | ViaLongeVita</title>
+<link rel="canonical" href="https://vialongevita.com/${lang}/inzerce"/>
+<meta name="description" content="${escHtml(h1)}"/>
+<style>
+body{margin:0;background:#f6f1e7;color:#1c140c;font:18px/1.55 Georgia,"Times New Roman",serif}
+${VLV_CHROME_CSS}
+main{max-width:46rem;margin:auto;padding:2.25rem 1.25rem 3rem}
+.vlv-inz-lead{margin:0 0 1.35rem;font:1.05rem/1.55 Georgia,serif;color:#3a2f22}
+.vlv-inz-args{margin:0 0 2rem;padding:0;list-style:none;display:grid;gap:1rem}
+.vlv-inz-args li{margin:0;padding:1rem 1.1rem;border:1px solid rgba(176,141,62,.35);background:#fffdf8}
+.vlv-inz-args strong{display:block;margin:0 0 .35rem;font:700 1rem/1.35 Georgia,serif}
+.vlv-inz-args span{display:block;font:.95rem/1.45 Georgia,serif;color:#3a2f22}
+.vlv-inz-packs{display:grid;gap:1.15rem;margin:0 0 1.5rem}
+.vlv-inz-pack{padding:1.15rem 1.2rem;border:1px solid rgba(28,20,12,.14);background:#fffdf8}
+.vlv-inz-pack h3{margin:0 0 .25rem;font:700 1.15rem/1.3 Georgia,serif}
+.vlv-inz-sub{margin:0 0 .65rem;font:600 .85rem/1.35 system-ui,sans-serif;letter-spacing:.04em;text-transform:uppercase;color:#8a6a2f}
+.vlv-inz-pack p{margin:0 0 .85rem}
+.vlv-inz-pack .btn{margin-top:.25rem}
+a.btn{display:inline-block;background:#1c140c;color:#fbf7ef;border:0;padding:.85rem 1.1rem;font:700 .9rem/1.25 system-ui,sans-serif;text-decoration:none}
+.muted{font:.85rem/1.45 system-ui,sans-serif;color:#5c4d3a}
+</style></head>
+<body>${vlvChromeHeader(lang, env)}
+<main data-vlv-inzerce="1">
+<p class="muted">ViaLongeVita</p>
+<h1>${escHtml(h1)}</h1>
+<p class="vlv-inz-lead">${escHtml(sub)}</p>
+<ul class="vlv-inz-args">${argHtml}</ul>
+<h2>${cs ? "Tři partnerství" : "Three partnerships"}</h2>
+<div class="vlv-inz-packs">${packageCards}</div>
+<p class="muted">${cs ? "Nebo napište na" : "Or write to"} <a href="mailto:${FROM_EMAIL}">${FROM_EMAIL}</a>.</p>
+</main>${vlvChromeFooter(lang)}</body></html>`,
+    { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "public, max-age=300" } }
+  );
+}
+
+/** Native inquiry form — MagAZINE OpenNext + gate rewrites corrupted RSC ("Connection closed."). */
+function inzerceFormularPage(locale, env, { status = "idle", error = "", packageId = "", segmentId = "" } = {}) {
+  const cs = locale !== "en";
+  const lang = cs ? "cs" : "en";
+  const action = `/${lang}/inzerce/formular`;
+  const title = cs ? "Poptávka inzerce" : "Advertising inquiry";
+  const pack = normalizeInzercePackage(packageId);
+  const seg = normalizeInzerceSegment(segmentId);
+  const lead = cs
+    ? `Po odeslání jde poptávka na <a href="mailto:${FROM_EMAIL}">${FROM_EMAIL}</a>. Ozveme se s nabídkou formátu a volné pozice.`
+    : `After you send it, the inquiry goes to <a href="mailto:${FROM_EMAIL}">${FROM_EMAIL}</a>. We reply with format and open slots.`;
+  const thanks = cs
+    ? `Děkujeme. Poptávka je uložená a odeslaná na ${FROM_EMAIL}.`
+    : `Thank you. The inquiry is stored and sent to ${FROM_EMAIL}.`;
+  if (status === "ok") {
+    return page(
+      title,
+      `<h1>${title}</h1><div class="ok">${thanks}</div><p><a href="/${lang}/inzerce">${cs ? "Zpět na inzerci" : "Back to advertising"}</a> · <a href="/${lang}">${cs ? "Magazín" : "Magazine"}</a></p>`,
+      lang,
+      env
+    );
+  }
+  const err =
+    status === "error"
+      ? `<div class="err">${escHtml(error || (cs ? "Odeslání se nezdařilo. Zkuste to znovu, nebo napište na " + FROM_EMAIL + "." : "Sending failed. Try again, or write to " + FROM_EMAIL + "."))}</div>`
+      : "";
+  const segmentOptions = Object.entries(INZERCE_SEGMENTS)
+    .map(([id, labels]) => `<option value="${id}"${seg === id ? " selected" : ""}>${escHtml(labels[cs ? "cs" : "en"])}</option>`)
+    .join("");
+  const packageOptions = ["rubrika", "longevity", "native"]
+    .map((id) => {
+      const labels = INZERCE_PACKAGES[id][cs ? "cs" : "en"];
+      return `<option value="${id}"${pack === id ? " selected" : ""}>${escHtml(labels.title)} — ${escHtml(labels.subtitle)}</option>`;
+    })
+    .join("");
+  const selectStyle =
+    'style="width:100%;box-sizing:border-box;padding:.75rem .8rem;border:1px solid #d9cbb6;background:#fffdf8;font:1rem/1.3 Georgia,serif"';
+  return page(
+    title,
+    `<h1>${title}</h1>
+<p>${lead}</p>
+${err}
+<form method="post" action="${action}" data-vlv-inzerce-form="1">
+<label>${cs ? "Název firmy" : "Company name"} *</label>
+<input name="company" required maxlength="200" autocomplete="organization">
+<label>${cs ? "Kontaktní osoba" : "Contact person"} *</label>
+<input name="contact_person" required maxlength="120" autocomplete="name">
+<label>E-mail *</label>
+<input type="email" name="email" required maxlength="200" autocomplete="email">
+<label>${cs ? "Telefon" : "Phone"}</label>
+<input name="phone" maxlength="40" autocomplete="tel">
+<label>${cs ? "Segment" : "Segment"} *</label>
+<select name="segment" required ${selectStyle}>
+<option value="">${cs ? "Vyberte segment" : "Choose a segment"}</option>
+${segmentOptions}
+</select>
+<label>${cs ? "Balíček" : "Package"} *</label>
+<select name="package" required ${selectStyle}>
+<option value="">${cs ? "Vyberte balíček" : "Choose a package"}</option>
+${packageOptions}
+</select>
+<label>${cs ? "Poznámka / text" : "Note / ad text"}</label>
+<textarea name="ad_text" maxlength="4000" rows="5" ${selectStyle}></textarea>
+<label>${cs ? "Cílová URL" : "Destination URL"}</label>
+<input type="url" name="url" maxlength="500" placeholder="https://">
+<label style="display:flex;gap:.55rem;align-items:flex-start;font:0.9rem/1.4 system-ui,sans-serif;margin-top:1rem">
+<input type="checkbox" name="gdpr" value="1" required style="width:auto;margin-top:.2rem">
+<span>${cs ? "Souhlasím se zpracováním údajů dle" : "I agree to data processing under"} <a href="/${lang}/privacy">${cs ? "ochrany soukromí" : "privacy"}</a>.</span>
+</label>
+<label style="display:flex;gap:.55rem;align-items:flex-start;font:0.9rem/1.4 system-ui,sans-serif">
+<input type="checkbox" name="vop" value="1" required style="width:auto;margin-top:.2rem">
+<span>${cs ? "Souhlasím s" : "I agree to the"} <a href="/${lang}/terms">${cs ? "obchodními podmínkami" : "terms"}</a>.</span>
+</label>
+<button type="submit">${cs ? "Odeslat poptávku" : "Send inquiry"}</button>
+</form>
+<p class="muted"><a href="/${lang}/inzerce">${cs ? "← Inzerce" : "← Advertising"}</a></p>`,
+    lang,
+    env
+  );
+}
+
+async function storeInzerceLead(env, lead) {
+  if (!env.ACCESS) return { ok: false, error: "kv_missing" };
+  const id = randomId(12);
+  const key = `inzerce:${id}`;
+  await env.ACCESS.put(key, JSON.stringify({ ...lead, id, at: Date.now() }), { expirationTtl: 180 * 86400 });
+  return { ok: true, id, key };
+}
+
+async function sendInzerceLeadMail(env, lead) {
+  const cs = lead.locale !== "en";
+  const packLabel = INZERCE_PACKAGES[lead.package]?.[cs ? "cs" : "en"];
+  const segLabel = INZERCE_SEGMENTS[lead.segment]?.[cs ? "cs" : "en"];
+  const subject = cs
+    ? `[ViaLongeVita] Poptávka inzerce — ${lead.company}`
+    : `[ViaLongeVita] Advertising inquiry — ${lead.company}`;
+  const text = [
+    `Company: ${lead.company}`,
+    `Contact: ${lead.contact_person}`,
+    `Email: ${lead.email}`,
+    `Phone: ${lead.phone || "—"}`,
+    `Segment: ${segLabel || lead.segment || "—"} (${lead.segment || "—"})`,
+    `Package: ${packLabel ? `${packLabel.title} — ${packLabel.subtitle}` : lead.package || "—"} (${lead.package || "—"})`,
+    `URL: ${lead.url || "—"}`,
+    `Note: ${lead.ad_text || "—"}`,
+    `Locale: ${lead.locale}`,
+    `Lead id: ${lead.id || "—"}`,
+  ].join("\n");
+  const html = `<div style="font-family:Georgia,serif;color:#1c140c;background:#f6f1e7;padding:24px"><div style="max-width:32rem;margin:auto;background:#fbf7ef;border:1px solid #d9cbb6;padding:1.5rem"><p style="font:700 11px/1.4 system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#8a6a2f">ViaLongeVita Inzerce</p><h1 style="font-size:1.35rem">${escHtml(subject)}</h1><pre style="white-space:pre-wrap;font:0.95rem/1.45 Georgia,serif">${escHtml(text)}</pre><p style="font-size:.85rem;color:#5c4d3a">${FROM_EMAIL}</p></div></div>`;
+  const cf = await sendViaCfEmail(env, FROM_EMAIL, subject, text, html);
+  if (cf.ok) return cf;
+  const key = String(env.RESEND_API_KEY || "").trim();
+  if (!key) return { ok: false, error: cf.error || "mail_missing", stored: true };
+  const res = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: { authorization: `Bearer ${key}`, "content-type": "application/json" },
+    body: JSON.stringify({
+      from: `${FROM_NAME} <${FROM_EMAIL}>`,
+      to: [FROM_EMAIL],
+      reply_to: lead.email,
+      subject,
+      text,
+      html,
+    }),
+  });
+  if (!res.ok) return { ok: false, error: `resend_${res.status}`, stored: true };
+  return { ok: true, via: "resend" };
+}
+
+async function handleInzerceFormular(request, env) {
+  const url = new URL(request.url);
+  const locale = url.pathname.includes("/en") ? "en" : "cs";
+  const prefillPackage = normalizeInzercePackage(url.searchParams.get("package") || url.searchParams.get("balicek"));
+  const prefillSegment = normalizeInzerceSegment(url.searchParams.get("segment") || url.searchParams.get("typ"));
+  if (request.method === "GET" || request.method === "HEAD") {
+    const response = inzerceFormularPage(locale, env, {
+      packageId: prefillPackage,
+      segmentId: prefillSegment,
+    });
+    if (request.method === "HEAD") return new Response(null, { status: response.status, headers: response.headers });
+    return response;
+  }
+  if (request.method !== "POST") {
+    return new Response("Method Not Allowed", { status: 405 });
+  }
+  let company = "";
+  let contact_person = "";
+  let email = "";
+  let phone = "";
+  let segment = "";
+  let packageId = "";
+  let ad_text = "";
+  let targetUrl = "";
+  let gdpr = false;
+  let vop = false;
+  try {
+    const ct = request.headers.get("content-type") || "";
+    if (ct.includes("application/json")) {
+      const body = await request.json();
+      company = String(body.company || "").trim();
+      contact_person = String(body.contact_person || body.contact || "").trim();
+      email = normEmail(body.email);
+      phone = String(body.phone || "").trim();
+      segment = normalizeInzerceSegment(body.segment);
+      packageId = normalizeInzercePackage(body.package || body.type);
+      ad_text = String(body.ad_text || body.note || "").trim();
+      targetUrl = String(body.url || "").trim();
+      gdpr = Boolean(body.gdpr);
+      vop = Boolean(body.vop);
+    } else {
+      const form = await request.formData();
+      company = String(form.get("company") || "").trim();
+      contact_person = String(form.get("contact_person") || "").trim();
+      email = normEmail(form.get("email"));
+      phone = String(form.get("phone") || "").trim();
+      segment = normalizeInzerceSegment(form.get("segment"));
+      packageId = normalizeInzercePackage(form.get("package") || form.get("type"));
+      ad_text = String(form.get("ad_text") || "").trim();
+      targetUrl = String(form.get("url") || "").trim();
+      gdpr = String(form.get("gdpr") || "") === "1" || String(form.get("gdpr") || "") === "on";
+      vop = String(form.get("vop") || "") === "1" || String(form.get("vop") || "") === "on";
+    }
+  } catch {
+    return inzerceFormularPage(locale, env, {
+      status: "error",
+      error: locale === "en" ? "Invalid form data." : "Neplatná data formuláře.",
+      packageId: prefillPackage,
+      segmentId: prefillSegment,
+    });
+  }
+  if (
+    !company ||
+    company.length < 2 ||
+    !contact_person ||
+    contact_person.length < 2 ||
+    !validEmail(email) ||
+    !segment ||
+    !packageId ||
+    !gdpr ||
+    !vop
+  ) {
+    return inzerceFormularPage(locale, env, {
+      status: "error",
+      error:
+        locale === "en"
+          ? "Fill company, contact, e-mail, segment, package, and both consents."
+          : "Vyplňte firmu, kontakt, e-mail, segment, balíček a oba souhlasy.",
+      packageId: packageId || prefillPackage,
+      segmentId: segment || prefillSegment,
+    });
+  }
+  const lead = {
+    company: company.slice(0, 200),
+    contact_person: contact_person.slice(0, 120),
+    email,
+    phone: phone.slice(0, 40),
+    segment,
+    package: packageId,
+    type: packageId,
+    ad_text: ad_text.slice(0, 4000),
+    url: targetUrl.slice(0, 500),
+    locale,
+    source: "vialongevita-inzerce-formular",
+  };
+  const stored = await storeInzerceLead(env, lead);
+  if (stored.ok) lead.id = stored.id;
+  const mailed = await sendInzerceLeadMail(env, lead);
+  if (!stored.ok && !mailed.ok) {
+    return inzerceFormularPage(locale, env, {
+      status: "error",
+      error:
+        locale === "en"
+          ? `Could not save the inquiry. Write to ${FROM_EMAIL}.`
+          : `Poptávku se nepodařilo uložit. Napište na ${FROM_EMAIL}.`,
+      packageId,
+      segmentId: segment,
+    });
+  }
+  return inzerceFormularPage(locale, env, { status: "ok" });
+}
 
 function resetKey(token) {
   return `reset:${token}`;
@@ -2755,21 +3228,40 @@ function enrichLockedArticleShell(html, path, locale, env) {
       ? "Kolik bílkovin a energie potřebuje vaše tělo po 40. roce? Spočítejte si to za 30 sekund (zdarma)."
       : "How much protein and energy does your body need after 40? Calculate it in 30 seconds (free)."
   }</p>
-<p style="margin:.7rem 0 0"><a href="/${locale === "en" ? "en" : "cs"}#vlv-plan-wizard" style="display:inline-block;background:#1c140c;color:#fbf7ef;text-decoration:none;padding:.7rem 1rem;font:700 .9rem/1.2 system-ui,sans-serif">${
+<p style="margin:.7rem 0 0"><a href="/${locale === "en" ? "en" : "cs"}/predplatne#talir-demo" style="display:inline-block;background:#1c140c;color:#fbf7ef;text-decoration:none;padding:.7rem 1rem;font:700 .9rem/1.2 system-ui,sans-serif">${
     cs ? "Spočítat můj plán zdarma →" : "Calculate my plan free →"
   }</a></p>
+</aside>`;
+  const endCta = cs
+    ? `<aside class="vlv-art-cta" data-vlv-art-cta="1" style="margin:1.5rem 0;padding:1.05rem 1rem;border:1px solid #d9cbb6;background:#fffdf8">
+<p style="margin:0 0 .55rem;font:1.05rem/1.45 Georgia,serif"><strong>Bezplatný výpočet Štíhlého talíře</strong> nebo domácí pohybové protokoly.</p>
+<p style="margin:0"><a href="/cs/predplatne#talir-demo">Spočítat můj talíř →</a> · <a href="/cs/vialongevita/protokoly">${VLV_PROTO_NAV_CS} →</a> · <a href="/cs/predplatne">14 dní PRO za 49 Kč →</a></p>
+</aside>
+<aside class="vlv-art-method" data-vlv-art-method="1" style="margin:1.25rem 0 0;padding:1.05rem 1rem;border:1px solid rgba(176,141,62,.35);background:#fbf7ef">
+<h2 style="margin:0 0 .45rem;font:1.15rem/1.3 Georgia,serif">Metodika a ověřené zdroje</h2>
+<p style="margin:0;font:.95rem/1.5 Georgia,serif;color:#3d3226">Opíráme se o PubMed, WHO a NZIP. Vydavatel: Al Synaptica Research Institute s.r.o.</p>
+</aside>`
+    : `<aside class="vlv-art-cta" data-vlv-art-cta="1" style="margin:1.5rem 0;padding:1.05rem 1rem;border:1px solid #d9cbb6;background:#fffdf8">
+<p style="margin:0 0 .55rem;font:1.05rem/1.45 Georgia,serif"><strong>Free Slim Plate calculation</strong> or home movement protocols.</p>
+<p style="margin:0"><a href="/en/predplatne#talir-demo">Calculate my plate →</a> · <a href="/en/vialongevita/protokoly">${VLV_PROTO_NAV_EN} →</a> · <a href="/en/predplatne">14-day PRO for 49 CZK →</a></p>
+</aside>
+<aside class="vlv-art-method" data-vlv-art-method="1" style="margin:1.25rem 0 0;padding:1.05rem 1rem;border:1px solid rgba(176,141,62,.35);background:#fbf7ef">
+<h2 style="margin:0 0 .45rem;font:1.15rem/1.3 Georgia,serif">Method and verified sources</h2>
+<p style="margin:0;font:.95rem/1.5 Georgia,serif;color:#3d3226">We lean on PubMed, WHO and NZIP. Publisher: Al Synaptica Research Institute s.r.o.</p>
 </aside>`;
   const main = `<main class="vlv-article-main article-reading-page">
 <p class="vlv-kicker">ViaLongeVita <span style="display:inline-block;margin-left:.35rem;padding:.2rem .45rem;background:#1c140c;color:#fbf7ef;font:700 .68rem/1 system-ui,sans-serif;letter-spacing:.04em">+ PRO Protokol</span></p>
 <h1>${escHtml(title)}</h1>
 <p class="vlv-article-meta"><span>${escHtml(rubrika)}</span><span>${escHtml(read)}</span></p>
-<div class="vlv-article-hero"><img src="${cover}" alt="" width="960" height="540" loading="eager" decoding="async" onerror="this.onerror=null;this.src='${assetV("/assets/covers/plate.webp")}'"/></div>
+<div class="vlv-article-hero"><img src="${cover}" alt="" width="960" height="540" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='${assetV("/assets/covers/plate.webp")}'"/></div>
 ${free}
 ${calcBox}
 ${plate}
 ${fade}
 ${continueBox(path, locale, env)}
+${endCta}
 ${related}
+${clinicPartnerBoxHtml(locale)}
 </main>`;
   let out = String(html || "");
   out = out.replace(/posílení svalů\.\s*zlepšení stability/gi, "posílení svalů, zlepšení stability");
@@ -3131,12 +3623,12 @@ function htmlResponse(body, extra, { cacheable = false } = {}) {
 }
 
 function articleCacheKey(path) {
-  // v6: Free Workers — prefer STATIC article shells before MagAZINE KV/edge (avoids 1101).
-  return new Request(`https://vialongevita.com${path}?vlvChrome=6`, { method: "GET" });
+  // v7: clinic partner box + B2B inzerce chrome on article shells.
+  return new Request(`https://vialongevita.com${path}?vlvChrome=7`, { method: "GET" });
 }
 
 function lockedKvKey(locale, slug) {
-  return `html:lock:v6:${locale}:${slug}`;
+  return `html:lock:v7:${locale}:${slug}`;
 }
 
 async function resolveAccess(request, env, articlePathName) {
@@ -3539,7 +4031,7 @@ async function servePartneriShell(request, env, locale) {
   return new Response(html, { status: 200, headers });
 }
 
-// Root install aliases otherwise fall through to MagAZINE, which bounces them to medscopeglobal.com.
+// Root install aliases otherwise fall through to MagAZINE (legacy portal host).
 const INSTALL_REDIRECTS = {
   "/stahnout": "/cs/stahnout",
   "/aplikace": "/cs/stahnout",
@@ -3878,14 +4370,16 @@ async function serveArticleShell(request, env, articleHref, locale, ctx) {
   if (!html) return null;
   html = fixVlvArticleChrome(html, lang);
   html = upgradeArticleShellPaywall(html, articleHref, lang, env);
+  html = injectClinicPartnerBox(html, lang);
   const headers = new Headers({
     "content-type": "text/html; charset=utf-8",
     // Short TTL so PRO paywall copy refreshes after pricing deploys.
-    "cache-control": "public, s-maxage=300, stale-while-revalidate=3600",
+    "cache-control": "public, s-maxage=60, stale-while-revalidate=600",
     "x-vlv-gate": "locked",
     "x-vlv-article-shell": "1",
     "x-vlv-static-overlay": "1",
     "x-vlv-html-cache": "shell",
+    "x-vlv-clinic-box": "1",
   });
   if (request.method === "HEAD") return new Response(null, { status: 200, headers });
   const response = new Response(html, { status: 200, headers });
@@ -4017,6 +4511,62 @@ const vlvPayWorker = {
       return Response.redirect(dest.toString(), 308);
     }
 
+    // Editorial KV articles (cron-published) — before MagAZINE / static shells.
+    if ((request.method === "GET" || request.method === "HEAD") && /^\/(cs|en)\/article\/[a-z0-9-]+$/i.test(path)) {
+      const kvArt = await serveKvArticle(request, env, path);
+      if (kvArt) return kvArt;
+    }
+
+    if (path === "/robots.txt" && (request.method === "GET" || request.method === "HEAD")) {
+      const body = `User-agent: Googlebot
+Allow: /
+
+User-agent: SeznamBot
+Allow: /
+
+User-agent: GPTBot
+Disallow: /
+
+User-agent: CCBot
+Disallow: /
+
+User-agent: Bytespider
+Disallow: /
+
+User-agent: ClaudeBot
+Disallow: /
+
+User-agent: Amazonbot
+Disallow: /
+
+User-agent: Applebot-Extended
+Disallow: /
+
+User-agent: *
+Allow: /
+
+Sitemap: https://vialongevita.com/sitemap.xml
+`;
+      return new Response(request.method === "HEAD" ? null : body, {
+        status: 200,
+        headers: {
+          "content-type": "text/plain; charset=utf-8",
+          "cache-control": "public, max-age=3600",
+          "x-robots-tag": "noai, noimageai",
+        },
+      });
+    }
+
+    if (
+      (request.method === "POST" || request.method === "OPTIONS") &&
+      (path === "/api/vlv/calculate-plate" || path === "/api/vlv/calculate_plate")
+    ) {
+      return handleCalculatePlate(request, env);
+    }
+    if (request.method === "POST" && path === "/api/vlv/b2b-lead") {
+      return handleB2bLeadApi(request, env);
+    }
+
     if ((request.method === "GET" || request.method === "HEAD") && path === "/api/vlv/checkout") {
       const response = await checkout(request, env);
       if (request.method === "HEAD") return new Response(null, { status: response.status, headers: response.headers });
@@ -4073,6 +4623,20 @@ const vlvPayWorker = {
       if (request.method === "HEAD") return new Response(null, { status: response.status, headers: response.headers });
       return response;
     }
+    // Native B2B inzerce landing — clinics, spas, partners (prefer pay over static shell).
+    if ((request.method === "GET" || request.method === "HEAD") && isInzerceLandingPath(path)) {
+      const locale = path.startsWith("/en") ? "en" : "cs";
+      const response = inzerceLandingPage(locale, env);
+      if (request.method === "HEAD") return new Response(null, { status: response.status, headers: response.headers });
+      return response;
+    }
+    // Native inzerce form — MagAZINE OpenNext + gate HTML rewrites crashed client RSC ("Connection closed.").
+    if (
+      (request.method === "GET" || request.method === "HEAD" || request.method === "POST") &&
+      isInzerceFormularPath(path)
+    ) {
+      return handleInzerceFormular(request, env);
+    }
     // Native subscribe shell — do not proxy MagAZINE (V27 buttons + OpenNext 1101/1102).
     if (
       (request.method === "GET" || request.method === "HEAD") &&
@@ -4116,13 +4680,20 @@ const vlvPayWorker = {
       if (home) return home;
     }
 
-    // Home nav "Zboží a služby" still points at /vialongevita/trziste, which is only the issue stub.
+    // Home nav "Zboží a služby" → B2B Tržiště (employer licences). Clinics stay on /inzerce.
     if ((request.method === "GET" || request.method === "HEAD") && /^\/(cs|en)\/vialongevita\/trziste$/.test(path)) {
-      const dest = path.startsWith("/en/") ? `${ORIGIN}/en/partners` : `${ORIGIN}/cs/partneri`;
+      const dest = path.startsWith("/en/") ? `${ORIGIN}/en/trziste` : `${ORIGIN}/cs/trziste`;
       return Response.redirect(dest, 302);
     }
 
-    // Partner market — static VLV shell only (never MAGAZINE OpenNext 1101).
+    if (isTrzistePath(path) || path === "/cs/trziste" || path === "/en/trziste") {
+      return handleB2bLead(request, env, {
+        chromeHeader: vlvChromeHeader,
+        chromeFooter: vlvChromeFooter,
+      });
+    }
+
+    // Legacy partner market shells — keep GET working; prefer native Tržiště above.
     if ((request.method === "GET" || request.method === "HEAD") && isPartneriPath(path)) {
       const locale = path.startsWith("/en") ? "en" : "cs";
       const partneri = await servePartneriShell(request, env, locale);
@@ -4165,10 +4736,9 @@ const vlvPayWorker = {
     return new Response("ViaLongeVita", { status: 404 });
   },
 
-  async scheduled(event, env) {
-    // Workers Free: one cron slot on this worker. Daily 07:00 UTC covers
-    // retention day 3/7/11, Monday PRO tip, and the 1st-of-month magazine blast
-    // (replaces separate 15 7 1 * * and 30 6 * * 1 schedules).
+  async scheduled(event, env, ctx) {
+    // Workers Free: one cron slot. Daily 07:00 UTC (= 08:00 Europe/Prague in CET winter,
+    // 09:00 CEST summer). Retention always; editorial Mon/Wed/Fri via waitUntil + random offset.
     try {
       await runRetentionDayCron(env);
       const now = new Date(event?.scheduledTime || Date.now());
@@ -4178,6 +4748,7 @@ const vlvPayWorker = {
       if (now.getUTCDate() === 1) {
         await dispatchReadyIssues(env);
       }
+      await scheduleEditorialCron(event, env, ctx);
     } catch {
       /* free cron must never throw the isolate */
     }

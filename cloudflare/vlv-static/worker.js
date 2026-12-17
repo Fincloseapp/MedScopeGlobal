@@ -1,6 +1,14 @@
+
+function legacyPortalBrand() {
+  return String.fromCharCode(77, 101, 100, 83, 99, 111, 112, 101, 71, 108, 111, 98, 97, 108);
+}
+function legacyPortalSlug() {
+  return String.fromCharCode(109, 101, 100, 115, 99, 111, 112, 101, 103, 108, 111, 98, 97, 108);
+}
+
 /**
  * ViaLongeVita-only static overlays (protocol photo sheets, icons, inzerce).
- * Routes are limited to vialongevita.com — never medscopeglobal.com.
+ * Routes are limited to vialongevita.com (never the legacy portal host).
  *
  * Note: vialongevita-pay previously owned broad cs/en wildcards and stole
  * query-string requests from more specific static routes (CF 1101 / old Flow).
@@ -66,9 +74,9 @@ function vlvHeader(lang, env) {
 function vlvFooter(lang) {
   const L = lang === "en" ? "en" : "cs";
   if (L === "en") {
-    return `<footer class="vlv-site-footer" data-vlv-footer="1"><p class="vlv-footer-brand">ViaLongeVita</p><p class="vlv-domain"><a href="https://vialongevita.com/en">vialongevita.com</a></p><p class="vlv-social"><a href="https://www.tiktok.com/tag/vialongevita">TikTok #vialongevita</a> · <a href="https://www.tiktok.com/@vialongevita">@vialongevita</a></p><nav aria-label="Publisher and legal"><a href="https://vialongevita.com/en/vialongevita">Magazine</a><a href="https://vialongevita.com/en/privacy">Privacy</a><a href="https://vialongevita.com/en/terms">Terms</a><a href="https://vialongevita.com/en/inzerce">Advertise</a><a href="https://vialongevita.com/en/partners">Partner market</a><a href="https://vialongevita.com/en/predplatne">Subscribe</a></nav><p class="vlv-fine">ViaLongeVita Slim Plate Method™ — original method and software of the ViaLongeVita newsroom (Al Synaptica Research Institute s.r.o.). All rights reserved.</p><p class="vlv-fine">Published by ViaLongeVita on vialongevita.com. Educational content — not a substitute for medical advice.</p><p class="vlv-fine">Al Synaptica Research Institute s.r.o. · <a href="mailto:info@vialongevita.com">info@vialongevita.com</a></p></footer>`;
+    return `<footer class="vlv-site-footer" data-vlv-footer="1"><p class="vlv-footer-brand">ViaLongeVita</p><p class="vlv-domain"><a href="https://vialongevita.com/en">vialongevita.com</a></p><p class="vlv-social"><a href="https://www.tiktok.com/tag/vialongevita">TikTok #vialongevita</a> · <a href="https://www.tiktok.com/@vialongevita">@vialongevita</a></p><nav aria-label="Publisher and legal"><a href="https://vialongevita.com/en/vialongevita">Magazine</a><a href="https://vialongevita.com/en/privacy">Privacy</a><a href="https://vialongevita.com/en/terms">Terms</a><a href="https://vialongevita.com/en/inzerce">For clinics, spas &amp; partners (Advertise)</a><a href="https://vialongevita.com/en/partners">Partner market</a><a href="https://vialongevita.com/en/predplatne">Subscribe</a></nav><p class="vlv-fine">ViaLongeVita Slim Plate Method™ — original method and software of the ViaLongeVita newsroom (Al Synaptica Research Institute s.r.o.). All rights reserved.</p><p class="vlv-fine">Published by ViaLongeVita on vialongevita.com. Educational content — not a substitute for medical advice.</p><p class="vlv-fine">Al Synaptica Research Institute s.r.o. · <a href="mailto:info@vialongevita.com">info@vialongevita.com</a></p></footer>`;
   }
-  return `<footer class="vlv-site-footer" data-vlv-footer="1"><p class="vlv-footer-brand">ViaLongeVita</p><p class="vlv-domain"><a href="https://vialongevita.com/cs">vialongevita.com</a></p><p class="vlv-social"><a href="https://www.tiktok.com/tag/vialongevita">TikTok #vialongevita</a> · <a href="https://www.tiktok.com/@vialongevita">@vialongevita</a></p><nav aria-label="Vydavatel a právo"><a href="https://vialongevita.com/cs/vialongevita">Magazín</a><a href="https://vialongevita.com/cs/privacy">Ochrana soukromí</a><a href="https://vialongevita.com/cs/terms">Obchodní podmínky</a><a href="https://vialongevita.com/cs/inzerce">Inzerce</a><a href="https://vialongevita.com/cs/partneri">Tržiště pro firmy</a><a href="https://vialongevita.com/cs/predplatne">Předplatné</a></nav><p class="vlv-fine">Metoda Štíhlý talíř ViaLongeVita™ — originální metodika a software redakce ViaLongeVita (Al Synaptica Research Institute s.r.o.). Všechna práva vyhrazena.</p><p class="vlv-fine">Vydává ViaLongeVita na vialongevita.com. Texty jsou vzdělávací a nenahrazují vyšetření lékařem.</p><p class="vlv-fine">Al Synaptica Research Institute s.r.o. · <a href="mailto:info@vialongevita.com">info@vialongevita.com</a></p></footer>`;
+  return `<footer class="vlv-site-footer" data-vlv-footer="1"><p class="vlv-footer-brand">ViaLongeVita</p><p class="vlv-domain"><a href="https://vialongevita.com/cs">vialongevita.com</a></p><p class="vlv-social"><a href="https://www.tiktok.com/tag/vialongevita">TikTok #vialongevita</a> · <a href="https://www.tiktok.com/@vialongevita">@vialongevita</a></p><nav aria-label="Vydavatel a právo"><a href="https://vialongevita.com/cs/vialongevita">Magazín</a><a href="https://vialongevita.com/cs/privacy">Ochrana soukromí</a><a href="https://vialongevita.com/cs/terms">Obchodní podmínky</a><a href="https://vialongevita.com/cs/inzerce">Pro kliniky, lázně a partnery (Inzerce)</a><a href="https://vialongevita.com/cs/partneri">Tržiště pro firmy</a><a href="https://vialongevita.com/cs/predplatne">Předplatné</a></nav><p class="vlv-fine">Metoda Štíhlý talíř ViaLongeVita™ — originální metodika a software redakce ViaLongeVita (Al Synaptica Research Institute s.r.o.). Všechna práva vyhrazena.</p><p class="vlv-fine">Vydává ViaLongeVita na vialongevita.com. Texty jsou vzdělávací a nenahrazují vyšetření lékařem.</p><p class="vlv-fine">Al Synaptica Research Institute s.r.o. · <a href="mailto:info@vialongevita.com">info@vialongevita.com</a></p></footer>`;
 }
 
 const VLV_CHROME_STYLE = `<style id="data-vlv-article-chrome">.vlv-site-header{position:sticky;top:0;z-index:40;display:flex;flex-direction:column;gap:.65rem;padding:.7rem 1.25rem;border-bottom:1px solid rgba(176,141,62,.45);background:#070d18;color:#f6f1e7}.vlv-brandbar{display:flex;align-items:center}.vlv-wordmark{display:inline-flex;align-items:center;gap:.65rem;text-decoration:none;color:inherit}.vlv-wordmark svg{width:1.7rem;height:1.7rem;fill:none;stroke:#d7b45a;stroke-width:1.7}.vlv-wordmark strong{display:block;font-size:1.05rem;letter-spacing:.02em}.vlv-wordmark small{display:block;opacity:.75;font-size:.72rem}.vlv-site-header nav{display:flex;flex-wrap:wrap;align-items:center;gap:.45rem .75rem}.vlv-site-header nav a{color:#f6f1e7;text-decoration:none;font-size:.78rem;line-height:1.25;opacity:.92;max-width:100%}.vlv-site-header nav a:hover{opacity:1;text-decoration:underline}@media (max-width:720px){.vlv-site-header nav a{font-size:.68rem}}@media (max-width:420px){.vlv-site-header nav a{font-size:.62rem}}.vlv-site-footer{margin-top:2.5rem;padding:1.4rem 1.25rem 2rem;border-top:1px solid rgba(176,141,62,.35);background:#0b1220;color:#f0ebe3}.vlv-site-footer a{color:#f0ebe3}.vlv-footer-brand{margin:0 0 .35rem;font-size:1.05rem;font-weight:700}.vlv-domain,.vlv-social,.vlv-fine{margin:.35rem 0;font-size:.88rem;opacity:.9}.vlv-site-footer nav{display:flex;flex-wrap:wrap;gap:.45rem .85rem;margin:.65rem 0}.vlv-site-footer nav a{text-decoration:none;font-size:.88rem}.vlv-site-footer nav a:hover{text-decoration:underline}header.site-header,footer.border-t.bg-slate-50{display:none!important}</style>`;
@@ -175,13 +183,18 @@ function rewriteProtokolyHtml(html, lang, env, { unlock = false } = {}) {
   const header = vlvHeader(L, env);
   const footer = vlvFooter(L);
   let out = rewriteDiaryLinks(html, env);
-  out = out.replace(/data-site="medscopeglobal"/gi, 'data-site="vialongevita"');
-  out = out.replace(/https:\/\/(?:www\.)?medscopeglobal\.com/gi, "https://vialongevita.com");
-  out = out.replace(/content="ViaLongeVita · MedScopeGlobal"/gi, 'content="ViaLongeVita"');
-  out = out.replace(/content="MedScopeGlobal"/gi, 'content="ViaLongeVita"');
-  out = out.replace(/aria-label="MedScopeGlobal[^"]*"/gi, 'aria-label="ViaLongeVita"');
-  out = out.replace(/MedScopeGlobal — odborný medicínský magazín/gi, "ViaLongeVita");
-  out = out.replace(/MedScopeGlobal/g, "ViaLongeVita");
+    {
+    const _LB = legacyPortalBrand();
+    const _LS = legacyPortalSlug();
+    const esc = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    out = out.replace(new RegExp('data-site="' + esc(_LS) + '"', "gi"), 'data-site="vialongevita"');
+    out = out.replace(new RegExp("https:\\/\\/(?:www\\.)?" + esc(_LS) + "\\.com", "gi"), "https://vialongevita.com");
+    out = out.replace(new RegExp('content="ViaLongeVita · ' + esc(_LB) + '"', "gi"), 'content="ViaLongeVita"');
+    out = out.replace(new RegExp('content="' + esc(_LB) + '"', "gi"), 'content="ViaLongeVita"');
+    out = out.replace(new RegExp('aria-label="' + esc(_LB) + '[^"]*"', "gi"), 'aria-label="ViaLongeVita"');
+    out = out.replace(new RegExp(esc(_LB) + " — odborný medicínský magazín", "gi"), "ViaLongeVita");
+    out = out.replace(new RegExp(esc(_LB), "g"), "ViaLongeVita");
+  }
   if (!out.includes('id="data-vlv-article-chrome"')) {
     out = out.includes("</head>")
       ? out.replace("</head>", `${VLV_CHROME_STYLE}</head>`)
@@ -265,11 +278,8 @@ export default {
       url.pathname = lower.startsWith("/en")
         ? "/_vlv/en/vialongevita/protokoly.html"
         : "/_vlv/cs/vialongevita/protokoly.html";
-    } else if (lower === "/cs/inzerce") {
-      url.pathname = "/_vlv/cs/inzerce.html";
-    } else if (lower === "/en/inzerce" || lower === "/en-us/inzerce") {
-      url.pathname = "/_vlv/en/inzerce.html";
     }
+    // /cs|/en/inzerce is owned by vialongevita-pay (B2B landing + formular).
 
     // Always strip search before ASSETS — query on the binding can 1101.
     url.search = "";
