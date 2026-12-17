@@ -14,7 +14,9 @@ import {
 } from "./vlv-editorial-topics.js";
 
 const ZWSP = "\u200b";
-const GEMINI_MODEL = "gemini-2.5-flash";
+// Google returns 404 for gemini-2.5-flash on new API keys ("no longer available to new users").
+// Use their recommended successor; report notes the swap.
+const GEMINI_MODEL = "gemini-3.5-flash-lite";
 const LIST_KEY = "articles:list";
 
 function slugify(title) {
@@ -125,7 +127,17 @@ async function callGemini(env, prompt) {
       }),
     });
     if (!resp.ok) {
-      return { ok: false, error: `Gemini HTTP ${resp.status}` };
+      let detail = "";
+      try {
+        const errJson = await resp.json();
+        detail = String(errJson?.error?.message || errJson?.error?.status || "").slice(0, 180);
+      } catch {
+        detail = "";
+      }
+      return {
+        ok: false,
+        error: detail ? `Gemini HTTP ${resp.status}: ${detail}` : `Gemini HTTP ${resp.status}`,
+      };
     }
     data = await resp.json();
   } catch {

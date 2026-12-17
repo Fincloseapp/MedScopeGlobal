@@ -13,7 +13,7 @@ import {
 import { talirDemoHtml as buildTalirDemo } from "./vlv-plan-box.js";
 import { handleCalculatePlate } from "./vlv-plate-api.js";
 import { handleB2bLead, handleB2bLeadApi, isTrzistePath } from "./vlv-b2b.js";
-import { scheduleEditorialCron, serveKvArticle } from "./vlv-editorial-cron.js";
+import { runEditorialPublish, scheduleEditorialCron, serveKvArticle } from "./vlv-editorial-cron.js";
 
 function legacyPortalBrand() {
   return String.fromCharCode(77, 101, 100, 83, 99, 111, 112, 101, 71, 108, 111, 98, 97, 108);
@@ -4655,6 +4655,14 @@ Sitemap: https://vialongevita.com/sitemap.xml
       // Require Bearer secret — never allow open magazine blast (and never accept ?secret= in URL logs).
       if (!secret || token !== secret) return Response.json({ ok: false, error: "unauthorized" }, { status: 401 });
       const result = await dispatchReadyIssues(env);
+      return Response.json(result, { status: result.ok ? 200 : 500 });
+    }
+    if ((request.method === "GET" || request.method === "POST") && path === "/api/vlv/editorial-publish") {
+      const secret = String(env.CRON_SECRET || env.VLV_CRON_SECRET || env.VLV_STRIPE_WEBHOOK_SECRET || env.STRIPE_WEBHOOK_SECRET || "").trim();
+      const auth = String(request.headers.get("authorization") || "");
+      const token = auth.toLowerCase().startsWith("bearer ") ? auth.slice(7).trim() : "";
+      if (!secret || token !== secret) return Response.json({ ok: false, error: "unauthorized" }, { status: 401 });
+      const result = await runEditorialPublish(env);
       return Response.json(result, { status: result.ok ? 200 : 500 });
     }
 
