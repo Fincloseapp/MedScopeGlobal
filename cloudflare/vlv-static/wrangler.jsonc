@@ -40,6 +40,14 @@
   },
   "routes": [
     {
+      "pattern": "vialongevita.com/robots.txt",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "vialongevita.com/assets/js/*",
+      "zone_name": "vialongevita.com"
+    },
+    {
       "pattern": "vialongevita.com/assets/vialongevita/*",
       "zone_name": "vialongevita.com"
     },

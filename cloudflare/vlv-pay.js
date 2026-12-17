@@ -11,6 +11,8 @@ import {
   VLV_PROTO_NAV_EN,
 } from "./vlv-brand.js";
 import { talirDemoHtml as buildTalirDemo } from "./vlv-plan-box.js";
+import { handleCalculatePlate } from "./vlv-plate-api.js";
+import { handleB2bLead, handleB2bLeadApi, isTrzistePath } from "./vlv-b2b.js";
 import {
   assetV,
   heroPhoneMock,
@@ -364,7 +366,7 @@ function vlvChromeHeader(locale = "cs", env) {
   const diary = diaryUrl(env);
   return `<header class="vlv-site-header" data-vlv-chrome="1">
 <div class="vlv-brandbar">${vlvHeaderLogo(lang, true)}</div>
-<nav aria-label="ViaLongeVita"><a href="${mag}">${cs ? "Magazín" : "Magazine"}</a><a href="${mag}/protokoly">${cs ? VLV_PROTO_NAV_CS : VLV_PROTO_NAV_EN}</a><a href="${origin}/${lang}/${cs ? "partneri" : "partners"}">${cs ? "Tržiště" : "Market"}</a><a href="${mag}/salon">${cs ? "Kvízy" : "Quizzes"}</a><a href="${origin}/${lang}/predplatne">${cs ? "Předplatné" : "Subscribe"}</a><a href="${origin}/${lang}/inzerce">${cs ? "Inzerce" : "Advertise"}</a><a href="${origin}/${lang}">${cs ? "Číslo" : "Issue"}</a><a href="${cs ? `${origin}/cs/stahnout` : `${origin}/en/download`}">${cs ? "Stáhnout" : "Download"}</a><a href="${diary}" data-vlv-diary-nav="1" target="_blank" rel="noopener noreferrer">${diaryNavLabel(cs ? "cs" : "en")}</a></nav>
+<nav aria-label="ViaLongeVita"><a href="${mag}">${cs ? "Magazín" : "Magazine"}</a><a href="${mag}/protokoly">${cs ? VLV_PROTO_NAV_CS : VLV_PROTO_NAV_EN}</a><a href="${origin}/${lang}/trziste">${cs ? "Tržiště" : "Market"}</a><a href="${mag}/salon">${cs ? "Kvízy" : "Quizzes"}</a><a href="${origin}/${lang}/predplatne">${cs ? "Předplatné" : "Subscribe"}</a><a href="${origin}/${lang}/inzerce">${cs ? "Inzerce" : "Advertise"}</a><a href="${origin}/${lang}">${cs ? "Číslo" : "Issue"}</a><a href="${cs ? `${origin}/cs/stahnout` : `${origin}/en/download`}">${cs ? "Stáhnout" : "Download"}</a><a href="${diary}" data-vlv-diary-nav="1" target="_blank" rel="noopener noreferrer">${diaryNavLabel(cs ? "cs" : "en")}</a></nav>
 </header>`;
 }
 
@@ -385,7 +387,7 @@ function vlvChromeFooter(locale = "cs") {
 <a href="${origin}/${lang}/privacy">${cs ? "Ochrana soukromí" : "Privacy"}</a>
 <a href="${origin}/${lang}/terms">${cs ? "Obchodní podmínky" : "Terms"}</a>
 <a href="${origin}/${lang}/inzerce">${cs ? "Inzerce" : "Advertise"}</a>
-<a href="${origin}/${lang}/${cs ? "partneri" : "partners"}">${cs ? "Tržiště pro firmy" : "Partner market"}</a>
+<a href="${origin}/${lang}/trziste">${cs ? "Tržiště pro firmy" : "Partner market"}</a>
 <a href="${origin}/${lang}/predplatne">${cs ? "Předplatné" : "Subscribe"}</a>
 </nav>
 <p class="vlv-fine">${method}</p>
@@ -442,6 +444,15 @@ function addVlvDownloadNavLink(html, locale, env) {
       return `${open}${next}${close}`;
     }
   );
+}
+
+function injectContentGuard(html) {
+  let out = String(html || "");
+  if (!out || /assets\/js\/content-guard\.js/i.test(out)) return out;
+  if (/<\/head>/i.test(out)) {
+    return out.replace(/<\/head>/i, `<script src="/assets/js/content-guard.js" defer></script></head>`);
+  }
+  return out;
 }
 
 function fixVlvArticleChrome(html, localeHint, env) {
@@ -567,6 +578,7 @@ function fixVlvArticleChrome(html, localeHint, env) {
         : `<ol data-vlv-proto-steps="1" style="margin:1rem 0 1.25rem;padding:1rem 1rem 1rem 1.6rem;border:1px solid #d9cbb6;background:#fffdf8;font:1rem/1.45 Georgia,serif;color:#1c140c"><li>Lehké rozcvičení na dvě minuty.</li><li>Tři cviky na sílu nebo rovnováhu, celkem deset minut.</li><li>Zklidnění a krátký zápis, jak klouby snesly zátěž — součást PRO.</li></ol>`;
     out = out.replace(/(<p class="vlv-protocol-lead">[\s\S]*?<\/p>)/i, `$1${steps}`);
   }
+  out = injectContentGuard(out);
   return collapseDuplicateFooters(out, vlvChromeFooter(locale));
 }
 function page(title, body, locale = "cs", env) {
@@ -2755,20 +2767,38 @@ function enrichLockedArticleShell(html, path, locale, env) {
       ? "Kolik bílkovin a energie potřebuje vaše tělo po 40. roce? Spočítejte si to za 30 sekund (zdarma)."
       : "How much protein and energy does your body need after 40? Calculate it in 30 seconds (free)."
   }</p>
-<p style="margin:.7rem 0 0"><a href="/${locale === "en" ? "en" : "cs"}#vlv-plan-wizard" style="display:inline-block;background:#1c140c;color:#fbf7ef;text-decoration:none;padding:.7rem 1rem;font:700 .9rem/1.2 system-ui,sans-serif">${
+<p style="margin:.7rem 0 0"><a href="/${locale === "en" ? "en" : "cs"}/predplatne#talir-demo" style="display:inline-block;background:#1c140c;color:#fbf7ef;text-decoration:none;padding:.7rem 1rem;font:700 .9rem/1.2 system-ui,sans-serif">${
     cs ? "Spočítat můj plán zdarma →" : "Calculate my plan free →"
   }</a></p>
+</aside>`;
+  const endCta = cs
+    ? `<aside class="vlv-art-cta" data-vlv-art-cta="1" style="margin:1.5rem 0;padding:1.05rem 1rem;border:1px solid #d9cbb6;background:#fffdf8">
+<p style="margin:0 0 .55rem;font:1.05rem/1.45 Georgia,serif"><strong>Bezplatný výpočet Štíhlého talíře</strong> nebo domácí pohybové protokoly.</p>
+<p style="margin:0"><a href="/cs/predplatne#talir-demo">Spočítat můj talíř →</a> · <a href="/cs/vialongevita/protokoly">${VLV_PROTO_NAV_CS} →</a> · <a href="/cs/predplatne">14 dní PRO za 49 Kč →</a></p>
+</aside>
+<aside class="vlv-art-method" data-vlv-art-method="1" style="margin:1.25rem 0 0;padding:1.05rem 1rem;border:1px solid rgba(176,141,62,.35);background:#fbf7ef">
+<h2 style="margin:0 0 .45rem;font:1.15rem/1.3 Georgia,serif">Metodika a ověřené zdroje</h2>
+<p style="margin:0;font:.95rem/1.5 Georgia,serif;color:#3d3226">Opíráme se o PubMed, WHO a NZIP. Vydavatel: Al Synaptica Research Institute s.r.o.</p>
+</aside>`
+    : `<aside class="vlv-art-cta" data-vlv-art-cta="1" style="margin:1.5rem 0;padding:1.05rem 1rem;border:1px solid #d9cbb6;background:#fffdf8">
+<p style="margin:0 0 .55rem;font:1.05rem/1.45 Georgia,serif"><strong>Free Slim Plate calculation</strong> or home movement protocols.</p>
+<p style="margin:0"><a href="/en/predplatne#talir-demo">Calculate my plate →</a> · <a href="/en/vialongevita/protokoly">${VLV_PROTO_NAV_EN} →</a> · <a href="/en/predplatne">14-day PRO for 49 CZK →</a></p>
+</aside>
+<aside class="vlv-art-method" data-vlv-art-method="1" style="margin:1.25rem 0 0;padding:1.05rem 1rem;border:1px solid rgba(176,141,62,.35);background:#fbf7ef">
+<h2 style="margin:0 0 .45rem;font:1.15rem/1.3 Georgia,serif">Method and verified sources</h2>
+<p style="margin:0;font:.95rem/1.5 Georgia,serif;color:#3d3226">We lean on PubMed, WHO and NZIP. Publisher: Al Synaptica Research Institute s.r.o.</p>
 </aside>`;
   const main = `<main class="vlv-article-main article-reading-page">
 <p class="vlv-kicker">ViaLongeVita <span style="display:inline-block;margin-left:.35rem;padding:.2rem .45rem;background:#1c140c;color:#fbf7ef;font:700 .68rem/1 system-ui,sans-serif;letter-spacing:.04em">+ PRO Protokol</span></p>
 <h1>${escHtml(title)}</h1>
 <p class="vlv-article-meta"><span>${escHtml(rubrika)}</span><span>${escHtml(read)}</span></p>
-<div class="vlv-article-hero"><img src="${cover}" alt="" width="960" height="540" loading="eager" decoding="async" onerror="this.onerror=null;this.src='${assetV("/assets/covers/plate.webp")}'"/></div>
+<div class="vlv-article-hero"><img src="${cover}" alt="" width="960" height="540" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='${assetV("/assets/covers/plate.webp")}'"/></div>
 ${free}
 ${calcBox}
 ${plate}
 ${fade}
 ${continueBox(path, locale, env)}
+${endCta}
 ${related}
 </main>`;
   let out = String(html || "");
@@ -4017,6 +4047,56 @@ const vlvPayWorker = {
       return Response.redirect(dest.toString(), 308);
     }
 
+    if (path === "/robots.txt" && (request.method === "GET" || request.method === "HEAD")) {
+      const body = `User-agent: Googlebot
+Allow: /
+
+User-agent: SeznamBot
+Allow: /
+
+User-agent: GPTBot
+Disallow: /
+
+User-agent: CCBot
+Disallow: /
+
+User-agent: Bytespider
+Disallow: /
+
+User-agent: ClaudeBot
+Disallow: /
+
+User-agent: Amazonbot
+Disallow: /
+
+User-agent: Applebot-Extended
+Disallow: /
+
+User-agent: *
+Allow: /
+
+Sitemap: https://vialongevita.com/sitemap.xml
+`;
+      return new Response(request.method === "HEAD" ? null : body, {
+        status: 200,
+        headers: {
+          "content-type": "text/plain; charset=utf-8",
+          "cache-control": "public, max-age=3600",
+          "x-robots-tag": "noai, noimageai",
+        },
+      });
+    }
+
+    if (
+      (request.method === "POST" || request.method === "OPTIONS") &&
+      (path === "/api/vlv/calculate-plate" || path === "/api/vlv/calculate_plate")
+    ) {
+      return handleCalculatePlate(request, env);
+    }
+    if (request.method === "POST" && path === "/api/vlv/b2b-lead") {
+      return handleB2bLeadApi(request, env);
+    }
+
     if ((request.method === "GET" || request.method === "HEAD") && path === "/api/vlv/checkout") {
       const response = await checkout(request, env);
       if (request.method === "HEAD") return new Response(null, { status: response.status, headers: response.headers });
@@ -4116,13 +4196,20 @@ const vlvPayWorker = {
       if (home) return home;
     }
 
-    // Home nav "Zboží a služby" still points at /vialongevita/trziste, which is only the issue stub.
+    // Home nav "Zboží a služby" → B2B Tržiště (employer licences). Clinics stay on /inzerce.
     if ((request.method === "GET" || request.method === "HEAD") && /^\/(cs|en)\/vialongevita\/trziste$/.test(path)) {
-      const dest = path.startsWith("/en/") ? `${ORIGIN}/en/partners` : `${ORIGIN}/cs/partneri`;
+      const dest = path.startsWith("/en/") ? `${ORIGIN}/en/trziste` : `${ORIGIN}/cs/trziste`;
       return Response.redirect(dest, 302);
     }
 
-    // Partner market — static VLV shell only (never MAGAZINE OpenNext 1101).
+    if (isTrzistePath(path) || path === "/cs/trziste" || path === "/en/trziste") {
+      return handleB2bLead(request, env, {
+        chromeHeader: vlvChromeHeader,
+        chromeFooter: vlvChromeFooter,
+      });
+    }
+
+    // Legacy partner market shells — keep GET working; prefer native Tržiště above.
     if ((request.method === "GET" || request.method === "HEAD") && isPartneriPath(path)) {
       const locale = path.startsWith("/en") ? "en" : "cs";
       const partneri = await servePartneriShell(request, env, locale);

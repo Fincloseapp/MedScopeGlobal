@@ -501,47 +501,41 @@ function planWizardScript(cs, diary) {
     if(energyUnit==='kj') return Math.round(n*4.184)+' kJ';
     return n+' kcal';
   }
-  var compute=function(state){
-    function clamp(n,a,b){return Math.min(b,Math.max(a,n));}
-    var sex=state.sex==='m'?'m':'f';
-    var age=clamp(Math.round(Number(state.age)),18,90);
-    var height=clamp(Number(state.height),130,220);
-    var weight=clamp(Number(state.weight),40,250);
-    var target=clamp(Number(state.target),40,250);
-    var factors={sedentary:1.2,light:1.375,moderate:1.55,active:1.725};
-    var factor=factors[state.activity]||1.55;
-    var bmr=10*weight+6.25*height-5*age+(sex==='m'?5:-161);
-    var tdee=bmr*factor;
-    var floor=sex==='f'?1200:1500;
-    var kcal=tdee;
-    if(state.goal==='lose') kcal=Math.max(floor,tdee-(0.5*7700)/7);
-    else if(state.goal==='gain') kcal=tdee+250;
-    kcal=Math.round(kcal);
-    var pace=((tdee-kcal)*7)/7700;
-    var proteinPerKg=1.6;
-    if(state.goal==='lose') proteinPerKg=2;
-    else if(state.goal==='gain') proteinPerKg=1.8;
-    var protein=Math.round(proteinPerKg*weight);
-    var fat=(state.goal==='lose'?0.8:1)*weight;
-    var minFat=(kcal*0.25)/9;
-    var maxFat=(kcal*0.35)/9;
-    if(fat<minFat) fat=minFat;
-    if(state.goal!=='gain' && fat>maxFat) fat=maxFat;
-    fat=Math.round(fat);
-    var carbs=Math.round((kcal-protein*4-fat*9)/4);
-    if(carbs<0){
-      var over=protein*4+fat*9-kcal;
-      fat=Math.max(0,fat-Math.ceil(over/9));
-      carbs=Math.max(0,Math.round((kcal-protein*4-fat*9)/4));
-    }
-    var fiber=clamp(Math.round((kcal/1000)*14),25,35);
-    var sugar=clamp(Math.round((kcal*0.1)/4),25,50);
-    var gap=weight-target;
-    var weeks=null;
-    if(state.goal==='lose' && gap>0 && pace>0.05) weeks=Math.ceil(gap/pace);
-    if(state.goal==='gain' && gap<0 && pace<-0.05) weeks=Math.ceil(Math.abs(gap/pace));
-    return {kcal:kcal,protein:protein,fat:fat,carbs:carbs,fiber:fiber,sugar:sugar,tdee:Math.round(tdee),bmr:Math.round(bmr),pace:pace,weeks:weeks,birthYear:(new Date()).getFullYear()-age,age:age,height:height,weight:weight,target:target};
-  };
+  // Formulas + portion DB stay on the worker (/api/vlv/calculate-plate). Browser only posts inputs.
+  function computeRemote(state, done, fail){
+    fetch('/api/vlv/calculate-plate',{
+      method:'POST',
+      headers:{'content-type':'application/json'},
+      credentials:'same-origin',
+      body:JSON.stringify({
+        goal:state.goal,
+        sex:state.sex,
+        age:state.age,
+        height:state.height,
+        weight:state.weight,
+        target:state.target,
+        activity:state.activity,
+        locale:cs?'cs':'en'
+      })
+    }).then(function(r){ return r.json().then(function(j){ return {ok:r.ok,j:j}; }); })
+      .then(function(x){
+        if(!x.ok || !x.j || !x.j.ok || !x.j.daily){ fail(x.j&&x.j.error||'api'); return; }
+        var d=x.j.daily;
+        done({
+          kcal:d.kcal,
+          protein:d.protein_g,
+          fat:d.fat_g,
+          carbs:d.carbs_g,
+          fiber:d.fiber_g,
+          sugar:d.sugar_g,
+          weeks:d.weeks,
+          pace:d.pace_kg_week,
+          meals:x.j.meals||[],
+          age:state.age,height:state.height,weight:state.weight,target:state.target
+        });
+      })
+      .catch(function(){ fail('network'); });
+  }
   var state={goal:'',sex:'',activity:'',age:35,height:170,weight:78,target:72};
   var box=document.getElementById('vlv-talir-result');
   function showMeal(btn){
@@ -713,9 +707,15 @@ function planWizardScript(cs, diary) {
   if(next2) next2.addEventListener('click', function(){
     fill();
     if(!state.sex || !state.activity){ err(T.errBody); return; }
-    var r=compute(state);
-    if(!r || !Number.isFinite(r.kcal)){ err(T.errBody); return; }
-    err(''); render(r); showStep(3);
+    next2.disabled=true;
+    computeRemote(state, function(r){
+      next2.disabled=false;
+      if(!r || !Number.isFinite(r.kcal)){ err(T.errBody); return; }
+      err(''); render(r); showStep(3);
+    }, function(){
+      next2.disabled=false;
+      err(cs ? 'Výpočet teď nejde. Zkuste to znovu za chvíli.' : 'Calculation unavailable. Try again shortly.');
+    });
   });
   if(back2) back2.addEventListener('click', function(){ err(''); showStep(1); });
   if(back3) back3.addEventListener('click', function(){ err(''); showStep(2); });

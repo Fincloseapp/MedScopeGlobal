@@ -1,0 +1,121 @@
+{
+  "brand": "ViaLongeVita",
+  "publisher": "Al Synaptica Research Institute s.r.o.",
+  "locale": "cs",
+  "mix": {
+    "practical_protocols": 0.7,
+    "authority_sources": 0.2,
+    "b2b_senior_prevention": 0.1
+  },
+  "forbidden_terms": [
+    "MediFlow",
+    "ViaLongeVita Flow",
+    "PWA",
+    "Mifflin",
+    "deficit",
+    "kaloriový deficit",
+    "medscopeglobal"
+  ],
+  "cta": {
+    "calculator": "Spočítat Štíhlý talíř zdarma",
+    "trial": "14denní ViaLongeVita PRO za 49 Kč"
+  },
+  "topics": [
+    {
+      "id": "prot-vyziva-01",
+      "bucket": "practical_protocols",
+      "title": "Jak složit snídani po čtyřicítce, aby vydržela do oběda",
+      "rubrika": "vyziva",
+      "hooks": ["ranní kotva", "Štíhlý talíř", "kalkulačka", "14 dní za 49 Kč"],
+      "angle": "praktický protokol výživy s výzvou spočítat denní cíl v Štíhlém talíři"
+    },
+    {
+      "id": "prot-talir-02",
+      "bucket": "practical_protocols",
+      "title": "Večerní pojistka: co jíst večer, když vás táhne ke sladkému",
+      "rubrika": "vyziva",
+      "hooks": ["večerní pojistka", "bílkoviny", "Štíhlý talíř", "trial 49 Kč"],
+      "angle": "jednoduchý večerní postup + CTA na kalkulačku a 14denní trial"
+    },
+    {
+      "id": "prot-talir-03",
+      "bucket": "practical_protocols",
+      "title": "Oběd v restauraci a hubnutí: jak to skloubit bez vážení",
+      "rubrika": "vyziva",
+      "hooks": ["vizuální talíř", "český oběd", "kalkulačka"],
+      "angle": "praktický protokol Štíhlého talíře pro lidi, co obědvají mimo domov"
+    },
+    {
+      "id": "prot-cviceni-04",
+      "bucket": "practical_protocols",
+      "title": "Deset minut domácího cvičení po sedavé práci",
+      "rubrika": "pohyb",
+      "hooks": ["domácí cvičení", "protokoly", "trial 49 Kč"],
+      "angle": "krátký pohybový protokol + odkaz na domácí protokoly a trial"
+    },
+    {
+      "id": "prot-cviceni-05",
+      "bucket": "practical_protocols",
+      "title": "Chůze po večeři: jednoduchý večerní protokol pro klidnější spánek",
+      "rubrika": "pohyb",
+      "hooks": ["chůze", "spánek", "Štíhlý talíř"],
+      "angle": "protokol chůze spojený s večerní pojistkou a kalkulačkou"
+    },
+    {
+      "id": "prot-spanek-06",
+      "bucket": "practical_protocols",
+      "title": "Spánek po 40: tři večerní kroky bez doplňků",
+      "rubrika": "spanek",
+      "hooks": ["spánek", "večerní rituál", "trial 49 Kč"],
+      "angle": "praktický spánkový protokol + CTA na PRO trial"
+    },
+    {
+      "id": "prot-spanek-07",
+      "bucket": "practical_protocols",
+      "title": "Proč vás budí hlad o půlnoci a co změnit u večeře",
+      "rubrika": "spanek",
+      "hooks": ["spánek", "večerní pojistka", "kalkulačka"],
+      "angle": "spánek + výživa, výzva spočítat bílkoviny v Štíhlém talíři"
+    },
+    {
+      "id": "auth-who-01",
+      "bucket": "authority_sources",
+      "title": "Co říká WHO o pohybu dospělých — a jak to převést do týdne v Česku",
+      "rubrika": "prevence",
+      "hooks": ["WHO", "pohyb", "praktický převod"],
+      "angle": "shrnutí WHO doporučení v prosté češtině + odkaz na domácí protokoly"
+    },
+    {
+      "id": "auth-efsa-02",
+      "bucket": "authority_sources",
+      "title": "Bílkoviny podle EFSA: kolik jich dospělý opravdu potřebuje",
+      "rubrika": "vyziva",
+      "hooks": ["EFSA", "bílkoviny", "Štíhlý talíř"],
+      "angle": "EFSA rámec bez odborného žargonu + CTA na kalkulačku"
+    },
+    {
+      "id": "auth-nzip-03",
+      "bucket": "authority_sources",
+      "title": "NZIP a prevence po čtyřicítce: co si z toho vzít domů",
+      "rubrika": "prevence",
+      "hooks": ["NZIP", "prevence", "trial 49 Kč"],
+      "angle": "české NZIP body v praxi + soft CTA na PRO"
+    },
+    {
+      "id": "b2b-01",
+      "bucket": "b2b_senior_prevention",
+      "title": "Zdravotní prevence ve firmě: proč má smysl roční licence ViaLongeVita PRO",
+      "rubrika": "aktuality",
+      "hooks": ["B2B", "zaměstnanci", "Tržiště", "daňová uznatelnost"],
+      "angle": "B2B článek pro HR — odkaz na Tržiště a B2B poptávku"
+    },
+    {
+      "id": "senior-02",
+      "bucket": "b2b_senior_prevention",
+      "title": "Síla a rovnováha po 65: domácí cvičení, které jde zvládnout v obýváku",
+      "rubrika": "starnuti",
+      "hooks": ["senioři", "prevence pádů", "domácí cvičení"],
+      "angle": "seniorská prevence v prosté češtině + odkaz na protokoly"
+    }
+  ]
+}
