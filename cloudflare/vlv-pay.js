@@ -3721,18 +3721,24 @@ async function injectKvIntoListingHtml(html, env, { lang = "cs", rubrika = null 
 
 function winterHomeIntroHtml(lang) {
   if (lang === "en") {
-    return `<div class="vlv-monthly-intro" data-vlv-winter-intro="1"><h3>ViaLongeVita · December 2026: Winter anchors</h3><p>Short days, heating, and holiday tables. This issue focuses on sleep rhythm, winter walking, and the Slim Plate Method for restaurant meals — with links to real articles in the magazine, not invented interviews.</p></div>`;
+    return `<div class="vlv-monthly-intro" data-vlv-winter-intro="1" style="margin:1.25rem auto 0;max-width:44rem;padding:1.1rem 1.2rem;border:1px solid #d9cbb6;background:#fffdf8"><h3 style="margin:0 0 .45rem;font:600 1.15rem/1.3 Georgia,serif">ViaLongeVita · December 2026: Winter anchors</h3><p style="margin:0 0 .65rem;font:1rem/1.5 Georgia,serif">Short days, heating, and holiday tables. This issue holds sleep rhythm, winter walking, and the Slim Plate Method — with links to real magazine articles.</p><p style="margin:0;font:.95rem/1.45 Georgia,serif"><a href="/en/article/verejnost-zivotni-styl-2026-09-03-cs-spanek-rezim-hygiena">Sleep hygiene</a> · <a href="/en/article/verejnost-zivotni-styl-2026-09-03-cs-pohyb-chuze-sila">Walking &amp; strength</a> · <a href="/en/article/verejnost-zivotni-styl-2026-09-03-cs-vyziva-stredomorsky-talir">Mediterranean plate</a> · <a href="/en/clanky">All articles</a></p></div>`;
   }
-  return `<div class="vlv-monthly-intro" data-vlv-winter-intro="1"><h3>ViaLongeVita · prosinec 2026: zimní kotvy</h3><p>Krátké dny, topení a sváteční stoly. V tomto čísle držíme spánkový rytmus, zimní chůzi a Metodu Štíhlý talíř u oběda v restauraci — s odkazy na skutečné články v magazínu, ne na fiktivní rozhovory.</p></div>`;
+  return `<div class="vlv-monthly-intro" data-vlv-winter-intro="1" style="margin:1.25rem auto 0;max-width:44rem;padding:1.1rem 1.2rem;border:1px solid #d9cbb6;background:#fffdf8"><h3 style="margin:0 0 .45rem;font:600 1.15rem/1.3 Georgia,serif">ViaLongeVita · prosinec 2026: zimní kotvy</h3><p style="margin:0 0 .65rem;font:1rem/1.5 Georgia,serif">Krátké dny, topení a sváteční stoly. V tomto čísle držíme spánkový rytmus, zimní chůzi a Metodu Štíhlý talíř — s odkazy na skutečné články v magazínu.</p><p style="margin:0;font:.95rem/1.45 Georgia,serif"><a href="/cs/article/verejnost-zivotni-styl-2026-09-03-cs-spanek-rezim-hygiena">Spánková hygiena</a> · <a href="/cs/article/verejnost-zivotni-styl-2026-09-03-cs-pohyb-chuze-sila">Chůze a síla</a> · <a href="/cs/article/verejnost-zivotni-styl-2026-09-03-cs-vyziva-stredomorsky-talir">Středomořský talíř</a> · <a href="/cs/clanky">Všechny články</a></p></div>`;
 }
 
 async function injectKvIntoHomeHtml(html, env, lang = "cs") {
   let out = String(html || "");
-  // Winter editorial — replace stale autumn intro
-  out = out.replace(
-    /<div class="vlv-monthly-intro">[\s\S]*?<\/div>/i,
-    winterHomeIntroHtml(lang)
-  );
+  // Winter editorial — replace stale intro or inject when MagAZINE shell has none
+  if (/class="vlv-monthly-intro"/i.test(out) || /data-vlv-winter-intro=/i.test(out)) {
+    out = out.replace(
+      /<div class="vlv-monthly-intro"[^>]*>[\s\S]*?<\/div>/i,
+      winterHomeIntroHtml(lang)
+    );
+  } else if (/<main\b[^>]*>/i.test(out)) {
+    out = out.replace(/<main\b[^>]*>/i, (m) => `${m}${winterHomeIntroHtml(lang)}`);
+  } else {
+    out = winterHomeIntroHtml(lang) + out;
+  }
   // Drop invented interview cards (pečovatelka Jana Novotná / pan Karel)
   out = out.replace(
     /<article\b[^>]*>[\s\S]*?(?:Jana Novotná|pečovatelkou Jana|příběh pana Karla|pana Karla)[\s\S]*?<\/article>/gi,
