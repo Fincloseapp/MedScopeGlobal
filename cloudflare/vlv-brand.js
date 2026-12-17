@@ -107,8 +107,29 @@ export function scrubVisitorHtml(html) {
   );
 }
 
+/** Homepage nav label — keep CS/EN in sync across pay chrome, static shells, MagAZINE rewrites. */
+export const VLV_PROTO_NAV_CS = "Domácí cvičení a protokoly";
+export const VLV_PROTO_NAV_EN = "Home exercise & protocols";
+
+/** Rewrite stale protocol-nav link text to match the homepage (idempotent). */
+export function rewriteProtocolNavLabels(html) {
+  return String(html || "")
+    .replace(/>Návod na dlouhověkost</g, `>${VLV_PROTO_NAV_CS}<`)
+    .replace(/>Návod</g, `>${VLV_PROTO_NAV_CS}<`)
+    .replace(/>Domácí cvičení</g, `>${VLV_PROTO_NAV_CS}<`)
+    .replace(/>Pohybové protokoly</g, `>${VLV_PROTO_NAV_CS}<`)
+    .replace(/>Longevity guide</g, `>${VLV_PROTO_NAV_EN}<`)
+    .replace(/>Home exercise</g, `>${VLV_PROTO_NAV_EN}<`)
+    .replace(/>Movement protocols</gi, `>${VLV_PROTO_NAV_EN}<`)
+    // Bare "Guide" only when it is the protokoly nav link (avoid rewriting body copy).
+    .replace(
+      /(<a\b[^>]*href="[^"]*\/vialongevita\/protokoly"[^>]*>)\s*Guide\s*(<\/a>)/gi,
+      `$1${VLV_PROTO_NAV_EN}$2`
+    );
+}
+
 export function brandVlvHtml(html, localeHint) {
-  let out = scrubVisitorHtml(html);
+  let out = rewriteProtocolNavLabels(scrubVisitorHtml(html));
   if (!out || out.includes(`data-vlv-brand="${VLV_BRAND_QA}"`)) return out;
   if (!/vlv-site-header|vlv-site-footer|data-site="vialongevita"/.test(out)) return out;
   const lang = detectLang(out, localeHint);
