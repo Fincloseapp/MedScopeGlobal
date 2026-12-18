@@ -1,0 +1,568 @@
+/**
+ * ViaLongeVita growth engine.
+ * Own Worker + D1 + cron. Public pages never call it during render.
+ * Cron prepares drafts. Approved mail leaves only Mon–Thu 08:45–11:15 Europe/Prague.
+ */
+import {
+  VLV_FROM,
+  VLV_REPLY_TO,
+  assertInquiryCopy,
+  assertReplyTo,
+  inSendWindow,
+  inquiryDraft,
+  offerDraft,
+  parseFromHeader,
+  parseTiers,
+  pragueDate,
+  socialDraftsForArticle,
+  warmupCap,
+} from "./policy.mjs";
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    const path = url.pathname.replace(/\/$/, "") || "/";
+    try {
+      if (path === "/health") {
+        return Response.json({ ok: true, service: "vialongevita-growth" });
+      }
+      if (path === "/api/articles" && request.method === "POST") {
+        return ingestArticle(request, env);
+      }
+      if (path === "/growth-cockpit/login" && request.method === "POST") {
+        return login(request, env);
+      }
+      if (path === "/growth-cockpit/logout" && request.method === "POST") {
+        return logout();
+      }
+      if (!(await authorized(request, env))) {
+        return loginPage(url);
+      }
+      if (path === "/growth-cockpit" && request.method === "GET") {
+        return cockpit(env, url);
+      }
+      if (path === "/growth-cockpit/projects" && request.method === "POST") {
+        return createProject(request, env, url);
+      }
+      if (path === "/growth-cockpit/prepare" && request.method === "POST") {
+        const projectId = formProject(url, await request.formData());
+        const made = await prepareDrafts(env, projectId);
+        return redirect(url, projectId, `Připraveno konceptů: ${made}.`);
+      }
+      if (path === "/growth-cockpit/drafts/edit" && request.method === "POST") {
+        return editDraft(request, env, url);
+      }
+      if (path === "/growth-cockpit/drafts/approve" && request.method === "POST") {
+        return approveDraft(request, env, url);
+      }
+      if (path === "/growth-cockpit/replies" && request.method === "POST") {
+        return recordReply(request, env, url);
+      }
+      return new Response("Nenalezeno.", { status: 404, headers: { "content-type": "text/plain; charset=utf-8" } });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Chyba.";
+      return new Response(message, { status: 400, headers: { "content-type": "text/plain; charset=utf-8" } });
+    }
+  },
+
+  async scheduled(event, env, ctx) {
+    const now = new Date(event?.scheduledTime || Date.now());
+    ctx.waitUntil(runCron(env, now));
+  },
+};
+
+async function runCron(env, now) {
+  if (!env.DB) return { ok: false, error: "D1 chybí" };
+  const projects = await env.DB.prepare("SELECT id FROM projects").all();
+  const summary = [];
+  for (const project of projects.results || []) {
+    const prepared = await prepareDrafts(env, project.id);
+    let sent = 0;
+    if (inSendWindow(now)) sent = await sendApproved(env, project.id, now);
+    summary.push({ project: project.id, prepared, sent, window: inSendWindow(now) });
+  }
+  return { ok: true, summary };
+}
+
+async function prepareDrafts(env, projectId) {
+  const project = await env.DB.prepare("SELECT * FROM projects WHERE id = ?").bind(projectId).first();
+  if (!project) return 0;
+  const tiers = parseTiers(project.pricing_tiers_json);
+  const leads = await env.DB.prepare("SELECT * FROM leads WHERE project_id = ?").bind(projectId).all();
+  let made = 0;
+  for (const lead of leads.results || []) {
+    if (!lead.email) continue;
+    const existing = await env.DB.prepare(
+      "SELECT step FROM outbox_drafts WHERE project_id = ? AND lead_id = ?"
+    ).bind(projectId, lead.id).all();
+    const steps = new Set((existing.results || []).map((row) => Number(row.step)));
+    if (!steps.has(1)) {
+      const draft = inquiryDraft(lead);
+      await insertDraft(env, projectId, lead.id, draft);
+      made += 1;
+    }
+    if (lead.positive_reply_at && !steps.has(2)) {
+      const draft = offerDraft(lead, tiers);
+      await insertDraft(env, projectId, lead.id, draft);
+      made += 1;
+    }
+  }
+  return made;
+}
+
+async function insertDraft(env, projectId, leadId, draft) {
+  if (draft.step === 1) assertInquiryCopy(draft.body_text);
+  await env.DB.prepare(
+    `INSERT OR IGNORE INTO outbox_drafts (id, project_id, lead_id, step, subject, body_text, status)
+     VALUES (?, ?, ?, ?, ?, ?, 'draft')`
+  ).bind(crypto.randomUUID(), projectId, leadId, draft.step, draft.subject, draft.body_text).run();
+}
+
+async function sendApproved(env, projectId, now) {
+  const project = await env.DB.prepare("SELECT * FROM projects WHERE id = ?").bind(projectId).first();
+  if (!project) return 0;
+  const cap = warmupCap(project.warmup_start_date, now, project.daily_limit);
+  const today = pragueDate(now);
+  const usedRow = await env.DB.prepare(
+    "SELECT COUNT(*) AS n FROM outbox_drafts WHERE project_id = ? AND status = 'sent' AND sent_on = ?"
+  ).bind(projectId, today).first();
+  let room = cap - Number(usedRow?.n || 0);
+  if (room <= 0) return 0;
+  const queue = await env.DB.prepare(
+    `SELECT d.*, l.email AS lead_email, l.organization
+     FROM outbox_drafts d
+     JOIN leads l ON l.id = d.lead_id
+     WHERE d.project_id = ? AND d.status = 'approved'
+     ORDER BY d.step ASC, d.created_at ASC
+     LIMIT ?`
+  ).bind(projectId, room).all();
+  let sent = 0;
+  for (const draft of queue.results || []) {
+    if (room <= 0) break;
+    let result;
+    try {
+      if (Number(draft.step) === 2) {
+        const lead = await env.DB.prepare("SELECT positive_reply_at FROM leads WHERE id = ?").bind(draft.lead_id).first();
+        if (!lead?.positive_reply_at) continue;
+      } else {
+        assertInquiryCopy(draft.body_text);
+      }
+      result = await deliverPlain(env, project, draft);
+    } catch (error) {
+      result = { ok: false, error: error instanceof Error ? error.message : "odeslání selhalo" };
+    }
+    if (!result.ok) {
+      await env.DB.prepare(
+        "UPDATE outbox_drafts SET last_error = ? WHERE id = ?"
+      ).bind(String(result.error || "odeslání selhalo").slice(0, 300), draft.id).run();
+      continue;
+    }
+    await env.DB.prepare(
+      "UPDATE outbox_drafts SET status = 'sent', sent_at = ?, sent_on = ?, last_error = NULL WHERE id = ?"
+    ).bind(now.toISOString(), today, draft.id).run();
+    sent += 1;
+    room -= 1;
+  }
+  return sent;
+}
+
+async function deliverPlain(env, project, draft) {
+  const from = parseFromHeader(project.outreach_from || VLV_FROM);
+  const replyTo = assertReplyTo(project.reply_to || VLV_REPLY_TO);
+  const to = assertReplyTo(draft.lead_email);
+  if (/<\s*img\b|<html/i.test(draft.body_text)) {
+    return { ok: false, error: "Jen prostý text." };
+  }
+  const key = String(env.RESEND_API_KEY || "").trim();
+  if (!key) return { ok: false, error: "Chybí RESEND_API_KEY. Koncept zůstává schválený." };
+  const res = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: {
+      authorization: `Bearer ${key}`,
+      "content-type": "application/json",
+    },
+    body: JSON.stringify({
+      from: from.header,
+      to: [to],
+      reply_to: replyTo,
+      subject: draft.subject,
+      text: draft.body_text,
+    }),
+  });
+  if (!res.ok) {
+    const detail = await res.text();
+    return { ok: false, error: `Resend ${res.status}: ${detail.slice(0, 180)}` };
+  }
+  return { ok: true };
+}
+
+async function ingestArticle(request, env) {
+  if (!(await bearerOk(request, env))) {
+    return Response.json({ ok: false, error: "unauthorized" }, { status: 401 });
+  }
+  if (!env.DB) return Response.json({ ok: false, error: "D1 chybí" }, { status: 500 });
+  const body = await request.json().catch(() => null);
+  const projectId = String(body?.project_id || "vialongevita");
+  const slug = String(body?.slug || "").trim();
+  const title = String(body?.title || "").trim();
+  if (!slug || !title) return Response.json({ ok: false, error: "slug a titulek jsou povinné" }, { status: 400 });
+  const project = await env.DB.prepare("SELECT id FROM projects WHERE id = ?").bind(projectId).first();
+  if (!project) return Response.json({ ok: false, error: "neznámý projekt" }, { status: 404 });
+  let inserted = 0;
+  for (const draft of socialDraftsForArticle({ slug, title, rubrika: body?.rubrika || "" })) {
+    const result = await env.DB.prepare(
+      `INSERT OR IGNORE INTO social_drafts (id, project_id, article_slug, article_title, kind, body_text, status)
+       VALUES (?, ?, ?, ?, ?, ?, 'draft')`
+    ).bind(crypto.randomUUID(), projectId, slug, title, draft.kind, draft.body_text).run();
+    if (Number(result.meta?.changes || 0) > 0) inserted += 1;
+  }
+  return Response.json({ ok: true, inserted });
+}
+
+async function login(request, env) {
+  const form = await request.formData();
+  const given = String(form.get("secret") || "");
+  const expected = String(env.ADMIN_SECRET || "");
+  if (!expected || !timingSafeEqual(given, expected)) {
+    return loginPage(new URL(request.url), "Heslo nesedí.");
+  }
+  const token = await sessionToken(expected);
+  return new Response(null, {
+    status: 303,
+    headers: {
+      location: "/growth-cockpit",
+      "set-cookie": `growth_cockpit=${token}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=43200`,
+    },
+  });
+}
+
+function logout() {
+  return new Response(null, {
+    status: 303,
+    headers: {
+      location: "/growth-cockpit",
+      "set-cookie": "growth_cockpit=; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=0",
+    },
+  });
+}
+
+async function createProject(request, env, url) {
+  const form = await request.formData();
+  const id = String(form.get("id") || "").trim().toLowerCase();
+  if (!/^[a-z0-9-]{2,40}$/.test(id)) throw new Error("ID projektu: malá písmena, čísla, pomlčka.");
+  const from = parseFromHeader(String(form.get("outreach_from") || ""));
+  const reply = assertReplyTo(String(form.get("reply_to") || ""));
+  const tiers = String(form.get("pricing_tiers_json") || "[]");
+  JSON.parse(tiers);
+  await env.DB.prepare(
+    `INSERT INTO projects (id, name, domain, outreach_from, reply_to, tone_and_offer_prompt, pricing_tiers_json, daily_limit, warmup_start_date)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  ).bind(
+    id,
+    String(form.get("name") || id).slice(0, 120),
+    String(form.get("domain") || "").slice(0, 120),
+    from.header,
+    reply,
+    String(form.get("tone_and_offer_prompt") || "").slice(0, 2000),
+    tiers,
+    Math.min(25, Math.max(1, Number(form.get("daily_limit") || 5))),
+    String(form.get("warmup_start_date") || pragueDate(new Date())).slice(0, 10)
+  ).run();
+  return redirect(url, id, "Projekt je založený.");
+}
+
+async function editDraft(request, env, url) {
+  const form = await request.formData();
+  const projectId = formProject(url, form);
+  const id = String(form.get("id") || "");
+  const kind = String(form.get("kind") || "email");
+  const subject = String(form.get("subject") || "").slice(0, 200);
+  const body = String(form.get("body_text") || "").slice(0, 8000);
+  if (kind === "social") {
+    await env.DB.prepare(
+      "UPDATE social_drafts SET body_text = ? WHERE id = ? AND project_id = ? AND status = 'draft'"
+    ).bind(body, id, projectId).run();
+  } else {
+    const row = await env.DB.prepare(
+      "SELECT step, status FROM outbox_drafts WHERE id = ? AND project_id = ?"
+    ).bind(id, projectId).first();
+    if (!row || row.status === "sent") throw new Error("Odeslaný dopis už nelze měnit.");
+    if (Number(row.step) === 1) assertInquiryCopy(`${subject}\n${body}`);
+    await env.DB.prepare(
+      "UPDATE outbox_drafts SET subject = ?, body_text = ? WHERE id = ? AND project_id = ?"
+    ).bind(subject, body, id, projectId).run();
+  }
+  return redirect(url, projectId, "Koncept je upravený.");
+}
+
+async function approveDraft(request, env, url) {
+  const form = await request.formData();
+  const projectId = formProject(url, form);
+  const id = String(form.get("id") || "");
+  const now = new Date();
+  const draft = await env.DB.prepare(
+    `SELECT d.*, l.email AS lead_email, l.positive_reply_at
+     FROM outbox_drafts d JOIN leads l ON l.id = d.lead_id
+     WHERE d.id = ? AND d.project_id = ?`
+  ).bind(id, projectId).first();
+  if (!draft) throw new Error("Koncept neexistuje.");
+  if (draft.status === "sent") throw new Error("Dopis už odešel.");
+  if (Number(draft.step) === 2 && !draft.positive_reply_at) {
+    throw new Error("Druhý dopis čeká na zaznamenanou kladnou odpověď.");
+  }
+  if (Number(draft.step) === 1) assertInquiryCopy(draft.body_text);
+  await env.DB.prepare(
+    "UPDATE outbox_drafts SET status = 'approved', approved_at = ? WHERE id = ?"
+  ).bind(now.toISOString(), id).run();
+  let note = "Schváleno. Odejde v okně pondělí–čtvrtek 8:45–11:15.";
+  if (inSendWindow(now)) {
+    const sent = await sendApproved(env, projectId, now);
+    note = sent > 0 ? "Schváleno a odesláno." : "Schváleno. Dnešní strop nebo Resend teď odeslání zastavily — cron to zopakuje v okně.";
+  }
+  return redirect(url, projectId, note);
+}
+
+async function recordReply(request, env, url) {
+  const form = await request.formData();
+  const projectId = formProject(url, form);
+  const leadId = String(form.get("lead_id") || "");
+  const text = String(form.get("body_text") || "").trim();
+  if (text.length < 2) throw new Error("Doplňte text odpovědi.");
+  const positive = String(form.get("positive") || "") === "1";
+  const fromEmail = String(form.get("from_email") || "").trim();
+  if (fromEmail) assertReplyTo(fromEmail);
+  const lead = await env.DB.prepare(
+    "SELECT * FROM leads WHERE id = ? AND project_id = ?"
+  ).bind(leadId, projectId).first();
+  if (!lead) throw new Error("Lead neexistuje.");
+  const now = new Date().toISOString();
+  await env.DB.prepare(
+    `INSERT INTO replies (id, project_id, lead_id, from_email, body_text, positive)
+     VALUES (?, ?, ?, ?, ?, ?)`
+  ).bind(crypto.randomUUID(), projectId, leadId, fromEmail || null, text.slice(0, 8000), positive ? 1 : 0).run();
+  if (positive) {
+    await env.DB.prepare(
+      "UPDATE leads SET positive_reply_at = COALESCE(positive_reply_at, ?), status = 'positive' WHERE id = ?"
+    ).bind(now, leadId).run();
+    await prepareDrafts(env, projectId);
+  }
+  return redirect(url, projectId, positive ? "Kladná odpověď je zapsaná. Koncept nabídky čeká na schválení." : "Odpověď je zapsaná.");
+}
+
+async function cockpit(env, url) {
+  if (!env.DB) {
+    return html("Růst", "<p>D1 binding DB není připojený. Založte databázi growth-crm-db a nasaďte znovu.</p>");
+  }
+  const projects = (await env.DB.prepare("SELECT id, name, domain FROM projects ORDER BY name").all()).results || [];
+  const projectId = url.searchParams.get("project") || projects[0]?.id || "";
+  const notice = url.searchParams.get("notice") || "";
+  const project = projectId
+    ? await env.DB.prepare("SELECT * FROM projects WHERE id = ?").bind(projectId).first()
+    : null;
+  const leads = project
+    ? (await env.DB.prepare("SELECT * FROM leads WHERE project_id = ? ORDER BY organization").bind(projectId).all()).results || []
+    : [];
+  const drafts = project
+    ? (await env.DB.prepare(
+        `SELECT d.*, l.organization, l.email AS lead_email
+         FROM outbox_drafts d JOIN leads l ON l.id = d.lead_id
+         WHERE d.project_id = ? ORDER BY d.created_at DESC LIMIT 80`
+      ).bind(projectId).all()).results || []
+    : [];
+  const replies = project
+    ? (await env.DB.prepare(
+        `SELECT r.*, l.organization FROM replies r LEFT JOIN leads l ON l.id = r.lead_id
+         WHERE r.project_id = ? ORDER BY r.created_at DESC LIMIT 40`
+      ).bind(projectId).all()).results || []
+    : [];
+  const social = project
+    ? (await env.DB.prepare(
+        "SELECT * FROM social_drafts WHERE project_id = ? ORDER BY created_at DESC LIMIT 40"
+      ).bind(projectId).all()).results || []
+    : [];
+  const options = projects
+    .map((row) => `<option value="${esc(row.id)}"${row.id === projectId ? " selected" : ""}>${esc(row.name)} · ${esc(row.domain)}</option>`)
+    .join("");
+  const leadOptions = leads
+    .map((row) => `<option value="${esc(row.id)}">${esc(row.organization)}</option>`)
+    .join("");
+  const now = new Date();
+  const cap = project ? warmupCap(project.warmup_start_date, now, project.daily_limit) : 0;
+  return html(
+    "Kokpit růstu",
+    `${notice ? `<p class="note">${esc(notice)}</p>` : ""}
+<form method="get" action="/growth-cockpit" class="switch">
+<label>Projekt</label>
+<select name="project" onchange="this.form.submit()">${options}</select>
+<noscript><button type="submit">Zobrazit</button></noscript>
+</form>
+<p class="muted">Okno odeslání: pondělí–čtvrtek 8:45–11:15 (Praha). Teď ${inSendWindow(now) ? "je otevřené" : "je zavřené"}. Denní strop po rozjezdu: ${cap}. Cron jen připravuje a posílá schválené.</p>
+${project ? `<p class="muted">Od: ${esc(project.outreach_from)} · Odpovědi: ${esc(project.reply_to)}</p>` : ""}
+<form method="post" action="/growth-cockpit/prepare">
+<input type="hidden" name="project_id" value="${esc(projectId)}">
+<button type="submit">Připravit koncepty</button>
+</form>
+<h2>E-mailové koncepty</h2>
+${drafts.map((row) => draftCard(row, projectId)).join("") || "<p>Zatím žádný koncept. U leadů bez e-mailu se koncept nezakládá.</p>"}
+<h2>Odpovědi klientů</h2>
+<form method="post" action="/growth-cockpit/replies" class="stack">
+<input type="hidden" name="project_id" value="${esc(projectId)}">
+<label>Organizace</label>
+<select name="lead_id" required>${leadOptions}</select>
+<label>E-mail odesílatele (volitelné)</label>
+<input name="from_email" type="email">
+<label>Text odpovědi</label>
+<textarea name="body_text" required rows="4"></textarea>
+<label class="check"><input type="checkbox" name="positive" value="1"> Kladná odpověď — teprve potom smí vzniknout druhý dopis s nabídkou a cenami</label>
+<button type="submit">Zapsat odpověď</button>
+</form>
+${replies.map((row) => `<article class="card"><p><strong>${esc(row.organization || "")}</strong> · ${row.positive ? "kladná" : "bez příslibu"}</p><pre>${esc(row.body_text)}</pre></article>`).join("")}
+<h2>Sociální koncepty</h2>
+<p class="muted">Z každého nového článku: scénář TikTok na 30 sekund, B2B příspěvek na LinkedIn, newsletter. Schvaluje je člověk, cron je sám nepublikuje.</p>
+${social.map((row) => socialCard(row, projectId)).join("") || "<p>Zatím žádný sociální koncept.</p>"}
+<h2>Leady</h2>
+<ul>${leads.map((row) => `<li>${esc(row.organization)} — ${esc(row.role_target || "")}${row.email ? ` · ${esc(row.email)}` : " · e-mail chybí"}${row.contact_url ? ` · <a href="${esc(row.contact_url)}">kontakt</a>` : ""}</li>`).join("")}</ul>
+<h2>Přidat další projekt</h2>
+<form method="post" action="/growth-cockpit/projects" class="stack">
+<label>ID</label><input name="id" required pattern="[a-z0-9-]{2,40}" placeholder="napr-projekt">
+<label>Název</label><input name="name" required>
+<label>Doména</label><input name="domain" required placeholder="example.com">
+<label>Od</label><input name="outreach_from" required placeholder="Jméno &lt;redakce@example.com&gt;">
+<label>Reply-To</label><input name="reply_to" type="email" required>
+<label>Tón a nabídka</label><textarea name="tone_and_offer_prompt" rows="3"></textarea>
+<label>Cenové kotvy (JSON)</label><textarea name="pricing_tiers_json" rows="3">[]</textarea>
+<label>Denní strop</label><input name="daily_limit" type="number" min="1" max="25" value="5">
+<label>Start rozjezdu</label><input name="warmup_start_date" type="date" required>
+<button type="submit">Přidat další projekt</button>
+</form>
+<form method="post" action="/growth-cockpit/logout"><button type="submit">Odhlásit</button></form>`
+  );
+}
+
+function draftCard(row, projectId) {
+  const locked = row.status === "sent";
+  return `<article class="card">
+<p><strong>${esc(row.organization)}</strong> · krok ${row.step} · ${esc(row.status)}${row.lead_email ? ` · ${esc(row.lead_email)}` : ""}</p>
+<form method="post" action="/growth-cockpit/drafts/edit" class="stack">
+<input type="hidden" name="project_id" value="${esc(projectId)}">
+<input type="hidden" name="id" value="${esc(row.id)}">
+<input type="hidden" name="kind" value="email">
+<label>Předmět</label>
+<input name="subject" value="${esc(row.subject)}" ${locked ? "readonly" : ""}>
+<label>Text</label>
+<textarea name="body_text" rows="8" ${locked ? "readonly" : ""}>${esc(row.body_text)}</textarea>
+${locked ? "" : "<button type=\"submit\">Uložit úpravu</button>"}
+</form>
+${locked ? "" : `<form method="post" action="/growth-cockpit/drafts/approve"><input type="hidden" name="project_id" value="${esc(projectId)}"><input type="hidden" name="id" value="${esc(row.id)}"><button type="submit">Schválit a odeslat</button></form>`}
+${row.last_error ? `<p class="warn">${esc(row.last_error)}</p>` : ""}
+</article>`;
+}
+
+function socialCard(row, projectId) {
+  const label = row.kind === "tiktok" ? "TikTok, 30 s" : row.kind === "linkedin" ? "LinkedIn, B2B" : "Newsletter";
+  return `<article class="card">
+<p><strong>${label}</strong> · ${esc(row.article_title || "")}</p>
+<form method="post" action="/growth-cockpit/drafts/edit" class="stack">
+<input type="hidden" name="project_id" value="${esc(projectId)}">
+<input type="hidden" name="id" value="${esc(row.id)}">
+<input type="hidden" name="kind" value="social">
+<textarea name="body_text" rows="8">${esc(row.body_text)}</textarea>
+<button type="submit">Uložit úpravu</button>
+</form>
+</article>`;
+}
+
+function loginPage(url, error) {
+  return html(
+    "Přihlášení",
+    `${error ? `<p class="warn">${esc(error)}</p>` : ""}
+<form method="post" action="/growth-cockpit/login" class="stack">
+<label>Heslo redakce</label>
+<input type="password" name="secret" required autocomplete="current-password">
+<button type="submit">Vstoupit</button>
+</form>
+<p class="muted">Kokpit je jen pro redakci. Veřejné stránky sem nevolají.</p>`
+  );
+}
+
+function html(title, body) {
+  return new Response(`<!doctype html><html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${esc(title)} | Růst ViaLongeVita</title>
+<style>
+body{margin:0;background:#f6f1e7;color:#1c140c;font:17px/1.5 Georgia,serif}
+main{max-width:52rem;margin:auto;padding:1.5rem 1rem 3rem}
+h1,h2{font-weight:600;line-height:1.25}
+.card{background:#fffdf8;border:1px solid rgba(28,20,12,.14);padding:1rem;margin:0 0 1rem}
+label{display:block;margin:.7rem 0 .25rem;font:.85rem/1.3 system-ui,sans-serif}
+input,select,textarea,button{font:1rem/1.4 Georgia,serif;width:100%;box-sizing:border-box}
+input,select,textarea{padding:.55rem .65rem;border:1px solid #d9cbb6;background:#fff}
+button{width:auto;margin-top:.7rem;background:#1c140c;color:#fbf7ef;border:0;padding:.7rem 1rem;cursor:pointer}
+.switch select{max-width:28rem}
+.note{padding:.7rem .8rem;background:#eef5ea;border-left:3px solid #6f8f5c}
+.warn{color:#7a2e16}
+.muted{color:#5c4d3a;font:.9rem/1.45 system-ui,sans-serif}
+pre{white-space:pre-wrap;font:1rem/1.45 Georgia,serif;margin:.4rem 0 0}
+.check{font:.95rem/1.4 system-ui,sans-serif}
+</style></head><body><main><p class="muted">ViaLongeVita · kokpit růstu</p><h1>${esc(title)}</h1>${body}</main></body></html>`, {
+    headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex" },
+  });
+}
+
+function redirect(url, projectId, notice) {
+  const next = new URL("/growth-cockpit", url.origin);
+  if (projectId) next.searchParams.set("project", projectId);
+  if (notice) next.searchParams.set("notice", notice);
+  return Response.redirect(next.toString(), 303);
+}
+
+function formProject(url, form) {
+  return String(form.get("project_id") || url.searchParams.get("project") || "vialongevita");
+}
+
+function esc(value) {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+async function authorized(request, env) {
+  if (await bearerOk(request, env)) return true;
+  const expected = String(env.ADMIN_SECRET || "");
+  if (!expected) return false;
+  const cookie = readCookie(request, "growth_cockpit");
+  if (!cookie) return false;
+  const token = await sessionToken(expected);
+  return timingSafeEqual(cookie, token);
+}
+
+async function bearerOk(request, env) {
+  const expected = String(env.GROWTH_INGEST_SECRET || env.ADMIN_SECRET || "");
+  if (!expected) return false;
+  const header = String(request.headers.get("authorization") || "");
+  const token = header.toLowerCase().startsWith("bearer ") ? header.slice(7).trim() : "";
+  return Boolean(token) && timingSafeEqual(token, expected);
+}
+
+async function sessionToken(secret) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`growth-cockpit:${secret}`));
+  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+function readCookie(request, name) {
+  const raw = request.headers.get("cookie") || "";
+  for (const part of raw.split(";")) {
+    const [key, ...rest] = part.trim().split("=");
+    if (key === name) return rest.join("=");
+  }
+  return "";
+}
+
+function timingSafeEqual(a, b) {
+  const left = new TextEncoder().encode(String(a));
+  const right = new TextEncoder().encode(String(b));
+  if (left.length !== right.length || left.length === 0) return false;
+  let diff = 0;
+  for (let i = 0; i < left.length; i += 1) diff |= left[i] ^ right[i];
+  return diff === 0;
+}

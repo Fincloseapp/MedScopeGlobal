@@ -1,0 +1,18 @@
+# Separate from vialongevita-pay and vialongevita-static.
+# No route on vialongevita.com — the public render path must not call this worker.
+name = "vialongevita-growth"
+main = "src/index.js"
+compatibility_date = "2026-10-31"
+workers_dev = true
+
+[triggers]
+crons = ["*/15 6-10 * * 1-4"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "growth-crm-db"
+database_id = "71154d3c-288e-45be-befd-94e58dda6ebf"
+
+# Secrets, set with `npx wrangler secret put` from this directory:
+# RESEND_API_KEY, ADMIN_SECRET
+# Optional: GROWTH_INGEST_SECRET (defaults to ADMIN_SECRET for /api/articles)
