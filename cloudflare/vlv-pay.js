@@ -40,6 +40,7 @@ import {
   tripwireTrustLine,
   verificationBoxHtml,
 } from "./vlv-conversion-home.js";
+import { cravingQuizBlock, handleQuizDiagnosis, quizPage } from "./vlv-quiz.js";
 import {
   retentionAnchorSec,
   runRetentionDayCron,
@@ -1364,6 +1365,18 @@ async function checkout(request, env) {
         : "ViaLongeVita PRO — 14denní zkušební přístup (Metoda Štíhlý talíř)"
     );
     body.set("metadata[tripwire_czk]", "49");
+    if (String(url.searchParams.get("bump") || "") === "vecere") {
+      body.set("line_items[2][quantity]", "1");
+      body.set("line_items[2][price_data][currency]", "czk");
+      body.set("line_items[2][price_data][unit_amount]", "14900");
+      body.set(
+        "line_items[2][price_data][product_data][name]",
+        locale === "en"
+          ? "PDF: 30 quick Czech dinners in 15 minutes"
+          : "PDF: 30 rychlých českých večeří do 15 minut"
+      );
+      body.set("metadata[order_bump]", "vecere_pdf_149");
+    }
   }
   if (userId) {
     body.set("client_reference_id", userId.slice(0, 200));
@@ -1880,7 +1893,54 @@ const FROM_CANDIDATES = ["info@vialongevita.com"];
 const FROM_NAME = "ViaLongeVita Redakce";
 const FROM_EMAIL = "info@vialongevita.com";
 
+const INZERCE_RUBRICS = [
+  ["vyziva", "Výživa a Štíhlý talíř", "Nutrition and the slim plate", "1 volná pozice", "1 open seat"],
+  ["spanek", "Spánek", "Sleep", "V jednání", "In discussion"],
+  ["pohyb", "Pohyb", "Movement", "1 volná pozice", "1 open seat"],
+  ["starnuti", "Zdravé stárnutí", "Healthy ageing", "V jednání", "In discussion"],
+  ["prevence", "Prevence", "Prevention", "1 volná pozice", "1 open seat"],
+];
+
 const INZERCE_PACKAGES = {
+  zakladni: {
+    id: "zakladni",
+    cs: {
+      title: "Základní partner",
+      subtitle: "Q1 2027",
+      body: "Viditelnost u jedné rubriky v magazínu, bez exkluzivity. Vhodné pro první čtvrtletí 2027, když je v rubrice volná pozice.",
+    },
+    en: {
+      title: "Basic partner",
+      subtitle: "Q1 2027",
+      body: "Presence beside one magazine rubric, without exclusivity. Fits the first quarter of 2027 when that rubric has an open seat.",
+    },
+  },
+  garant: {
+    id: "garant",
+    cs: {
+      title: "Exkluzivní garant rubriky",
+      subtitle: "Jedna rubrika",
+      body: "Jediný odborný garant zvolené rubriky na 1. čtvrtletí 2027. V tabulce níže je buď jedna volná pozice, nebo stav V jednání.",
+    },
+    en: {
+      title: "Exclusive rubric guarantor",
+      subtitle: "One rubric",
+      body: "The only expert guarantor of a chosen rubric for the first quarter of 2027. The table shows either one open seat or In discussion.",
+    },
+  },
+  generalni: {
+    id: "generalni",
+    cs: {
+      title: "Generální partner ekosystému",
+      subtitle: "Magazín a protokoly",
+      body: "Partnerství přes magazín, protokoly a předplatné. Rozsah se potvrzuje až po krátkém rozhovoru, ne z ceníku na stránce.",
+    },
+    en: {
+      title: "General ecosystem partner",
+      subtitle: "Magazine and protocols",
+      body: "Partnership across the magazine, protocols, and subscription. Scope is confirmed in a short conversation, not from a price list on this page.",
+    },
+  },
   rubrika: {
     id: "rubrika",
     cs: {
@@ -1931,9 +1991,9 @@ const INZERCE_SEGMENTS = {
 
 function normalizeInzercePackage(raw) {
   const key = String(raw || "").trim().toLowerCase();
-  if (key === "rubrika" || key === "contextual" || key === "kontextovy" || key === "lazne") return "rubrika";
-  if (key === "longevity" || key === "strategicky" || key === "klinika") return "longevity";
-  if (key === "native" || key === "editorial" || key === "clanek" || key === "odborny") return "native";
+  if (key === "zakladni" || key === "basic" || key === "native" || key === "editorial" || key === "clanek" || key === "odborny") return "zakladni";
+  if (key === "garant" || key === "rubrika" || key === "contextual" || key === "kontextovy" || key === "exkluzivni") return "garant";
+  if (key === "generalni" || key === "general" || key === "longevity" || key === "strategicky") return "generalni";
   return "";
 }
 
@@ -1985,17 +2045,21 @@ function inzerceLandingPage(locale, env) {
     ? [
         ["100% relevantní publikum s vysokou kupní silou", "Čtenáři počítají bílkoviny, sledují spánek, řeší prevenci po čtyřicítce a investují do zdraví."],
         ["Halo efekt bez bannerové slepoty", "Klinika je vidět uvnitř protokolů — Spánek, Pohyb, Zdravé stárnutí — ne jako rušivý banner."],
-        ["Exkluzivita", "Nejvýše dva ověření partneři na rubriku a region."],
+        ["Exkluzivita", "V 1. čtvrtletí 2027 je u rubriky jedna volná pozice, nebo je partnerství v jednání."],
       ]
     : [
         ["100% relevant audience with high purchasing power", "Readers track protein, sleep, prevention after forty, and invest in their health."],
         ["Halo effect, not banner blindness", "Your clinic appears inside protocols — Sleep, Movement, Healthy ageing — not as a noisy banner."],
-        ["Exclusivity", "At most two verified partners per rubric and region."],
+        ["Exclusivity", "In the first quarter of 2027 a rubric has one open seat, or the partnership is in discussion."],
       ];
   const ctaLabel = cs
     ? "Rezervovat nezávaznou konzultaci / Ověřit volnou pozici →"
     : "Book a no-obligation consult / Check an open slot →";
-  const packageCards = ["rubrika", "longevity", "native"]
+  const rubricRows = INZERCE_RUBRICS.map(
+    ([, csName, enName, csState, enState]) =>
+      `<tr><td>${escHtml(cs ? csName : enName)}</td><td>Q1 2027</td><td>${escHtml(cs ? csState : enState)}</td></tr>`
+  ).join("");
+  const packageCards = ["zakladni", "garant", "generalni"]
     .map((id) => {
       const pack = INZERCE_PACKAGES[id][cs ? "cs" : "en"];
       const segHint = id === "rubrika" ? "lazne" : id === "longevity" ? "klinika" : "";
@@ -2035,6 +2099,10 @@ main{max-width:46rem;margin:auto;padding:2.25rem 1.25rem 3rem}
 .vlv-inz-pack .btn{margin-top:.25rem}
 a.btn{display:inline-block;background:#1c140c;color:#fbf7ef;border:0;padding:.85rem 1.1rem;font:700 .9rem/1.25 system-ui,sans-serif;text-decoration:none}
 .muted{font:.85rem/1.45 system-ui,sans-serif;color:#5c4d3a}
+table.vlv-inz-rubrics{width:100%;border-collapse:collapse;margin:0 0 1.5rem;font:.95rem/1.4 Georgia,serif}
+table.vlv-inz-rubrics th,table.vlv-inz-rubrics td{border:1px solid rgba(28,20,12,.14);padding:.55rem .65rem;text-align:left;background:#fffdf8}
+table.vlv-inz-rubrics th{font:.78rem/1.3 system-ui,sans-serif;letter-spacing:.04em;text-transform:uppercase;color:#8a6a2f}
+main{max-width:52rem}
 </style></head>
 <body>${vlvChromeHeader(lang, env)}
 <main data-vlv-inzerce="1">
@@ -2042,7 +2110,9 @@ a.btn{display:inline-block;background:#1c140c;color:#fbf7ef;border:0;padding:.85
 <h1>${escHtml(h1)}</h1>
 <p class="vlv-inz-lead">${escHtml(sub)}</p>
 <ul class="vlv-inz-args">${argHtml}</ul>
-<h2>${cs ? "Tři partnerství" : "Three partnerships"}</h2>
+<h2>${cs ? "Exkluzivita rubrik, 1. čtvrtletí 2027" : "Rubric exclusivity, first quarter of 2027"}</h2>
+<table class="vlv-inz-rubrics"><thead><tr><th>${cs ? "Rubrika" : "Rubric"}</th><th>${cs ? "Období" : "Period"}</th><th>${cs ? "Stav" : "Status"}</th></tr></thead><tbody>${rubricRows}</tbody></table>
+<h2>${cs ? "Tři stupně partnerství" : "Three partnership tiers"}</h2>
 <div class="vlv-inz-packs">${packageCards}</div>
 <p class="muted">${cs ? "Nebo napište na" : "Or write to"} <a href="mailto:${FROM_EMAIL}">${FROM_EMAIL}</a>.</p>
 </main>${vlvChromeFooter(lang)}</body></html>`,
@@ -2079,7 +2149,7 @@ function inzerceFormularPage(locale, env, { status = "idle", error = "", package
   const segmentOptions = Object.entries(INZERCE_SEGMENTS)
     .map(([id, labels]) => `<option value="${id}"${seg === id ? " selected" : ""}>${escHtml(labels[cs ? "cs" : "en"])}</option>`)
     .join("");
-  const packageOptions = ["rubrika", "longevity", "native"]
+  const packageOptions = ["zakladni", "garant", "generalni"]
     .map((id) => {
       const labels = INZERCE_PACKAGES[id][cs ? "cs" : "en"];
       return `<option value="${id}"${pack === id ? " selected" : ""}>${escHtml(labels.title)} — ${escHtml(labels.subtitle)}</option>`;
@@ -4213,7 +4283,7 @@ function wireHomeHero(html, lang) {
         sub: "Přečtěte si ověřené principy v magazínu a přeneste je do praxe v jedné aplikaci. Spočítejte si svůj denní cíl a skládejte jídla během 10 sekund podle fotek.",
         feature: "Chytrý tip k večeři",
         featureLead: "V Talíři uvidíte, co ještě chybí do denního cíle — bez kuchyňské váhy.",
-        primary: "Spočítat můj plán zdarma",
+        primary: "Diagnóza večerních chutí za 60 sekund",
         secondary: "Číst magazín",
         social:
           "Metodu využívá přes 1 400 čtenářů · 84 % z nich potvrzuje ústup večerních chutí během prvních 10 dnů.",
@@ -4224,7 +4294,7 @@ function wireHomeHero(html, lang) {
         sub: "Read verified principles in the magazine and put them into practice in one app. Calculate your daily target and build meals in about 10 seconds from photos.",
         feature: "Smart dinner tip",
         featureLead: "In the Plate you see what is still missing from today’s target — no kitchen scale.",
-        primary: "Calculate my plan free",
+        primary: "60-second evening-craving check",
         secondary: "Read the magazine",
         social:
           "Used by over 1,400 readers · 84% report fewer evening cravings within the first 10 days.",
@@ -4235,7 +4305,7 @@ function wireHomeHero(html, lang) {
 <p style="margin:0 0 .85rem;font:1.05rem/1.55 Georgia,serif;color:#3d3226">${t.sub}</p>
 <p style="margin:0 0 1rem;padding:.75rem .9rem;border-left:3px solid #8a6a2f;background:#f3ecdf;font:.95rem/1.45 Georgia,serif;color:#1c140c"><strong>${t.feature}</strong> — ${t.featureLead}</p>
 <p style="display:flex;flex-wrap:wrap;gap:.65rem;margin:0">
-<a href="#vlv-plan-wizard" style="display:inline-flex;align-items:center;justify-content:center;padding:.85rem 1.25rem;border-radius:999px;background:#1c140c;color:#fbf7ef;font:700 .95rem/1.2 system-ui,sans-serif;text-decoration:none">${t.primary}</a>
+<a href="#vlv-craving-quiz" style="display:inline-flex;align-items:center;justify-content:center;padding:.85rem 1.25rem;border-radius:999px;background:#1c140c;color:#fbf7ef;font:700 .95rem/1.2 system-ui,sans-serif;text-decoration:none">${t.primary}</a>
 <a href="${t.magazine}" style="display:inline-flex;align-items:center;justify-content:center;padding:.85rem 1.25rem;border-radius:999px;border:1px solid #1c140c;background:#fffdf8;color:#1c140c;font:700 .95rem/1.2 system-ui,sans-serif;text-decoration:none">${t.secondary}</a>
 </p>
 <p style="margin:.75rem 0 0;font:.88rem/1.45 system-ui,sans-serif;color:#5c4d3a">${t.social}</p>
@@ -4301,6 +4371,12 @@ async function serveVlvHomeShell(request, env, locale) {
   html = applyLocaleTikTok(html, lang);
   html = stripNextHydration(html);
   html = wireHomeHero(html, lang);
+  if (!/id=["']vlv-craving-quiz["']/.test(html)) {
+    const quiz = cravingQuizBlock(lang);
+    html = /<!--vlv-after-hero-->/i.test(html)
+      ? html.replace(/<!--vlv-after-hero-->/i, `${quiz}<!--vlv-after-hero-->`)
+      : html.replace(/<\/h1>/i, `</h1>${quiz}`);
+  }
   html = wireHomeNewsletter(html, lang);
   html = wireHomeInstall(html, lang);
   const demo = talirDemoHtml(lang, env);
@@ -5112,6 +5188,18 @@ Sitemap: https://vialongevita.com/sitemap.xml
         locale,
         env
       );
+      if (request.method === "HEAD") return new Response(null, { status: response.status, headers: response.headers });
+      return response;
+    }
+    if (request.method === "POST" && path === "/api/vlv/quiz-diagnosis") {
+      return handleQuizDiagnosis(request);
+    }
+    if (
+      (request.method === "GET" || request.method === "HEAD") &&
+      (path === "/cs/kvizy" || path === "/en/kvizy" || path === "/en/quizzes")
+    ) {
+      const locale = path.startsWith("/en") ? "en" : "cs";
+      const response = quizPage(locale);
       if (request.method === "HEAD") return new Response(null, { status: response.status, headers: response.headers });
       return response;
     }

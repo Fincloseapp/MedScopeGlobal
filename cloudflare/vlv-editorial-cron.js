@@ -341,6 +341,7 @@ async function czechLanguageGate(env, bodyHtml) {
   const prompt = `Jsi Czech Language Gate pro magazín ${BRAND}.
 Teplota logiky: pečlivá korektura (pravopis, pády, mezery mezi slovy).
 Odstraň anglické kalky a klišé: „v dnešní uspěchané době“, „závěrem lze říci“, „je důležité si uvědomit“, „ponořme se“, „klíčový faktor“.
+První odstavec nech u konkrétní životní situace čtenáře (večer, lednice, kancelář, směna). Neměň ho na obecný úvod.
 Zachovej jen <p> a <h2>. Žádné <html>, žádný markdown, žádný podpis ${SIGN} (ten doplní šablona).
 Nepiš firmu, IČO, Fincloseapp, MedScopeGlobal.
 Když text nejde použít, vrať přesně: REJECT
@@ -463,6 +464,68 @@ ${endBoxes()}
   return { slug, html, cover, rubrika: topic.rubrika || "" };
 }
 
+const SITUATION_MARKERS = /večer|lednic|snídan|odpoledn|směn|kancelář|schody|nákup|obrazovk|talíř|chuť|hlad|probouz/i;
+
+const SITUATION_LEADS = {
+  vyziva:
+    "Je čtvrtek, krátce po deváté večer, a stojíte u otevřené lednice, přestože večeře byla před necelými dvěma hodinami. Odpoledne v kanceláři stačila káva a něco sladkého k počítači, teď se hlad hlásí znovu. Než přijde vysvětlení ze studií, pojmenujme tenhle okamžik tak, jak ho znáte z vlastního týdne.",
+  jidlo:
+    "Je čtvrtek, krátce po deváté večer, a stojíte u otevřené lednice, přestože večeře byla před necelými dvěma hodinami. Odpoledne v kanceláři stačila káva a něco sladkého k počítači, teď se hlad hlásí znovu. Než přijde vysvětlení ze studií, pojmenujme tenhle okamžik tak, jak ho znáte z vlastního týdne.",
+  spanek:
+    "Budík zazvonil v půl šesté, směna začíná brzy, a v jedenáct jste ještě leželi s telefonem v ruce. Ráno je hlava těžká a odpoledne se oči zavírají nad klávesnicí. Než se dostaneme k tomu, co o spánku říkají data, začněme u téhle noci.",
+  pohyb:
+    "Výtah je blíž než schody a po cestě z práce už nezbývá chuť na procházku kolem domu. Večer sedíte v křesle a kolena připomínají, že dnešní pohyb byla jen cesta k autu. Než přijde doporučení k síle a rovnováze, zůstaňme u tohoto obyčejného dne.",
+  starnuti:
+    "V neděli odpoledne zvedáte nákup do schodů a všimnete si, že taška je těžší než loni. Večer u obrazovky přemýšlíte, jestli je únava jen z týdne, nebo už z věku. Než otevřeme studie o zdravém stárnutí, začněme u tohoto schodiště.",
+  prevence:
+    "V čekárně listujete mobilem a odkládáte prohlídku, kterou jste si slíbili už na jaře. Doma večer říkáte, že na prevenci bude čas příští měsíc. Než přijdou čísla a doporučené intervaly, zastavme se u tohoto odkladu.",
+  aktuality:
+    "V úterý večer, po obyčejné večeři, otevřete lednici ještě jednou, protože den v práci neskončil tak, jak jste ráno chtěli. Na stole zbyla káva z odpoledne a chuť na sladké se vrací s únavou. Než přejdeme ke zdrojům, začněme u této kuchyně.",
+};
+
+/** First three sentences stay in a concrete reader situation before the science. */
+export function ensureReaderSituationLead(bodyHtml, rubrika) {
+  const html = String(bodyHtml || "");
+  const first = html.match(/<p\b[^>]*>([\s\S]*?)<\/p>/i);
+  const text = first ? first[1].replace(/<[^>]+>/g, " ") : "";
+  const sentences = text
+    .split(/(?<=[.!?])\s+/)
+    .map((part) => part.trim())
+    .filter(Boolean);
+  if (sentences.length >= 3 && SITUATION_MARKERS.test(sentences.slice(0, 3).join(" "))) return html;
+  const key = String(rubrika || "").toLowerCase();
+  const lead = SITUATION_LEADS[key] || SITUATION_LEADS.aktuality;
+  return `<p>${lead}</p>\n${html}`;
+}
+
+async function notifyGrowthArticle(env, article) {
+  const base = String(env?.GROWTH_ENGINE_URL || "").trim().replace(/\/$/, "");
+  const secret = String(env?.GROWTH_INGEST_SECRET || env?.ADMIN_SECRET || "").trim();
+  if (!base || !secret || !article?.slug) return;
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 1200);
+  try {
+    await fetch(`${base}/api/articles`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        authorization: `Bearer ${secret}`,
+      },
+      body: JSON.stringify({
+        project_id: "vialongevita",
+        slug: article.slug,
+        title: article.title,
+        rubrika: article.rubrika || "",
+      }),
+      signal: ctrl.signal,
+    });
+  } catch {
+    /* Growth drafts are optional. Publishing must not wait on them. */
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /**
  * Deterministic + polish gate before KV write.
  * On failure: attempt one repair pass, then refuse save.
@@ -478,6 +541,7 @@ async function validateAndPolishArticle(env, topic, bodyHtml, studies) {
   if (!gate.ok) return gate;
   body = stripDuplicateTitleH2(gate.text, topic.title);
   body = stripSignatures(body);
+  body = ensureReaderSituationLead(body, topic.rubrika);
 
   const coverPick = await pickCoverForRubrika(env, topic.rubrika);
   let { slug, html, cover, rubrika } = wrapArticleHtml(topic, body, studies, coverPick);
@@ -622,6 +686,7 @@ Studie (cituj přirozeně):
 ${studyBrief || "WHO physical activity + NZIP prevence"}
 Požadavky:
 - Střídej délku vět. Odstavce 3–4 věty.
+- První tři věty úvodu vycházejí z konkrétní životní situace čtenáře (večer u lednice, odpoledne v kanceláři, směna, schody s nákupem). Teprve potom přijde vědecké vysvětlení.
 - Žádná klišé: „v dnešní uspěchané době“, „závěrem lze říci“, „je důležité si uvědomit“, „ponořme se“, „klíčový faktor“.
 - Neopakuj titulek jako <h2>.
 - Nevkládej podpis ${SIGN}.
@@ -673,6 +738,11 @@ Požadavky:
     ...list.filter((x) => x.slug !== slug),
   ].slice(0, 200);
   await env.ACCESS.put(LIST_KEY, JSON.stringify(list));
+  try {
+    await notifyGrowthArticle(env, record);
+  } catch {
+    /* ignore */
+  }
   return { ok: true, slug, title: resolved.title, rubrika: record.rubrika, cover: coverPath, proofreader: true };
 }
 
