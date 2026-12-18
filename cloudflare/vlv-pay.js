@@ -382,7 +382,7 @@ function vlvChromeHeader(locale = "cs", env) {
   const diary = diaryUrl(env);
   return `<header class="vlv-site-header" data-vlv-chrome="1">
 <div class="vlv-brandbar">${vlvHeaderLogo(lang, true)}</div>
-<nav aria-label="ViaLongeVita"><a href="${mag}">${cs ? "Magazín" : "Magazine"}</a><a href="${mag}/protokoly">${cs ? VLV_PROTO_NAV_CS : VLV_PROTO_NAV_EN}</a><a href="${origin}/${lang}/trziste">${cs ? "Tržiště" : "Market"}</a><a href="${mag}/salon">${cs ? "Kvízy" : "Quizzes"}</a><a href="${origin}/${lang}/predplatne">${cs ? "Předplatné" : "Subscribe"}</a><a href="${origin}/${lang}/inzerce">${cs ? "Inzerce" : "Advertise"}</a><a href="${origin}/${lang}">${cs ? "Číslo" : "Issue"}</a><a href="${cs ? `${origin}/cs/stahnout` : `${origin}/en/download`}">${cs ? "Stáhnout" : "Download"}</a><a href="${diary}" data-vlv-diary-nav="1" target="_blank" rel="noopener noreferrer">${diaryNavLabel(cs ? "cs" : "en")}</a></nav>
+<nav aria-label="ViaLongeVita"><a href="${mag}">${cs ? "Magazín" : "Magazine"}</a><a href="${mag}/protokoly">${cs ? VLV_PROTO_NAV_CS : VLV_PROTO_NAV_EN}</a><a href="${origin}/${lang}/trziste">${cs ? "Tržiště" : "Market"}</a><a href="${origin}/${lang}/salon">${cs ? "Kvízy" : "Quizzes"}</a><a href="${origin}/${lang}/predplatne">${cs ? "Předplatné" : "Subscribe"}</a><a href="${origin}/${lang}/inzerce">${cs ? "Inzerce" : "Advertise"}</a><a href="${origin}/${lang}">${cs ? "Číslo" : "Issue"}</a><a href="${cs ? `${origin}/cs/stahnout` : `${origin}/en/download`}">${cs ? "Stáhnout" : "Download"}</a><a href="${diary}" data-vlv-diary-nav="1" target="_blank" rel="noopener noreferrer">${diaryNavLabel(cs ? "cs" : "en")}</a></nav>
 </header>`;
 }
 
@@ -533,6 +533,9 @@ function fixVlvArticleChrome(html, localeHint, env) {
   out = out.replace(/medscopeglobal\.com/gi, "vialongevita.com");
   out = out.replace(/info@medscopeglobal\.com/gi, "info@vialongevita.com");
   out = out.replace(/demo-([a-z0-9-]+)/gi, "$1");
+  // Clean nav: /{lang}/trziste and /{lang}/salon (keep /vialongevita/protokoly).
+  out = out.replace(/\/(cs|en)\/vialongevita\/trziste/gi, "/$1/trziste");
+  out = out.replace(/\/(cs|en)\/vialongevita\/salon/gi, "/$1/salon");
   out = out.replace(/\/assets\/vialongevita\/lockup\.png/gi, "/assets/magazine/vialongevita-email-lockup.jpg");
   out = out.replace(/\/og-default\.png/gi, "/assets/vialongevita/og-default.png");
   out = out.replace(/\/assets\/vialongevita\/og-default\.png/gi, "/assets/vialongevita/og-default.png");
@@ -3559,30 +3562,149 @@ function isLegalPath(pathname) {
   return path === "/cs/privacy" || path === "/en/privacy" || path === "/cs/terms" || path === "/en/terms";
 }
 
+/** Registered office from lib/config/legal-entity.ts (ARES IČO 06024963). */
+const VLV_LEGAL_SEAT = "Třešňová 1046, Poruba, 73514 Orlová, Česká republika";
+const VLV_LEGAL_FIRM = "Al Synaptica Research Institute s.r.o.";
+const VLV_LEGAL_ICO = "06024963";
+const VLV_PRO_PRICE_CS = "14 dní za 49 Kč, pak 1 490 Kč za rok nebo 249 Kč za měsíc";
+const VLV_PRO_PRICE_EN = "14 days for 49 CZK, then 1,490 CZK per year or 249 CZK per month";
+
 /** Legal pages are server HTML. Next hydration on this host replaces them with "Application error". */
-function calmLegalHtml(html) {
-  // Registered office from lib/config/legal-entity.ts (ARES IČO 06024963).
-  const SEAT = "Třešňová 1046, Poruba, 73514 Orlová, Česká republika";
+function calmLegalHtml(html, locale = "cs") {
+  const SEAT = VLV_LEGAL_SEAT;
+  const cs = locale !== "en";
   let out = String(html || "")
     .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, "")
     .replace(/<link\b[^>]*\bas=["']script["'][^>]*>/gi, "");
-  // Fix mojibake / placeholder street; firma+IČO stay (allowed only on terms/privacy).
+  // Fix mojibake / literal ? corruption; firma+IČO stay (allowed only on terms/privacy).
   out = out.replace(/T\?\?e\?\?\?\?ov\?\?/g, "Třešňová");
   out = out.replace(/TÅ™eÅ¡ÅˆovÃ¡/g, "Třešňová");
   out = out.replace(/TÅeÅ¡ÅovÃ¡/g, "Třešňová");
+  out = out.replace(/Orlov\?\?/g, "Orlová");
+  out = out.replace(/\?\?esk\?\?\s*republika/gi, "Česká republika");
+  out = out.replace(/Ceska republika/gi, "Česká republika");
+  out = out.replace(/Orlova(?![áa])/g, "Orlová");
+  // Full seat line when MagAZINE garbled part of it (Třešňová kept, Orlová/ČR broken).
+  out = out.replace(
+    /Třešňová\s*1046[^<]{0,80}(?:Orlov\?\?|Orlová|\?\?)[^<]{0,60}(?:republika|republika)/gi,
+    SEAT
+  );
   out = out.replace(/MedScope\s*Academy/gi, "ViaLongeVita");
   out = out.replace(/MedScopeGlobal/gi, "ViaLongeVita");
   out = out.replace(/MedScope\s*Global/gi, "ViaLongeVita");
   out = out.replace(/medscopeglobal\.com/gi, "vialongevita.com");
   out = out.replace(/info@medscopeglobal\.com/gi, "info@vialongevita.com");
-  // If seat was stripped/garbled, restore a clean Czech line once.
-  if (!/Třešňová\s*1046/.test(out) && /sídlo|adresa provozovatele|registered office|provozovatel/i.test(out)) {
+  // Drop Premium/VIP wording — live offer is PRO only.
+  out = out.replace(/Premium a VIP předplatné/gi, "ViaLongeVita PRO");
+  out = out.replace(/Premium and VIP subscriptions?/gi, "ViaLongeVita PRO");
+  out = out.replace(/Premium(?:\s+a\s+VIP|\s+and\s+VIP)?/gi, "ViaLongeVita PRO");
+  out = out.replace(
+    /se účtuje měsíčně nebo ročně dle zvoleného tarifu[^.<]*/gi,
+    `se účtuje takto: ${VLV_PRO_PRICE_CS}`
+  );
+  out = out.replace(
+    /(?:are|is) billed monthly or yearly[^.<]*/gi,
+    `is billed as follows: ${VLV_PRO_PRICE_EN}`
+  );
+  if (cs && /předplatné|tarif|platb/i.test(out) && !/14 dní za 49 Kč/.test(out)) {
     out = out.replace(
-      /(adresa provozovatele|sídlo|registered office)([^<]{0,40})/i,
-      `$1: ${SEAT}`
+      /(ViaLongeVita PRO)([^<]{0,120})/i,
+      `$1: ${VLV_PRO_PRICE_CS}.$2`
     );
   }
+  if (!cs && /subscription|billing|plan/i.test(out) && !/14 days for 49 CZK/.test(out)) {
+    out = out.replace(
+      /(ViaLongeVita PRO)([^<]{0,120})/i,
+      `$1: ${VLV_PRO_PRICE_EN}.$2`
+    );
+  }
+  // Always ensure one clean seat line on legal pages.
+  if (/Orlov\?\?|\?\?esk\?\?/.test(out)) {
+    out = out.replace(/Třešňová\s*1046[^<]{0,120}/g, SEAT);
+  }
+  if (!/Třešňová\s*1046,\s*Poruba,\s*73514\s*Orlová/.test(out)) {
+    if (/sídlo|adresa provozovatele|registered office|provozovatel/i.test(out)) {
+      out = out.replace(
+        /(adresa provozovatele|sídlo|registered office)([^<]{0,80})/i,
+        `$1: ${SEAT}`
+      );
+    }
+    // Terms often name the company without a street — append seat once after IČO.
+    if (!/Třešňová\s*1046/.test(out) && /06024963/.test(out)) {
+      out = out.replace(
+        /(IČO\s*06024963)/i,
+        `$1. ${cs ? "Sídlo" : "Registered office"}: ${SEAT}`
+      );
+    }
+  }
   return out;
+}
+
+/** Native privacy/terms — never depend on MagAZINE cold start (legal-down flake). */
+function nativeLegalPage(locale, kind) {
+  const cs = locale !== "en";
+  const lang = cs ? "cs" : "en";
+  const isPrivacy = kind === "privacy";
+  const title = isPrivacy
+    ? cs
+      ? "Ochrana soukromí"
+      : "Privacy"
+    : cs
+      ? "Obchodní podmínky"
+      : "Terms";
+  const seat = VLV_LEGAL_SEAT;
+  const firm = VLV_LEGAL_FIRM;
+  const ico = VLV_LEGAL_ICO;
+  const pro = cs ? VLV_PRO_PRICE_CS : VLV_PRO_PRICE_EN;
+  const body = isPrivacy
+    ? cs
+      ? `<main style="max-width:42rem;margin:auto;padding:2.25rem 1.25rem 3rem">
+<p class="vlv-kicker" style="margin:0 0 .4rem;font:.72rem/1.2 system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#8a6a2f">ViaLongeVita</p>
+<h1 style="margin:0 0 1rem;font:600 clamp(1.6rem,4vw,2.1rem)/1.2 Georgia,serif">${title}</h1>
+<p>Provozovatel služby ViaLongeVita na doméně vialongevita.com je <strong>${firm}</strong>, IČO ${ico}.</p>
+<p><strong>Sídlo:</strong> ${seat}</p>
+<p>Kontakt: <a href="mailto:info@vialongevita.com">info@vialongevita.com</a></p>
+<p>Zpracováváme údaje potřebné pro účet, předplatné ViaLongeVita PRO, podporu a provoz webu. Údaje nepředáváme třetím stranám k jejich marketingu. Platby probíhají přes Stripe.</p>
+<p>Máte právo na přístup, opravu a výmaz dle GDPR. Pište na výše uvedený e-mail.</p>
+<p><a href="/cs/terms">Obchodní podmínky</a> · <a href="/cs">Magazín</a></p>
+</main>`
+      : `<main style="max-width:42rem;margin:auto;padding:2.25rem 1.25rem 3rem">
+<p class="vlv-kicker" style="margin:0 0 .4rem;font:.72rem/1.2 system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#8a6a2f">ViaLongeVita</p>
+<h1 style="margin:0 0 1rem;font:600 clamp(1.6rem,4vw,2.1rem)/1.2 Georgia,serif">${title}</h1>
+<p>The operator of ViaLongeVita on vialongevita.com is <strong>${firm}</strong>, Company ID (IČO) ${ico}.</p>
+<p><strong>Registered office:</strong> ${seat}</p>
+<p>Contact: <a href="mailto:info@vialongevita.com">info@vialongevita.com</a></p>
+<p>We process data needed for accounts, ViaLongeVita PRO subscriptions, support, and running the site. We do not sell data for third-party marketing. Payments run through Stripe.</p>
+<p>You may request access, correction, or deletion under GDPR at the e-mail above.</p>
+<p><a href="/en/terms">Terms</a> · <a href="/en">Magazine</a></p>
+</main>`
+    : cs
+      ? `<main style="max-width:42rem;margin:auto;padding:2.25rem 1.25rem 3rem">
+<p class="vlv-kicker" style="margin:0 0 .4rem;font:.72rem/1.2 system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#8a6a2f">ViaLongeVita</p>
+<h1 style="margin:0 0 1rem;font:600 clamp(1.6rem,4vw,2.1rem)/1.2 Georgia,serif">${title}</h1>
+<p>Tyto podmínky upravují vztah mezi provozovatelem <strong>${firm}</strong>, IČO ${ico}, a uživatelem služby ViaLongeVita na vialongevita.com.</p>
+<p><strong>Sídlo:</strong> ${seat}</p>
+<p>Kontakt: <a href="mailto:info@vialongevita.com">info@vialongevita.com</a></p>
+<h2 style="font:600 1.15rem/1.3 Georgia,serif;margin:1.5rem 0 .6rem">Předplatné a platby</h2>
+<p>ViaLongeVita PRO: ${pro}. Magazín zůstává zdarma. Platba probíhá přes Stripe. Předplatné lze zrušit v zákaznickém portálu.</p>
+<h2 style="font:600 1.15rem/1.3 Georgia,serif;margin:1.5rem 0 .6rem">Obsah</h2>
+<p>Texty a nástroje jsou vzdělávací a nenahrazují vyšetření lékařem.</p>
+<p><a href="/cs/privacy">Ochrana soukromí</a> · <a href="/cs/predplatne">Předplatné</a> · <a href="/cs">Magazín</a></p>
+</main>`
+      : `<main style="max-width:42rem;margin:auto;padding:2.25rem 1.25rem 3rem">
+<p class="vlv-kicker" style="margin:0 0 .4rem;font:.72rem/1.2 system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#8a6a2f">ViaLongeVita</p>
+<h1 style="margin:0 0 1rem;font:600 clamp(1.6rem,4vw,2.1rem)/1.2 Georgia,serif">${title}</h1>
+<p>These terms govern the relationship between the operator <strong>${firm}</strong>, Company ID (IČO) ${ico}, and users of ViaLongeVita on vialongevita.com.</p>
+<p><strong>Registered office:</strong> ${seat}</p>
+<p>Contact: <a href="mailto:info@vialongevita.com">info@vialongevita.com</a></p>
+<h2 style="font:600 1.15rem/1.3 Georgia,serif;margin:1.5rem 0 .6rem">Subscription and payments</h2>
+<p>ViaLongeVita PRO: ${pro}. The magazine stays free. Payment runs through Stripe. Cancel in the customer portal.</p>
+<h2 style="font:600 1.15rem/1.3 Georgia,serif;margin:1.5rem 0 .6rem">Content</h2>
+<p>Texts and tools are educational and do not replace a clinical visit.</p>
+<p><a href="/en/privacy">Privacy</a> · <a href="/en/predplatne">Subscribe</a> · <a href="/en">Magazine</a></p>
+</main>`;
+  const html = `<!doctype html><html lang="${lang}" data-site="vialongevita"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>${title} | ViaLongeVita</title><style>body{margin:0;background:#f6f1e7;color:#1c140c;font:18px/1.55 Georgia,"Times New Roman",serif}a{color:#8a6a2f}</style></head><body>${vlvChromeHeader(lang)}${body}${vlvChromeFooter(lang)}</body></html>`;
+  return htmlResponse(html, { "x-vlv-legal": isPrivacy ? "privacy" : "terms", "x-vlv-gate": "legal-native" }, { cacheable: true });
 }
 
 function subscribeFaqHtml(locale) {
@@ -3921,7 +4043,8 @@ async function gatePage(request, env, ctx) {
   const upstream = await fromMagazine(request, env, article ? (access.open ? "open" : "lock") : null, legal ? 6000 : 1200);
   const type = upstream ? upstream.headers.get("content-type") || "" : "";
   if (!upstream || !upstream.ok || !type.includes("text/html")) {
-    if (legal) return legalDownPage(locale);
+    // MagAZINE timeout/1101 used to return legal-down ("Stránku se teď nepodařilo otevřít").
+    if (legal) return nativeLegalPage(locale, path.includes("privacy") ? "privacy" : "terms");
     // MagAZINE 1101/500 or missing binding — never forward CF error pages for HTML routes.
     if (isVlvHomePath(path)) {
       const home = await serveVlvHomeShell(request, env, locale);
@@ -3976,7 +4099,7 @@ async function gatePage(request, env, ctx) {
     const homePath = isVlvHomePath(path);
     // Always strip MSG host/footer chrome on every gated magazine shell (home, legal, etc.).
     const rewritten = legal
-      ? calmLegalHtml(fixVlvArticleChrome(honestCopy(html), locale))
+      ? calmLegalHtml(fixVlvArticleChrome(honestCopy(html), locale), locale)
       : fixVlvArticleChrome(honestCopy(html), locale);
     // Home must never be CDN-cached: MSG catch-all can poison query-string URLs.
     if (homePath) {
@@ -5088,6 +5211,14 @@ Sitemap: https://vialongevita.com/sitemap.xml
       const about = aboutPage(locale);
       if (request.method === "HEAD") return new Response(null, { status: 200, headers: about.headers });
       return about;
+    }
+
+    // Privacy/terms — native first so MagAZINE cold starts never show legal-down.
+    if ((request.method === "GET" || request.method === "HEAD") && isLegalPath(path)) {
+      const locale = path.startsWith("/en") ? "en" : "cs";
+      const legal = nativeLegalPage(locale, path.includes("privacy") ? "privacy" : "terms");
+      if (request.method === "HEAD") return new Response(null, { status: 200, headers: legal.headers });
+      return legal;
     }
 
     // 301: /{lang}/vialongevita → /{lang}; /{lang}/vialongevita/<rest> → /{lang}/<rest>

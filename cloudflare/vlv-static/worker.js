@@ -44,7 +44,7 @@ function vlvHeader(lang, env) {
       ? [
           ["Magazine", `${origin}/en/vialongevita`],
           ["Home exercise & protocols", `${origin}/en/vialongevita/protokoly`],
-          ["Quizzes", `${origin}/en/vialongevita/salon`],
+          ["Quizzes", `${origin}/en/salon`],
           ["Market", `${origin}/en/partners`],
           ["Advertise", `${origin}/en/inzerce`],
           ["Subscribe", `${origin}/en/predplatne`],
@@ -54,7 +54,7 @@ function vlvHeader(lang, env) {
       : [
           ["Magazín", `${origin}/cs/vialongevita`],
           ["Domácí cvičení a protokoly", `${origin}/cs/vialongevita/protokoly`],
-          ["Kvízy", `${origin}/cs/vialongevita/salon`],
+          ["Kvízy", `${origin}/cs/salon`],
           ["Tržiště", `${origin}/cs/partneri`],
           ["Inzerce", `${origin}/cs/inzerce`],
           ["Předplatné", `${origin}/cs/predplatne`],
