@@ -4,7 +4,7 @@
  */
 
 const WATCHED = new Set([
-  "klara.dvorakova@institut.vialongevita.com",
+  "klara.dvorakova@redakce.vialongevita.com",
   "klara.dvorakova@vialongevita.com",
   "info@vialongevita.com",
 ]);

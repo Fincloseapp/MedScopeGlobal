@@ -3,7 +3,7 @@
  * Pure functions — safe to import from Node tests and from the Worker.
  */
 
-export const OUTREACH_DOMAIN = "institut" + "." + "vialongevita.com";
+export const OUTREACH_DOMAIN = "redakce" + "." + "vialongevita.com";
 export const SENDER_EMAIL = "klara.dvorakova@" + OUTREACH_DOMAIN;
 export const VLV_FROM = `Klára Dvořáková <${SENDER_EMAIL}>`;
 export const VLV_REPLY_TO = SENDER_EMAIL;
