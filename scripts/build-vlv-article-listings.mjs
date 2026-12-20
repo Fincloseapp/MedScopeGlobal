@@ -107,7 +107,7 @@ function buildPage(locale, items) {
   const lang = cs ? "cs" : "en";
   const home = `/${lang}/vialongevita`;
   const title = cs ? "Články | ViaLongeVita" : "Articles | ViaLongeVita";
-  const h1 = cs ? "Články čísla" : "Issue articles";
+  const h1 = cs ? "Články a odborné protokoly" : "Issue articles";
   const lead = cs
     ? "Vybrané texty z aktuálního čísla ViaLongeVita. Otevřete článek — úvod je volný, celé texty odemyká předplatné."
     : "Selected pieces from the current ViaLongeVita issue. Open an article — the lead is free; full text opens with a subscription.";
