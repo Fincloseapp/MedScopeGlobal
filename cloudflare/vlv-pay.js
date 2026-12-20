@@ -10,7 +10,7 @@ import {
   VLV_PROTO_NAV_CS,
   VLV_PROTO_NAV_EN,
 } from "./vlv-brand.js";
-import { apiNotFoundResponse, localeFromPath, vlvNotFoundResponse } from "./vlv-not-found.js";
+import { apiNotFoundResponse, localeFromPath, looksLikeLegacyNotFound, vlvNotFoundResponse } from "./vlv-not-found.js";
 import { talirDemoHtml as buildTalirDemo } from "./vlv-plan-box.js";
 import { handleCalculatePlate } from "./vlv-plate-api.js";
 import { handleB2bLead, handleB2bLeadApi, isTrzistePath } from "./vlv-b2b.js";
@@ -3628,6 +3628,28 @@ async function fromMagazine(request, env, accessMode, timeoutMs = 1200) {
   }
 }
 
+/** Forward unmatched /api/* to the magazine worker, including POST bodies. */
+async function fromMagazineApi(request, env) {
+  if (!env.MAGAZINE) return null;
+  try {
+    return await env.MAGAZINE.fetch(request);
+  } catch {
+    return null;
+  }
+}
+
+async function magazineApiOrNotFound(request, env) {
+  const upstream = await fromMagazineApi(request, env);
+  if (!upstream) return apiNotFoundResponse();
+  if (upstream.status === 404) return apiNotFoundResponse();
+  const type = upstream.headers.get("content-type") || "";
+  if (/text\/html/i.test(type)) {
+    const html = await upstream.clone().text();
+    if (looksLikeLegacyNotFound(html)) return apiNotFoundResponse();
+  }
+  return upstream;
+}
+
 function isLegalPath(pathname) {
   const path = String(pathname || "").replace(/\/$/, "") || "/";
   return path === "/cs/privacy" || path === "/en/privacy" || path === "/cs/terms" || path === "/en/terms";
@@ -5383,7 +5405,7 @@ Sitemap: https://vialongevita.com/sitemap.xml
       }
     }
     if (path.startsWith("/api/")) {
-      return apiNotFoundResponse();
+      return magazineApiOrNotFound(request, env);
     }
     // Unmatched paths must not fall through to the legacy magazine 404 HTML.
     if (!(path === "/cs" || path.startsWith("/cs/") || path === "/en" || path.startsWith("/en/"))) {
