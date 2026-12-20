@@ -10,7 +10,7 @@ INSERT OR IGNORE INTO projects (
   'vialongevita.com',
   'Klára Dvořáková <klara.dvorakova@vialongevita.com>',
   'Klára Dvořáková <klara.dvorakova@vialongevita.com>',
-  'Spisovná čeština. První dopis je prostý text o třech odstavcích, asi 100 až 130 slov, bez cen, bez obrázků a bez odkazů https://. Do vět nepatří s.r.o. ani a.s. Druhý dopis po kladné odpovědi nabízí užitek podle segmentu. Cenové kotvy jdou až ve třetím dopise. Odesílatel i Reply-To: Klára Dvořáková <klara.dvorakova@vialongevita.com>.',
+  'Spisovná čeština. První dopis je prostý text o třech odstavcích, asi 100 až 130 slov, bez cen, bez obrázků a bez odkazů https://. První zmínka magazínu je „V odborně-edukačním magazínu ViaLongeVita“. Do vět nepatří s.r.o. ani a.s. Klinika mluví o preventivních prohlídkách a metabolickém riziku. Firma mluví o únavě týmu, zdravotních výhodách a pilotu Štíhlý talíř. Úřad a pojišťovna mluví o zdravotní gramotnosti a prevenci pádů u seniorů od 65 let. Druhý dopis po kladné odpovědi nabízí užitek podle segmentu. Cenové kotvy jdou až ve třetím dopise. Odesílatel i Reply-To: Klára Dvořáková <klara.dvorakova@vialongevita.com>.',
   '[{"id":"zakladni","name":"Základní spolupráce","anchor":"orientační kotva 49 000 Kč / čtvrtletí — upravte před odesláním"},{"id":"garant","name":"Exkluzivní garant rubriky / Firemní licence PRO — doporučená","anchor":"orientační kotva 120 000 Kč / čtvrtletí — upravte před odesláním"},{"id":"generalni","name":"Generální partner ekosystému","anchor":"orientační kotva 280 000 Kč / čtvrtletí — upravte před odesláním"}]',
   25,
   '2026-12-18'
