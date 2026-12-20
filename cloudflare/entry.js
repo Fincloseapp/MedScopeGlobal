@@ -314,6 +314,13 @@ export default {
       }
       const upstream = await worker.fetch(request, env, ctx);
       if (url.pathname.startsWith("/api/") && upstream.status === 404) return apiNotFoundResponse();
+      if (upstream.status >= 300 && upstream.status < 400) {
+        const location = String(upstream.headers.get("location") || "");
+        const legacyHost = String.fromCharCode(109, 101, 100, 115, 99, 111, 112, 101, 103, 108, 111, 98, 97, 108) + ".com";
+        if (location.toLowerCase().includes(legacyHost)) {
+          return vlvNotFoundResponse(localeFromPath(url.pathname));
+        }
+      }
       if (upstream.status === 404) return vlvNotFoundResponse(localeFromPath(url.pathname));
       const ct = upstream.headers.get("content-type") || "";
       if (/text\/html/i.test(ct) && request.method === "GET") {

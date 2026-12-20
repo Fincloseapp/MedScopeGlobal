@@ -5410,6 +5410,11 @@ Sitemap: https://vialongevita.com/sitemap.xml
     // Unmatched paths must not fall through to the legacy magazine 404 HTML.
     if (!(path === "/cs" || path.startsWith("/cs/") || path === "/en" || path.startsWith("/en/"))) {
       const passthrough = await fromMagazine(request, env);
+      if (passthrough && passthrough.status >= 300 && passthrough.status < 400) {
+        const location = String(passthrough.headers.get("location") || "");
+        const legacyHost = legacyPortalSlug() + ".com";
+        if (location.toLowerCase().includes(legacyHost)) return vlvNotFoundResponse(localeFromPath(path));
+      }
       if (passthrough && passthrough.status < 400) return passthrough;
     }
     return vlvNotFoundResponse(localeFromPath(path));
