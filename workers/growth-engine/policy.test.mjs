@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import {
+  OUTREACH_DOMAIN,
+  SENDER_EMAIL,
   VLV_FROM,
   VLV_LOGO_URL,
   VLV_REPLY_TO,
@@ -9,6 +11,7 @@ import {
   assertPresendInquiry,
   assertPlainEmail,
   inSendWindow,
+  sanitizeEmail,
   inquiryDraft,
   inquiryWordCount,
   offerDraft,
@@ -22,13 +25,18 @@ import { mapAresSubject, normalizeIco, suggestSegment } from "./src/ares.mjs";
 import { videoScenarioText } from "./src/video.mjs";
 import { extractPlainText, isWatchedMailbox, mailboxOf } from "./src/inbound.mjs";
 
+assert.equal(OUTREACH_DOMAIN, "redakce.vialongevita.com");
+assert.equal(SENDER_EMAIL, "klara.dvorakova@redakce.vialongevita.com");
 const from = parseFromHeader(VLV_FROM);
-assert.equal(from.email, "klara.dvorakova@vialongevita.com");
+assert.equal(from.email, "klara.dvorakova@redakce.vialongevita.com");
 assert.equal(from.name, "Klára Dvořáková");
-assert.equal(parseFromHeader(VLV_REPLY_TO).email, "klara.dvorakova@vialongevita.com");
+assert.equal(parseFromHeader(VLV_REPLY_TO).email, "klara.dvorakova@redakce.vialongevita.com");
+assert.equal(VLV_REPLY_TO, SENDER_EMAIL);
 const brokenHost = ["https", "://vialongevita.com"].join("");
-assert.throws(() => parseFromHeader(`Redakce <redakce@${brokenHost}>`));
-assert.throws(() => assertPlainEmail(`redakce@${brokenHost}`));
+assert.equal(sanitizeEmail(`redakce@${brokenHost}`), "redakce@vialongevita.com");
+assert.equal(sanitizeEmail("redakce @ vialongevita.com"), "redakce@vialongevita.com");
+assert.equal(parseFromHeader(`Redakce <redakce@${brokenHost}>`).email, "redakce@vialongevita.com");
+assert.throws(() => sanitizeEmail("neni-email"));
 assert.equal(spokenOrg("ZEG Medical s.r.o."), "ZEG Medical");
 assert.equal(spokenOrg("Škoda Auto a.s."), "Škoda Auto");
 
@@ -37,11 +45,15 @@ assert.equal(inSendWindow(winterSend), true);
 const winterEarly = new Date("2026-12-21T07:00:00Z");
 assert.equal(inSendWindow(winterEarly), false);
 const friday = new Date("2026-12-18T09:00:00Z");
-assert.equal(inSendWindow(friday), false);
+assert.equal(inSendWindow(friday), true);
+const saturday = new Date("2026-12-19T09:00:00Z");
+assert.equal(inSendWindow(saturday), false);
+const fridayEarly = new Date("2026-12-18T07:00:00Z");
+assert.equal(inSendWindow(fridayEarly), false);
 
-assert.equal(warmupCap("2026-12-18", new Date("2026-12-20T10:00:00Z"), 25), 5);
-assert.equal(warmupCap("2026-12-18", new Date("2026-12-28T10:00:00Z"), 25), 10);
-assert.equal(warmupCap("2026-12-18", new Date("2027-01-05T10:00:00Z"), 25), 15);
+assert.equal(warmupCap("2026-12-18", new Date("2026-12-20T10:00:00Z"), 25), 6);
+assert.equal(warmupCap("2026-12-18", new Date("2026-12-28T10:00:00Z"), 25), 12);
+assert.equal(warmupCap("2026-12-18", new Date("2027-01-05T10:00:00Z"), 25), 18);
 assert.equal(warmupCap("2026-12-18", new Date("2027-01-20T10:00:00Z"), 25), 25);
 assert.equal(warmupCap("2026-12-18", new Date("2027-01-20T10:00:00Z"), 8), 8);
 assert.equal(warmupCap("2026-12-30", new Date("2026-12-18T10:00:00Z"), 25), 0);
@@ -54,7 +66,8 @@ function assertFirstEmail(draft) {
   assert.match(draft.body_text, /S přáním klidného dne/);
   assert.match(draft.body_text, /V odborně-edukačním magazínu ViaLongeVita/);
   assert.match(draft.body_text, /na tuto adresu, nebo na koho ve vašem týmu se máme obrátit/);
-  assert.doesNotMatch(draft.body_text, /https:\/\//);
+  assert.doesNotMatch(draft.body_text, /https?:\/\//);
+  assert.match(draft.body_text, /klara\.dvorakova@redakce\.vialongevita\.com/);
   assert.doesNotMatch(draft.body_text, /Jmenuji se Klára Dvořáková|píšu z redakce/);
   assert.doesNotMatch(draft.body_text, /Zařadili jsme vás do užšího výběru|První dopis neobsahuje ceny/);
   assert.doesNotMatch(draft.body_text, /které může přijmout krátké představení spolupráce|řeší edukaci a prevenci/);
@@ -146,7 +159,8 @@ assert.match(video, /Reels/);
 assert.match(video, /15 s/);
 assert.doesNotMatch(video, /MedScopeGlobal|medscopeglobal/);
 
-assert.equal(mailboxOf("Klára <klara.dvorakova@vialongevita.com>"), "klara.dvorakova@vialongevita.com");
+assert.equal(mailboxOf("Klára <klara.dvorakova@redakce.vialongevita.com>"), "klara.dvorakova@redakce.vialongevita.com");
+assert.equal(isWatchedMailbox("klara.dvorakova@redakce.vialongevita.com"), true);
 assert.equal(isWatchedMailbox("info@vialongevita.com"), true);
 assert.equal(isWatchedMailbox("social@vialongevita.com"), false);
 assert.match(extractPlainText("From: a@b.c\n\nDobrý den, děkujeme."), /Dobrý den/);

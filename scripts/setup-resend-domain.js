@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * Register vialongevita.com in Resend and upsert SPF, DKIM, and DMARC
- * into the Cloudflare zone. Idempotent. Reads secrets from the environment.
+ * Register redakce.vialongevita.com in Resend and upsert SPF, DKIM, DMARC,
+ * and reply MX into the Cloudflare zone. Idempotent. Reads secrets from the environment.
  *
  *   RESEND_API_KEY
  *   CLOUDFLARE_API_TOKEN
@@ -12,7 +12,8 @@
  */
 "use strict";
 
-const DOMAIN = "vialongevita.com";
+const DOMAIN = "redakce" + "." + "vialongevita.com";
+const ZONE_DOMAIN = "vialongevita.com";
 const DRY = process.argv.includes("--dry-run");
 
 function need(name) {
@@ -34,11 +35,13 @@ async function main() {
   const domain = await ensureResendDomain(resendKey);
   const records = recordsFromResend(domain);
   records.push(dmarcRecord(records));
+  records.push(...(await replyMxRecords(cfToken, zoneId, records)));
   for (const record of records) {
     if (!record) continue;
     await upsertCloudflare(cfToken, zoneId, record);
   }
-  console.log(`setup-resend-domain: ${DRY ? "dry-run" : "applied"} ${records.filter(Boolean).length} records for ${DOMAIN}.`);
+  const verified = domain.status || domain.data?.status || "unknown";
+  console.log(`setup-resend-domain: ${DRY ? "dry-run" : "applied"} ${records.filter(Boolean).length} records for ${DOMAIN}. Resend status: ${verified}.`);
 }
 
 async function ensureResendDomain(key) {
@@ -79,7 +82,7 @@ function dmarcRecord(existing) {
   return {
     type: "TXT",
     name: `_dmarc.${DOMAIN}`,
-    content: `v=DMARC1; p=none; rua=mailto:info@${DOMAIN}`,
+    content: `v=DMARC1; p=none; rua=mailto:info@${ZONE_DOMAIN}`,
     purpose: "DMARC",
   };
 }
@@ -128,10 +131,25 @@ function mergeSpf(current, incoming) {
   return `v=spf1 ${mechanisms} ${all}`.replace(/\s+/g, " ").trim();
 }
 
+async function replyMxRecords(token, zoneId, existing) {
+  const hasMx = existing.some((row) => row && row.type === "MX" && normalizeName(row.name) === DOMAIN);
+  if (hasMx) return [];
+  const listed = await cloudflare(token, "GET", `/zones/${zoneId}/dns_records?type=MX&name=${ZONE_DOMAIN}`);
+  return (listed.result || [])
+    .filter((row) => row.type === "MX" && /mx\.cloudflare\.net$/i.test(String(row.content || "").replace(/\.$/, "")))
+    .map((row) => ({
+      type: "MX",
+      name: DOMAIN,
+      content: String(row.content || "").replace(/\.$/, ""),
+      priority: row.priority,
+      purpose: "Email Routing reply MX",
+    }));
+}
+
 function normalizeName(name) {
   const clean = String(name || "").trim().replace(/\.$/, "");
   if (clean === "@" || clean === "") return DOMAIN;
-  if (clean.endsWith(DOMAIN)) return clean;
+  if (clean.endsWith(ZONE_DOMAIN)) return clean;
   return `${clean}.${DOMAIN}`;
 }
 

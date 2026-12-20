@@ -3,16 +3,18 @@
  * Pure functions — safe to import from Node tests and from the Worker.
  */
 
-export const VLV_FROM = "Klára Dvořáková <klara.dvorakova@vialongevita.com>";
-export const VLV_REPLY_TO = "Klára Dvořáková <klara.dvorakova@vialongevita.com>";
-export const VLV_MAILBOX = "klara.dvorakova@vialongevita.com";
+export const OUTREACH_DOMAIN = "redakce" + "." + "vialongevita.com";
+export const SENDER_EMAIL = "klara.dvorakova@" + OUTREACH_DOMAIN;
+export const VLV_FROM = `Klára Dvořáková <${SENDER_EMAIL}>`;
+export const VLV_REPLY_TO = SENDER_EMAIL;
+export const VLV_MAILBOX = SENDER_EMAIL;
 export const VLV_LOGO_URL = "https://vialongevita.com/assets/vialongevita/logo-email.png";
 export const VLV_SITE_URL = "https://vialongevita.com";
 export const VLV_SIGNATURE = `S přáním klidného dne,
 
 Klára Dvořáková
 Koordinátorka redakce · ViaLongeVita
-E-mail: klara.dvorakova@vialongevita.com
+E-mail: ${SENDER_EMAIL}
 Oficiální kontakt redakce: info@vialongevita.com
 Web: vialongevita.com`;
 
@@ -24,27 +26,31 @@ const BANNED_PHRASE = /které může přijmout krátké představení spoluprác
 export const MAGAZINE_FIRST_MENTION = "V odborně-edukačním magazínu ViaLongeVita";
 const GLUED_SENTENCE = /[.!?][A-ZÁČĎÉĚÍŇÓŘŠŤÚŮÝŽa-záčďéěíňóřšťúůýž]/;
 
-export function assertPlainEmail(raw) {
-  const email = String(raw || "").trim();
-  if (/https?:/i.test(email) || email.includes("/") || /\s/.test(email)) {
+export function sanitizeEmail(email) {
+  const cleaned = String(email || "")
+    .replace(/https?:\/\//gi, "")
+    .replace(/[\s/]/g, "");
+  if (!PLAIN_EMAIL.test(cleaned)) throw new Error("Neplatná e-mailová adresa.");
+  if (/https?:/i.test(cleaned) || cleaned.includes("/") || /\s/.test(cleaned)) {
     throw new Error("E-mailová adresa nesmí obsahovat https:// ani mezeru.");
   }
-  if (!PLAIN_EMAIL.test(email)) throw new Error("Neplatná e-mailová adresa.");
-  return email;
+  return cleaned;
 }
 
-/** Accept either a bare mailbox or `Jméno <mailbox>`. Reject any https:// inside. */
+export function assertPlainEmail(raw) {
+  return sanitizeEmail(raw);
+}
+
+/** Accept either a bare mailbox or `Jméno <mailbox>`. Strip https:// before storing. */
 export function parseFromHeader(raw) {
   const header = String(raw || "").trim();
-  if (/https?:/i.test(header)) {
-    throw new Error("Odesílatel nesmí obsahovat https://.");
-  }
   const wrapped = header.match(/^(.*)<([^>]+)>$/);
   if (!wrapped) {
-    return { name: "", email: assertPlainEmail(header), header };
+    const email = sanitizeEmail(header);
+    return { name: "", email, header: email };
   }
   const name = wrapped[1].trim().replace(/^"|"$/g, "");
-  const email = assertPlainEmail(wrapped[2]);
+  const email = sanitizeEmail(wrapped[2]);
   return { name, email, header: name ? `${name} <${email}>` : email };
 }
 
@@ -75,16 +81,16 @@ export function pragueDate(now) {
   return `${p.year}-${p.month}-${p.day}`;
 }
 
-/** Mon–Thu 08:45–11:15 Europe/Prague, inclusive. */
+/** Mon–Fri 08:30–11:30 Europe/Prague, inclusive. */
 export function inSendWindow(now) {
   const p = pragueParts(now);
-  if (!["Mon", "Tue", "Wed", "Thu"].includes(p.weekday)) return false;
+  if (!["Mon", "Tue", "Wed", "Thu", "Fri"].includes(p.weekday)) return false;
   const mins = Number(p.hour) * 60 + Number(p.minute);
-  return mins >= 8 * 60 + 45 && mins <= 11 * 60 + 15;
+  return mins >= 8 * 60 + 30 && mins <= 11 * 60 + 30;
 }
 
 /**
- * Week 1 = 5/day, week 2 = 10, week 3 = 15, week 4+ = 25.
+ * Week 1 = 6/day, week 2 = 12, week 3 = 18, week 4+ = 25.
  * Also capped by the project's daily_limit. Future start date sends nothing.
  */
 export function warmupCap(warmupStartDate, now, dailyLimit) {
@@ -97,12 +103,16 @@ export function warmupCap(warmupStartDate, now, dailyLimit) {
   const days = Math.floor((todayMs - startMs) / 86400000);
   const week = Math.floor(Math.max(0, days) / 7) + 1;
   let cap = 25;
-  if (week <= 1) cap = 5;
-  else if (week === 2) cap = 10;
-  else if (week === 3) cap = 15;
+  if (week <= 1) cap = 6;
+  else if (week === 2) cap = 12;
+  else if (week === 3) cap = 18;
   const limit = Number(dailyLimit);
   const hard = Number.isFinite(limit) && limit > 0 ? limit : 25;
   return Math.max(0, Math.min(cap, hard));
+}
+
+export function randomSendGapMs() {
+  return 15000 + Math.floor(Math.random() * 30000);
 }
 
 export const FIRST_CONTACT_QUESTION =
@@ -167,8 +177,8 @@ export function assertInquiryCopy(text) {
   if (/<\s*img\b|<html|tracking|pixel/i.test(body)) {
     throw new Error("První dopis je jen prostý text, bez obrázků a sledování.");
   }
-  if (/https?:\/\//i.test(body)) {
-    throw new Error("První dopis nesmí obsahovat odkaz https://.");
+  if (/https?:\/\//i.test(body) || /http:\/\//i.test(body)) {
+    throw new Error("První dopis nesmí obsahovat odkaz http:// ani https://.");
   }
   if (/Třešňová|Orlová|MedScopeGlobal|IČO|Al Synaptica/i.test(body)) {
     throw new Error("První dopis nesmí obsahovat adresu vydavatele, IČO ani MedScopeGlobal.");
@@ -252,7 +262,7 @@ export function htmlLetter(paragraphs) {
   const blocks = paragraphs
     .map((part) => `<p>${escapeHtml(part).replace(/\n/g, "<br>")}</p>`)
     .join("");
-  return `<div style="font:16px/1.5 Georgia,serif;color:#1b1b1b">${blocks}<p><img src="${VLV_LOGO_URL}" alt="ViaLongeVita" width="180" style="display:block;border:0"></p><p>S přáním klidného dne,<br>Klára Dvořáková<br>Koordinátorka redakce · ViaLongeVita<br>E-mail: klara.dvorakova@vialongevita.com<br>Oficiální kontakt redakce: info@vialongevita.com<br>Web: <a href="${VLV_SITE_URL}">https://vialongevita.com</a></p></div>`;
+  return `<div style="font:16px/1.5 Georgia,serif;color:#1b1b1b">${blocks}<p><img src="${VLV_LOGO_URL}" alt="ViaLongeVita" width="180" style="display:block;border:0"></p><p>S přáním klidného dne,<br>Klára Dvořáková<br>Koordinátorka redakce · ViaLongeVita<br>E-mail: ${SENDER_EMAIL}<br>Oficiální kontakt redakce: info@vialongevita.com<br>Web: <a href="${VLV_SITE_URL}">https://vialongevita.com</a></p></div>`;
 }
 
 function inquiryParagraphs(lead) {
