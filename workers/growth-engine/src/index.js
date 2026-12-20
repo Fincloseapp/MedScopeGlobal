@@ -23,6 +23,8 @@ export default {
     const url = new URL(request.url);
     const path = url.pathname.replace(/\/$/, "") || "/";
     try {
+      const pwa = await pwaAsset(request, env, path);
+      if (pwa) return withNoIndex(pwa, path);
       if (path === "/health") {
         return Response.json({ ok: true, service: "vialongevita-growth" });
       }
@@ -36,10 +38,10 @@ export default {
         return logout();
       }
       if (!(await authorized(request, env))) {
-        return loginPage(url);
+        return withNoIndex(loginPage(url, String(env.ADMIN_SECRET || "") ? "" : "Kokpit zůstává zamčený, dokud redakce nenastaví přístup."), path);
       }
       if (path === "/growth-cockpit" && request.method === "GET") {
-        return cockpit(env, url);
+        return withNoIndex(await cockpit(env, url), path);
       }
       if (path === "/growth-cockpit/projects" && request.method === "POST") {
         return createProject(request, env, url);
@@ -54,6 +56,9 @@ export default {
       }
       if (path === "/growth-cockpit/drafts/approve" && request.method === "POST") {
         return approveDraft(request, env, url);
+      }
+      if (path === "/growth-cockpit/drafts/reject" && request.method === "POST") {
+        return rejectDraft(request, env, url);
       }
       if (path === "/growth-cockpit/replies" && request.method === "POST") {
         return recordReply(request, env, url);
@@ -231,7 +236,7 @@ async function login(request, env) {
     status: 303,
     headers: {
       location: "/growth-cockpit",
-      "set-cookie": `growth_cockpit=${token}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=43200`,
+      "set-cookie": `growth_cockpit=${token}; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=2592000`,
     },
   });
 }
@@ -299,6 +304,13 @@ async function approveDraft(request, env, url) {
   const form = await request.formData();
   const projectId = formProject(url, form);
   const id = String(form.get("id") || "");
+  const kind = String(form.get("kind") || "email");
+  if (kind === "social") {
+    await env.DB.prepare(
+      "UPDATE social_drafts SET status = 'approved' WHERE id = ? AND project_id = ? AND status = 'draft'"
+    ).bind(id, projectId).run();
+    return redirect(url, projectId, "Příspěvek je schválený. Cron ho sám nepublikuje.");
+  }
   const now = new Date();
   const draft = await env.DB.prepare(
     `SELECT d.*, l.email AS lead_email, l.positive_reply_at
@@ -307,6 +319,7 @@ async function approveDraft(request, env, url) {
   ).bind(id, projectId).first();
   if (!draft) throw new Error("Koncept neexistuje.");
   if (draft.status === "sent") throw new Error("Dopis už odešel.");
+  if (draft.status === "rejected") throw new Error("Zamítnutý koncept nelze schválit.");
   if (Number(draft.step) === 2 && !draft.positive_reply_at) {
     throw new Error("Druhý dopis čeká na zaznamenanou kladnou odpověď.");
   }
@@ -320,6 +333,23 @@ async function approveDraft(request, env, url) {
     note = sent > 0 ? "Schváleno a odesláno." : "Schváleno. Dnešní strop nebo Resend teď odeslání zastavily — cron to zopakuje v okně.";
   }
   return redirect(url, projectId, note);
+}
+
+async function rejectDraft(request, env, url) {
+  const form = await request.formData();
+  const projectId = formProject(url, form);
+  const id = String(form.get("id") || "");
+  const kind = String(form.get("kind") || "email");
+  if (kind === "social") {
+    await env.DB.prepare(
+      "UPDATE social_drafts SET status = 'rejected' WHERE id = ? AND project_id = ? AND status != 'sent'"
+    ).bind(id, projectId).run();
+  } else {
+    await env.DB.prepare(
+      "UPDATE outbox_drafts SET status = 'rejected' WHERE id = ? AND project_id = ? AND status != 'sent'"
+    ).bind(id, projectId).run();
+  }
+  return redirect(url, projectId, "Koncept je zamítnutý.");
 }
 
 async function recordReply(request, env, url) {
@@ -380,6 +410,14 @@ async function cockpit(env, url) {
         "SELECT * FROM social_drafts WHERE project_id = ? ORDER BY created_at DESC LIMIT 40"
       ).bind(projectId).all()).results || []
     : [];
+  const sentOffers = drafts.filter((row) => Number(row.step) === 2 && row.status === "sent").length;
+  const waiting = drafts.filter((row) => row.status === "draft").length + social.filter((row) => row.status === "draft").length;
+  const socialReady = social.filter((row) => row.status === "draft" || row.status === "approved").length;
+  const talking = leads.filter((row) => row.positive_reply_at).length;
+  const tiers = project ? parseTiers(project.pricing_tiers_json) : [];
+  const anchor = String(tiers[0]?.anchor || "");
+  const anchorKc = Number((anchor.match(/(\d[\d\s]*)/) || [])[1]?.replace(/\s/g, "") || 0);
+  const pipelineKc = talking * (anchorKc || 0);
   const options = projects
     .map((row) => `<option value="${esc(row.id)}"${row.id === projectId ? " selected" : ""}>${esc(row.name)} · ${esc(row.domain)}</option>`)
     .join("");
@@ -391,6 +429,12 @@ async function cockpit(env, url) {
   return html(
     "Kokpit růstu",
     `${notice ? `<p class="note">${esc(notice)}</p>` : ""}
+<section class="kpis" aria-label="Souhrn">
+<article><p>Tržby v jednání (Kč)</p><strong>${pipelineKc.toLocaleString("cs-CZ")}</strong></article>
+<article><p>Počet odeslaných nabídek</p><strong>${sentOffers}</strong></article>
+<article><p>Čeká ke schválení</p><strong>${waiting}</strong></article>
+<article><p>Připravené příspěvky na sítě</p><strong>${socialReady}</strong></article>
+</section>
 <form method="get" action="/growth-cockpit" class="switch">
 <label>Projekt</label>
 <select name="project" onchange="this.form.submit()">${options}</select>
@@ -451,9 +495,9 @@ function draftCard(row, projectId) {
 <input name="subject" value="${esc(row.subject)}" ${locked ? "readonly" : ""}>
 <label>Text</label>
 <textarea name="body_text" rows="8" ${locked ? "readonly" : ""}>${esc(row.body_text)}</textarea>
-${locked ? "" : "<button type=\"submit\">Uložit úpravu</button>"}
+${locked ? "" : "<button type=\"submit\" class=\"btn-edit\">Upravit</button>"}
 </form>
-${locked ? "" : `<form method="post" action="/growth-cockpit/drafts/approve"><input type="hidden" name="project_id" value="${esc(projectId)}"><input type="hidden" name="id" value="${esc(row.id)}"><button type="submit">Schválit a odeslat</button></form>`}
+${locked ? "" : `<div class="actions"><form method="post" action="/growth-cockpit/drafts/approve"><input type="hidden" name="project_id" value="${esc(projectId)}"><input type="hidden" name="id" value="${esc(row.id)}"><button type="submit" class="btn-ok">Schválit a odeslat</button></form><form method="post" action="/growth-cockpit/drafts/reject"><input type="hidden" name="project_id" value="${esc(projectId)}"><input type="hidden" name="id" value="${esc(row.id)}"><input type="hidden" name="kind" value="email"><button type="submit" class="btn-no">Zamítnout</button></form></div>`}
 ${row.last_error ? `<p class="warn">${esc(row.last_error)}</p>` : ""}
 </article>`;
 }
@@ -467,8 +511,12 @@ function socialCard(row, projectId) {
 <input type="hidden" name="id" value="${esc(row.id)}">
 <input type="hidden" name="kind" value="social">
 <textarea name="body_text" rows="8">${esc(row.body_text)}</textarea>
-<button type="submit">Uložit úpravu</button>
+<button type="submit" class="btn-edit">Upravit</button>
 </form>
+<div class="actions">
+<form method="post" action="/growth-cockpit/drafts/approve"><input type="hidden" name="project_id" value="${esc(projectId)}"><input type="hidden" name="id" value="${esc(row.id)}"><input type="hidden" name="kind" value="social"><button type="submit" class="btn-ok">Schválit a odeslat</button></form>
+<form method="post" action="/growth-cockpit/drafts/reject"><input type="hidden" name="project_id" value="${esc(projectId)}"><input type="hidden" name="id" value="${esc(row.id)}"><input type="hidden" name="kind" value="social"><button type="submit" class="btn-no">Zamítnout</button></form>
+</div>
 </article>`;
 }
 
@@ -486,25 +534,77 @@ function loginPage(url, error) {
 }
 
 function html(title, body) {
-  return new Response(`<!doctype html><html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${esc(title)} | Růst ViaLongeVita</title>
+  return new Response(`<!doctype html><html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex, nofollow"><meta name="theme-color" content="#0B0F17"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="VLV Growth"><link rel="manifest" href="/growth-cockpit/manifest.webmanifest"><link rel="apple-touch-icon" href="/growth-cockpit/apple-touch-icon.png"><title>${esc(title)} | ViaLongeVita Growth</title>
 <style>
-body{margin:0;background:#f6f1e7;color:#1c140c;font:17px/1.5 Georgia,serif}
-main{max-width:52rem;margin:auto;padding:1.5rem 1rem 3rem}
-h1,h2{font-weight:600;line-height:1.25}
-.card{background:#fffdf8;border:1px solid rgba(28,20,12,.14);padding:1rem;margin:0 0 1rem}
+body{margin:0;background:#0B0F17;color:#f6f1e7;font:17px/1.5 system-ui,sans-serif}
+main{max-width:40rem;margin:auto;padding:1rem 1rem 5.5rem}
+h1,h2{font-weight:650;line-height:1.25}
+.card,.kpis article{background:#151b27;border:1px solid rgba(197,179,134,.28);padding:1rem;margin:0 0 1rem;border-radius:12px}
+.kpis{display:grid;grid-template-columns:1fr 1fr;gap:.7rem;margin:0 0 1rem}
+.kpis article{margin:0}
+.kpis p{margin:0 0 .35rem;color:#c5b386;font-size:.82rem}
+.kpis strong{font-size:1.45rem}
 label{display:block;margin:.7rem 0 .25rem;font:.85rem/1.3 system-ui,sans-serif}
-input,select,textarea,button{font:1rem/1.4 Georgia,serif;width:100%;box-sizing:border-box}
-input,select,textarea{padding:.55rem .65rem;border:1px solid #d9cbb6;background:#fff}
-button{width:auto;margin-top:.7rem;background:#1c140c;color:#fbf7ef;border:0;padding:.7rem 1rem;cursor:pointer}
-.switch select{max-width:28rem}
-.note{padding:.7rem .8rem;background:#eef5ea;border-left:3px solid #6f8f5c}
-.warn{color:#7a2e16}
-.muted{color:#5c4d3a;font:.9rem/1.45 system-ui,sans-serif}
-pre{white-space:pre-wrap;font:1rem/1.45 Georgia,serif;margin:.4rem 0 0}
+input,select,textarea,button{font:1rem/1.4 system-ui,sans-serif;width:100%;box-sizing:border-box}
+input,select,textarea{padding:.7rem .75rem;border:1px solid #3a4354;background:#0f141e;color:#f6f1e7;border-radius:10px}
+button{width:100%;margin-top:.7rem;background:#c5b386;color:#0B0F17;border:0;padding:1rem 1rem;cursor:pointer;border-radius:12px;font-weight:700;min-height:52px}
+.actions{display:grid;gap:.6rem;margin-top:.4rem}
+.btn-ok{background:#c5b386}
+.btn-edit{background:#2a3344;color:#f6f1e7}
+.btn-no{background:#5a2430;color:#f6f1e7}
+.switch select{max-width:100%}
+.note{padding:.7rem .8rem;background:#1c2a22;border-left:3px solid #6f8f5c}
+.warn{color:#f0b4a4}
+.muted{color:#b7c0ce;font:.9rem/1.45 system-ui,sans-serif}
+pre{white-space:pre-wrap;font:1rem/1.45 system-ui,sans-serif;margin:.4rem 0 0}
 .check{font:.95rem/1.4 system-ui,sans-serif}
-</style></head><body><main><p class="muted">ViaLongeVita · kokpit růstu</p><h1>${esc(title)}</h1>${body}</main></body></html>`, {
-    headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex" },
+a{color:#c5b386}
+</style></head><body><main><p class="muted">ViaLongeVita · kokpit růstu</p><h1>${esc(title)}</h1>${body}</main>
+<script>if("serviceWorker" in navigator){navigator.serviceWorker.register("/growth-cockpit/sw.js",{scope:"/growth-cockpit"}).catch(function(){});}</script>
+</body></html>`, {
+    headers: {
+      "content-type": "text/html; charset=utf-8",
+      "cache-control": "no-store",
+      "x-robots-tag": "noindex, nofollow",
+    },
   });
+}
+
+async function pwaAsset(request, env, path) {
+  if (request.method !== "GET" && request.method !== "HEAD") return null;
+  const map = {
+    "/robots.txt": "/robots.txt",
+    "/manifest.webmanifest": "/manifest.webmanifest",
+    "/growth-cockpit/manifest.webmanifest": "/manifest.webmanifest",
+    "/growth-cockpit/sw.js": "/sw.js",
+    "/sw.js": "/sw.js",
+    "/growth-cockpit/icon-192.png": "/icon-192.png",
+    "/growth-cockpit/icon-512.png": "/icon-512.png",
+    "/growth-cockpit/apple-touch-icon.png": "/apple-touch-icon.png",
+  };
+  const file = map[path];
+  if (!file || !env.ASSETS) return null;
+  const assetUrl = new URL(file, request.url);
+  const res = await env.ASSETS.fetch(new Request(assetUrl, { method: "GET" }));
+  if (!res.ok) return null;
+  const headers = new Headers(res.headers);
+  if (file.endsWith(".webmanifest")) headers.set("content-type", "application/manifest+json; charset=utf-8");
+  if (file.endsWith(".js")) headers.set("content-type", "text/javascript; charset=utf-8");
+  if (file.endsWith(".png")) headers.set("content-type", "image/png");
+  if (file.endsWith(".txt")) headers.set("content-type", "text/plain; charset=utf-8");
+  headers.set("cache-control", "no-cache");
+  if (path.startsWith("/growth-cockpit") || path === "/robots.txt") {
+    headers.set("x-robots-tag", "noindex, nofollow");
+  }
+  return new Response(request.method === "HEAD" ? null : res.body, { status: 200, headers });
+}
+
+function withNoIndex(response, path) {
+  if (!response) return response;
+  if (!(String(path || "").startsWith("/growth-cockpit") || path === "/robots.txt")) return response;
+  const headers = new Headers(response.headers);
+  headers.set("x-robots-tag", "noindex, nofollow");
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
 }
 
 function redirect(url, projectId, notice) {

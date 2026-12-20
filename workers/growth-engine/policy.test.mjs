@@ -51,5 +51,7 @@ const social = socialDraftsForArticle({ title: "Večerní pojistka", slug: "vece
 assert.deepEqual(social.map((row) => row.kind), ["tiktok", "linkedin", "newsletter"]);
 assert.match(social[0].body_text, /30 sekund/);
 assert.match(social[2].body_text, /49 Kč/);
+assert.doesNotMatch(social[2].body_text, /https:\/\//);
+assert.doesNotMatch(second.body_text, /https:\/\//);
 
 console.log("growth policy ok");

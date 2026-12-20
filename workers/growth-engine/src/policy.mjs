@@ -137,7 +137,7 @@ ${lines || "- kotvy doplní redakce před odesláním"}
 
 Exkluzivita rubrik se váže na 1. čtvrtletí 2027. Rozsah a termín potvrdíme až po vašem souhlasu s konkrétním stupněm.
 
-Stránka pro partnery: https://vialongevita.com/cs/inzerce
+Stránka pro partnery: vialongevita.com/cs/inzerce
 
 Redakce ViaLongeVita
 vialongevita.com
@@ -148,7 +148,7 @@ vialongevita.com
 export function socialDraftsForArticle(article) {
   const title = String(article.title || "Nový text redakce").trim();
   const slug = String(article.slug || "").trim();
-  const link = slug ? `https://vialongevita.com/cs/article/${slug}` : "https://vialongevita.com/cs";
+  const link = slug ? `vialongevita.com/cs/article/${slug}` : "vialongevita.com/cs";
   const tiktok = `Scénář TikTok, 30 sekund. Téma: ${title}
 
 0–3 s: „Je čtvrtek večer a lednice je otevřená podruhé.“

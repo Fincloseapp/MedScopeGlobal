@@ -10,6 +10,7 @@ import {
   VLV_PROTO_NAV_CS,
   VLV_PROTO_NAV_EN,
 } from "./vlv-brand.js";
+import { apiNotFoundResponse, localeFromPath, vlvNotFoundResponse } from "./vlv-not-found.js";
 import { talirDemoHtml as buildTalirDemo } from "./vlv-plan-box.js";
 import { handleCalculatePlate } from "./vlv-plate-api.js";
 import { handleB2bLead, handleB2bLeadApi, isTrzistePath } from "./vlv-b2b.js";
@@ -4132,7 +4133,10 @@ async function gatePage(request, env, ctx) {
       const shell = await serveArticleShell(request, env, article, locale, ctx);
       if (shell) return shell;
     }
-    return magazineDownPage(locale, path);
+    if (isVlvHomePath(path) || isPartneriPath(path) || isListingPath(path) || legal) {
+      return magazineDownPage(locale, path);
+    }
+    return vlvNotFoundResponse(locale);
   }
 
   // Prelocked edge article: stream through — do not parse/lock HTML (Workers Free CPU).
@@ -5373,16 +5377,20 @@ Sitemap: https://vialongevita.com/sitemap.xml
     if ((request.method === "GET" || request.method === "HEAD") && (path === "/cs" || path.startsWith("/cs/") || path === "/en" || path.startsWith("/en/"))) {
       const gated = await gatePage(request, env, ctx);
       if (gated) {
+        if (gated.status === 404) return gated;
         if (request.method === "HEAD") return new Response(null, { status: gated.status, headers: gated.headers });
         return gated;
       }
     }
-    // Wildcard install routes (/download*, /install*, …) also catch unrelated paths that MagAZINE used to own.
+    if (path.startsWith("/api/")) {
+      return apiNotFoundResponse();
+    }
+    // Unmatched paths must not fall through to the legacy magazine 404 HTML.
     if (!(path === "/cs" || path.startsWith("/cs/") || path === "/en" || path.startsWith("/en/"))) {
       const passthrough = await fromMagazine(request, env);
-      if (passthrough) return passthrough;
+      if (passthrough && passthrough.status < 400) return passthrough;
     }
-    return new Response("ViaLongeVita", { status: 404 });
+    return vlvNotFoundResponse(localeFromPath(path));
   },
 
   async scheduled(event, env, ctx) {

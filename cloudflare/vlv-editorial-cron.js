@@ -13,6 +13,7 @@ import {
   containsForbidden,
   coversForRubrika,
 } from "./vlv-editorial-topics.js";
+import { socialDraftsForArticle } from "../workers/growth-engine/src/policy.mjs";
 
 const ZWSP = "\u200b";
 // Google returns 404 for gemini-2.5-flash on new API keys; use recommended successor.
@@ -337,11 +338,53 @@ ${list}`;
  * Czech Language Gate — Gemini temperature 0.0.
  * Spelling, cases, spaces; strip calques/clichés.
  */
+const BROKEN_PERIOD_RELATIVE =
+  /\.\s+(kter(?:ý|á|é|ou|ém|ého|ému|ým)|jak(?:ý|á|é|ou)|což|jenž|jež)(?=$|[\s,.;:!?])/i;
+const FIRST_PERSON_SG =
+  /\b(pustím|myslím|doporučuji|udělám|začnu|řeknu|napíšu|zkusím|cítím|vidím|chci|mohu|musím|dám|dám si|řekl jsem|rozhodl jsem)\b/i;
+const SCENE_HEADING = /(?:<h2\b[^>]*>\s*)?Scéna\s*:/i;
+const SITUATION_MARKERS =
+  /večer|lednic|snídan|odpoledn|směn|kancelář|schody|nákup|obrazovk|talíř|chuť|hlad|probouz|únav|oběd|žízeň|hydrat|chlad|večeř|restaurac|výběr oběda|únava/i;
+
+export function repairCzechArticleHtml(bodyHtml) {
+  let out = String(bodyHtml || "");
+  out = out.replace(/\.\s+(kter(?:ý|á|é|ou|ém|ého|ému|ým)|jak(?:ý|á|é|ou)|což|jenž|jež)(?=$|[\s,.;:!?])/gi, ", $1");
+  out = out.replace(/\bA tak se rozhodl, že se pustím\b/gi, "A tak se rozhodl, že začne");
+  out = out.replace(/\bpustím\b/gi, "začne");
+  out = out.replace(/<h2\b([^>]*)>\s*Scéna:\s*/gi, "<h2$1>");
+  out = out.replace(/\bnecítí žízně\b/gi, "necítí žízeň");
+  return out;
+}
+
+export function czechArticleProblems(bodyHtml) {
+  const html = String(bodyHtml || "");
+  const text = plainText(html);
+  const problems = [];
+  if (BROKEN_PERIOD_RELATIVE.test(text) || /\.\s+kter/i.test(text) || /\.\s+jak[éeáý]/i.test(text)) {
+    problems.push("broken_period_relative");
+  }
+  if (FIRST_PERSON_SG.test(text)) problems.push("first_person");
+  if (SCENE_HEADING.test(html) || /Scéna:\s*Mýty/i.test(text)) problems.push("scene_heading");
+  const first = html.match(/<p\b[^>]*>([\s\S]*?)<\/p>/i);
+  const lead = first ? plainText(first[1]) : text;
+  const sentences = lead
+    .split(/(?<=[.!?])\s+/)
+    .map((part) => part.trim())
+    .filter(Boolean);
+  const opening = sentences.slice(0, 3).join(" ");
+  if (sentences.length < 2 || !SITUATION_MARKERS.test(opening)) problems.push("dry_definition_lead");
+  return problems;
+}
+
 async function czechLanguageGate(env, bodyHtml) {
   const prompt = `Jsi Czech Language Gate pro magazín ${BRAND}.
 Teplota logiky: pečlivá korektura (pravopis, pády, mezery mezi slovy).
+Zakaž tečku před vztažným zájmenem: nesmí zůstat „pokrmy. které“, „talíř. který“, „důležitá. jaké jsou“. Spoj to čárkou.
+Piš důsledně ve 3. osobě nebo v neosobním množném čísle (čtenář, lidé, doporučuje se). Zakaž 1. osobu jednotného čísla typu „pustím“, „myslím“, „doporučuji“.
+První 2–3 věty musí popsat konkrétní situaci čtenáře (únava, večerní chutě, výběr oběda, chlad a žízeň). Zakaž suchou definici na začátku.
+Nadpisy nesmí začínat „Scéna:“.
 Odstraň anglické kalky a klišé: „v dnešní uspěchané době“, „závěrem lze říci“, „je důležité si uvědomit“, „ponořme se“, „klíčový faktor“.
-První odstavec nech u konkrétní životní situace čtenáře (večer, lednice, kancelář, směna). Neměň ho na obecný úvod.
+První odstavec nech u konkrétní životní situace čtenáře (večer, lednice, kancelář, směna, oběd). Neměň ho na obecný úvod.
 Zachovej jen <p> a <h2>. Žádné <html>, žádný markdown, žádný podpis ${SIGN} (ten doplní šablona).
 Nepiš firmu, IČO, Fincloseapp, MedScopeGlobal.
 Když text nejde použít, vrať přesně: REJECT
@@ -365,8 +408,13 @@ ${bodyHtml}`;
   out = stripCliches(out);
   out = stripCliches(out);
   out = stripSignatures(out);
+  out = repairCzechArticleHtml(out);
   const bad = containsForbidden(out);
   if (bad) return { ok: false, error: `Czech Language Gate: zakázaný výraz ${bad}` };
+  const problems = czechArticleProblems(out);
+  if (problems.length) {
+    return { ok: false, error: `Czech Language Gate: ${problems.join(", ")}` };
+  }
   return { ok: true, text: out };
 }
 
@@ -464,8 +512,6 @@ ${endBoxes()}
   return { slug, html, cover, rubrika: topic.rubrika || "" };
 }
 
-const SITUATION_MARKERS = /večer|lednic|snídan|odpoledn|směn|kancelář|schody|nákup|obrazovk|talíř|chuť|hlad|probouz/i;
-
 const SITUATION_LEADS = {
   vyziva:
     "Je čtvrtek, krátce po deváté večer, a stojíte u otevřené lednice, přestože večeře byla před necelými dvěma hodinami. Odpoledne v kanceláři stačila káva a něco sladkého k počítači, teď se hlad hlásí znovu. Než přijde vysvětlení ze studií, pojmenujme tenhle okamžik tak, jak ho znáte z vlastního týdne.",
@@ -492,18 +538,67 @@ export function ensureReaderSituationLead(bodyHtml, rubrika) {
     .split(/(?<=[.!?])\s+/)
     .map((part) => part.trim())
     .filter(Boolean);
-  if (sentences.length >= 3 && SITUATION_MARKERS.test(sentences.slice(0, 3).join(" "))) return html;
+  if (sentences.length >= 2 && SITUATION_MARKERS.test(sentences.slice(0, 3).join(" "))) return html;
   const key = String(rubrika || "").toLowerCase();
   const lead = SITUATION_LEADS[key] || SITUATION_LEADS.aktuality;
   return `<p>${lead}</p>\n${html}`;
 }
 
+async function insertSocialDraftsD1(env, article) {
+  const db = env?.GROWTH_DB;
+  if (!db || !article?.slug) return 0;
+  let inserted = 0;
+  for (const draft of socialDraftsForArticle({
+    slug: article.slug,
+    title: article.title,
+    rubrika: article.rubrika || "",
+  })) {
+    const result = await db
+      .prepare(
+        `INSERT OR IGNORE INTO social_drafts (id, project_id, article_slug, article_title, kind, body_text, status)
+         VALUES (?, ?, ?, ?, ?, ?, 'draft')`
+      )
+      .bind(crypto.randomUUID(), "vialongevita", article.slug, article.title || article.slug, draft.kind, draft.body_text)
+      .run();
+    if (Number(result.meta?.changes || 0) > 0) inserted += 1;
+  }
+  return inserted;
+}
+
 async function notifyGrowthArticle(env, article) {
-  const base = String(env?.GROWTH_ENGINE_URL || "").trim().replace(/\/$/, "");
+  if (!article?.slug) return;
+  const payload = {
+    project_id: "vialongevita",
+    slug: article.slug,
+    title: article.title,
+    rubrika: article.rubrika || "",
+  };
+  try {
+    await insertSocialDraftsD1(env, article);
+  } catch {
+    /* D1 insert is best-effort; publishing must not fail. */
+  }
   const secret = String(env?.GROWTH_INGEST_SECRET || env?.ADMIN_SECRET || "").trim();
-  if (!base || !secret || !article?.slug) return;
+  const body = JSON.stringify(payload);
+  if (env?.GROWTH) {
+    try {
+      await env.GROWTH.fetch("https://vialongevita-growth/api/articles", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          ...(secret ? { authorization: `Bearer ${secret}` } : {}),
+          "x-vlv-growth-internal": "pay",
+        },
+        body,
+      });
+    } catch {
+      /* service binding optional */
+    }
+  }
+  const base = String(env?.GROWTH_ENGINE_URL || "").trim().replace(/\/$/, "");
+  if (!base || !secret) return;
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 1200);
+  const timer = setTimeout(() => ctrl.abort(), 2500);
   try {
     await fetch(`${base}/api/articles`, {
       method: "POST",
@@ -511,12 +606,7 @@ async function notifyGrowthArticle(env, article) {
         "content-type": "application/json",
         authorization: `Bearer ${secret}`,
       },
-      body: JSON.stringify({
-        project_id: "vialongevita",
-        slug: article.slug,
-        title: article.title,
-        rubrika: article.rubrika || "",
-      }),
+      body,
       signal: ctrl.signal,
     });
   } catch {
@@ -531,17 +621,24 @@ async function notifyGrowthArticle(env, article) {
  * On failure: attempt one repair pass, then refuse save.
  */
 async function validateAndPolishArticle(env, topic, bodyHtml, studies) {
-  let body = stripDuplicateTitleH2(bodyHtml, topic.title);
+  let   body = stripDuplicateTitleH2(bodyHtml, topic.title);
   body = stripSignatures(body);
   body = stripCliches(body);
   body = stripCliches(body);
   body = diversifySentences(body);
+  body = repairCzechArticleHtml(body);
+  body = ensureReaderSituationLead(body, topic.rubrika);
 
   const gate = await czechLanguageGate(env, body);
   if (!gate.ok) return gate;
   body = stripDuplicateTitleH2(gate.text, topic.title);
   body = stripSignatures(body);
+  body = repairCzechArticleHtml(body);
   body = ensureReaderSituationLead(body, topic.rubrika);
+  const czechProblems = czechArticleProblems(body);
+  if (czechProblems.length) {
+    return { ok: false, error: `Czech Language Gate: ${czechProblems.join(", ")}` };
+  }
 
   const coverPick = await pickCoverForRubrika(env, topic.rubrika);
   let { slug, html, cover, rubrika } = wrapArticleHtml(topic, body, studies, coverPick);
@@ -686,7 +783,10 @@ Studie (cituj přirozeně):
 ${studyBrief || "WHO physical activity + NZIP prevence"}
 Požadavky:
 - Střídej délku vět. Odstavce 3–4 věty.
-- První tři věty úvodu vycházejí z konkrétní životní situace čtenáře (večer u lednice, odpoledne v kanceláři, směna, schody s nákupem). Teprve potom přijde vědecké vysvětlení.
+- První 2–3 věty úvodu vycházejí z konkrétní životní situace čtenáře (únava, večerní chutě, výběr oběda, večer u lednice, odpoledne v kanceláři). Teprve potom přijde vědecké vysvětlení. Žádná suchá definice na začátku.
+- Piš ve 3. osobě nebo neosobně. Žádná 1. osoba typu „pustím“.
+- Žádná tečka před vztažným zájmenem („pokrmy. které“).
+- Nadpisy bez „Scéna:“.
 - Žádná klišé: „v dnešní uspěchané době“, „závěrem lze říci“, „je důležité si uvědomit“, „ponořme se“, „klíčový faktor“.
 - Neopakuj titulek jako <h2>.
 - Nevkládej podpis ${SIGN}.
