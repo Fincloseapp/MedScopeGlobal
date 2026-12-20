@@ -1,7 +1,7 @@
 /**
  * ViaLongeVita growth engine.
  * Own Worker + D1 + cron. Public pages never call it during render.
- * Cron prepares drafts. Approved mail leaves only Mon–Thu 08:45–11:15 Europe/Prague.
+ * Cron prepares drafts. Approved mail leaves only Mon–Fri 08:30–11:30 Europe/Prague.
  */
 import {
   VLV_FROM,
@@ -17,8 +17,11 @@ import {
   parseFromHeader,
   parseTiers,
   pragueDate,
+  randomSendGapMs,
+  sanitizeEmail,
   socialDraftsForArticle,
   warmupCap,
+  SENDER_EMAIL,
 } from "./policy.mjs";
 import { lookupAresQuery } from "./ares.mjs";
 import { extractPlainText, isWatchedMailbox, mailboxOf } from "./inbound.mjs";
@@ -198,17 +201,20 @@ async function sendApproved(env, projectId, now) {
     }
     await env.DB.prepare(
       "UPDATE outbox_drafts SET status = 'sent', sent_at = ?, sent_on = ?, last_error = NULL WHERE id = ?"
-    ).bind(now.toISOString(), today, draft.id).run();
+    ).bind(new Date().toISOString(), today, draft.id).run();
     sent += 1;
     room -= 1;
+    if (room > 0 && (queue.results || []).length > sent) {
+      await new Promise((resolve) => setTimeout(resolve, randomSendGapMs()));
+    }
   }
   return sent;
 }
 
 async function deliverMail(env, project, draft) {
-  const from = parseFromHeader(project.outreach_from || VLV_FROM);
-  const replyTo = parseFromHeader(project.reply_to || VLV_REPLY_TO);
-  const to = parseFromHeader(draft.lead_email).email;
+  const from = parseFromHeader(VLV_FROM);
+  const replyTo = parseFromHeader(SENDER_EMAIL);
+  const to = sanitizeEmail(draft.lead_email);
   const step = Number(draft.step);
   if (step === 1) {
     try {
@@ -225,7 +231,7 @@ async function deliverMail(env, project, draft) {
   const payload = {
     from: from.header,
     to: [to],
-    reply_to: replyTo.header,
+    reply_to: replyTo.email,
     subject: draft.subject,
     text: draft.body_text,
   };
@@ -387,7 +393,7 @@ async function approveDraft(request, env, url) {
   await env.DB.prepare(
     "UPDATE outbox_drafts SET status = 'approved', approved_at = ? WHERE id = ?"
   ).bind(now.toISOString(), id).run();
-  let note = "Schváleno. Odejde v okně pondělí–čtvrtek 8:45–11:15.";
+  let note = "Schváleno. Odejde v okně pondělí–pátek 8:30–11:30.";
   if (inSendWindow(now)) {
     const sent = await sendApproved(env, projectId, now);
     note = sent > 0 ? "Schváleno a odesláno." : "Schváleno. Dnešní strop nebo Resend teď odeslání zastavily — cron to zopakuje v okně.";
@@ -462,7 +468,7 @@ async function notifyOwner(env, note) {
     body: JSON.stringify({
       from: VLV_FROM,
       to: [owner],
-      reply_to: VLV_REPLY_TO,
+      reply_to: SENDER_EMAIL,
       subject: `Odpověď v kokpitu ViaLongeVita — ${note.organization}`,
       text: `Do kokpitu přišla odpověď.\nOd: ${note.fromEmail}\nNa: ${note.to}\nKontakt: ${note.organization}\nPředmět: ${note.subject}\nKoncept 2. fáze čeká na schválení. Nic se samo neodeslalo.`,
     }),
@@ -594,7 +600,7 @@ function normalizeTab(raw) {
 }
 
 function queueTab({ project, projectId, drafts, social, replies, leadOptions, now, cap }) {
-  return `<p class="muted">Okno odeslání: pondělí–čtvrtek 8:45–11:15 (Praha). Teď ${inSendWindow(now) ? "je otevřené" : "je zavřené"}. Denní strop po rozjezdu: ${cap}. Cron jen připravuje a posílá schválené.</p>
+  return `<p class="muted">Okno odeslání: pondělí–pátek 8:30–11:30 (Praha). Teď ${inSendWindow(now) ? "je otevřené" : "je zavřené"}. Denní strop po rozjezdu: ${cap}. Cron jen připravuje a posílá schválené.</p>
 ${project ? `<p class="muted">Od: ${esc(project.outreach_from)} · Odpovědi: ${esc(project.reply_to)}</p>` : ""}
 <form method="post" action="/growth-cockpit/prepare">
 <input type="hidden" name="project_id" value="${esc(projectId)}">
@@ -776,7 +782,7 @@ async function saveLead(request, env, url) {
   const organization = String(form.get("organization") || "").trim();
   if (!organization) throw new Error("Chybí název organizace.");
   const emailRaw = String(form.get("email") || "").trim();
-  const email = emailRaw ? assertReplyTo(emailRaw) : null;
+  const email = emailRaw ? sanitizeEmail(emailRaw) : null;
   const id = crypto.randomUUID();
   await env.DB.prepare(
     `INSERT INTO leads (id, project_id, organization, role_target, email, contact_url, segment, status, ico, legal_form, seat)
