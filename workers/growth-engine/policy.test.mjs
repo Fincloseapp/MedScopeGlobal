@@ -11,6 +11,8 @@ import {
   socialDraftsForArticle,
   warmupCap,
 } from "./src/policy.mjs";
+import { mapAresSubject, normalizeIco, suggestSegment } from "./src/ares.mjs";
+import { videoScenarioText } from "./src/video.mjs";
 
 const from = parseFromHeader(VLV_FROM);
 assert.equal(from.email, "redakce@vialongevita.com");
@@ -38,7 +40,10 @@ assert.equal(first.step, 1);
 assert.doesNotThrow(() => assertInquiryCopy(first.body_text));
 assert.doesNotThrow(() => assertInquiryCopy(first.subject));
 assert.match(first.body_text, /14denní pilot pro 20 manažerů/);
+assert.match(first.body_text, /Mám Vám poslat stručný jednostránkový přehled, jak spolupráce vypadá v praxi\?/);
+assert.match(first.body_text, /odbornou spolupráci/);
 assert.doesNotMatch(first.body_text, /https:\/\//);
+assert.doesNotMatch(first.body_text, /MedScopeGlobal|medscopeglobal/);
 
 const second = offerDraft({ organization: "VZP", positive_reply_at: "2026-12-20" }, [
   { name: "Základní partner", anchor: "49 000 Kč / čtvrtletí" },
@@ -53,5 +58,24 @@ assert.match(social[0].body_text, /30 sekund/);
 assert.match(social[2].body_text, /49 Kč/);
 assert.doesNotMatch(social[2].body_text, /https:\/\//);
 assert.doesNotMatch(second.body_text, /https:\/\//);
+
+assert.equal(normalizeIco("6947"), "00006947");
+assert.equal(suggestSegment({ obchodniJmeno: "VZP", pravniForma: "325" }), "pojistovna");
+assert.equal(suggestSegment({ obchodniJmeno: "Lázně Luhačovice" }), "klinika_lazne");
+assert.equal(suggestSegment({ obchodniJmeno: "Ministerstvo financí", pravniForma: "325", czNace: ["84110"] }), "stat_kraj_mesto");
+assert.equal(suggestSegment({ obchodniJmeno: "Škoda Auto", pravniForma: "121" }), "firma_hr");
+const mapped = mapAresSubject({
+  ico: "00006947",
+  obchodniJmeno: "Ministerstvo financí",
+  pravniForma: "325",
+  sidlo: { textovaAdresa: "Letenská 525/15, 11800 Praha 1" },
+  czNace: ["84110"],
+});
+assert.equal(mapped.segment, "stat_kraj_mesto");
+assert.match(mapped.pravniForma, /Organizační složka státu/);
+const video = videoScenarioText({ topic: "Spánek po směně", style: "mytus_fakt", length_s: 15, platform: "reels" });
+assert.match(video, /Reels/);
+assert.match(video, /15 s/);
+assert.doesNotMatch(video, /MedScopeGlobal|medscopeglobal/);
 
 console.log("growth policy ok");

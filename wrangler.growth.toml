@@ -1,0 +1,22 @@
+# Growth cockpit Worker. Deploy from D:\ViaLongeVita:
+# npx wrangler deploy --config wrangler.growth.toml
+name = "vialongevita-growth"
+main = "workers/growth-engine/src/index.js"
+compatibility_date = "2026-10-31"
+workers_dev = true
+
+[assets]
+directory = "./workers/growth-engine/public"
+binding = "ASSETS"
+run_worker_first = true
+
+[triggers]
+crons = ["*/15 6-10 * * 1-4"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "growth-crm-db"
+database_id = "71154d3c-288e-45be-befd-94e58dda6ebf"
+
+# Secrets: RESEND_API_KEY, ADMIN_SECRET
+# Optional: GROWTH_INGEST_SECRET, VIDEO_FACTORY_WEBHOOK_URL, VIDEO_FACTORY_API_KEY

@@ -90,6 +90,23 @@ export function warmupCap(warmupStartDate, now, dailyLimit) {
   return Math.max(0, Math.min(cap, hard));
 }
 
+export const FIRST_CONTACT_QUESTION =
+  "Mám Vám poslat stručný jednostránkový přehled, jak spolupráce vypadá v praxi?";
+
+export function segmentFocus(segment) {
+  const key = String(segment || "").trim();
+  if (key === "klinika_lazne" || key === "klinika" || key === "lazne") {
+    return "péče o klienty, lázeňský režim a srozumitelná prevence po čtyřicítce";
+  }
+  if (key === "pojistovna") {
+    return "prevence pojištěnců, spánek a pohyb bez strašení";
+  }
+  if (key === "stat_kraj_mesto" || key === "instituce") {
+    return "veřejné zdraví, srozumitelná osvěta a ověřené zdroje";
+  }
+  return "péče o lidi v práci, večerní chutě, spánek a pohybová prevence";
+}
+
 export function assertInquiryCopy(text) {
   const body = String(text || "");
   if (/<\s*img\b|tracking|pixel/i.test(body)) {
@@ -98,23 +115,35 @@ export function assertInquiryCopy(text) {
   if (/Kč|CZK|1\s*490/i.test(body)) {
     throw new Error("První dopis nesmí obsahovat cenu ani cenovou kotvu.");
   }
+  if (/kupte|sleva|objedn|limitovaná nabídka|poslední šance/i.test(body)) {
+    throw new Error("První dopis nesmí tlačit na platbu ani na prodej.");
+  }
+  if (body.length > 120 && !body.includes(FIRST_CONTACT_QUESTION)) {
+    throw new Error("První dopis musí končit zdvořilou otázkou na jednostránkový přehled.");
+  }
   return body;
 }
 
 export function inquiryDraft(lead) {
   const org = String(lead.organization || "vaše organizace").trim();
   const role = String(lead.role_target || "příslušné oddělení").trim();
-  const subject = `Ověření faktů pro přehled 2027 — ${org}`;
+  const focus = segmentFocus(lead.segment);
+  const seat = String(lead.seat || "").trim();
+  const subject = `Odborná spolupráce a přehled 2027 — ${org}`;
   const body = assertInquiryCopy(`Dobrý den,
 
-píšu z redakce ViaLongeVita (vialongevita.com). Připravujeme sektorový přehled prevence a péče o lidi v práci na rok 2027 a chtěli bychom ověřit fakta u organizace ${org}.
+píšu z redakce ViaLongeVita (vialongevita.com). Sledujeme, čemu se ${org} věnuje — ${focus}${seat ? ` se sídlem ${seat}` : ""}. Rádi bychom nejdřív nabídli užitek, ne obchod.
 
-Zajímá nás, zda téma večerních chutí, spánku a pohybové prevence spadá k roli „${role}“, a jestli smíme poslat krátký podklad k věcné kontrole.
+Konkrétně umíme dát k dispozici:
+- odbornou spolupráci při ověření faktů,
+- vzdělávací přehled prevence na rok 2027,
+- bezplatný 14denní pilot pro 20 manažerů, pokud o něj sami požádáte.
 
-Neposíláme ceny ani přímou nabídku. Pokud o to výslovně požádáte, umíme bezplatně otevřít 14denní pilot pro 20 manažerů, nebo podržet jednu exkluzivní pozici odborného garanta rubriky.
+Zajímá nás, zda toto téma spadá k roli „${role}“. První dopis neobsahuje ceny ani výzvu k nákupu.
 
-Děkuji za stručnou odpověď.
+${FIRST_CONTACT_QUESTION}
 
+S pozdravem
 Redakce ViaLongeVita
 vialongevita.com
 `);

@@ -17,12 +17,15 @@ import {
   socialDraftsForArticle,
   warmupCap,
 } from "./policy.mjs";
+import { lookupAresQuery } from "./ares.mjs";
+import { normalizeVideoInput, postVideoWebhook, videoScenarioText } from "./video.mjs";
 
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     const path = url.pathname.replace(/\/$/, "") || "/";
     try {
+      await ensureSchema(env);
       const pwa = await pwaAsset(request, env, path);
       if (pwa) return withNoIndex(pwa, path);
       if (path === "/health") {
@@ -30,6 +33,12 @@ export default {
       }
       if (path === "/api/articles" && request.method === "POST") {
         return ingestArticle(request, env);
+      }
+      if (path === "/api/leads/lookup-ares" && (request.method === "GET" || request.method === "POST")) {
+        if (!(await authorized(request, env))) {
+          return Response.json({ ok: false, error: "unauthorized" }, { status: 401 });
+        }
+        return lookupAresEndpoint(request, url);
       }
       if (path === "/growth-cockpit/login" && request.method === "POST") {
         return login(request, env);
@@ -45,6 +54,15 @@ export default {
       }
       if (path === "/growth-cockpit/projects" && request.method === "POST") {
         return createProject(request, env, url);
+      }
+      if (path === "/growth-cockpit/leads/save" && request.method === "POST") {
+        return saveLead(request, env, url);
+      }
+      if (path === "/growth-cockpit/drafts/approve-bulk" && request.method === "POST") {
+        return approveBulk(request, env, url);
+      }
+      if (path === "/growth-cockpit/video" && request.method === "POST") {
+        return createVideoScenario(request, env, url);
       }
       if (path === "/growth-cockpit/prepare" && request.method === "POST") {
         const projectId = formProject(url, await request.formData());
@@ -78,6 +96,7 @@ export default {
 
 async function runCron(env, now) {
   if (!env.DB) return { ok: false, error: "D1 chybí" };
+  await ensureSchema(env);
   const projects = await env.DB.prepare("SELECT id FROM projects").all();
   const summary = [];
   for (const project of projects.results || []) {
@@ -221,7 +240,17 @@ async function ingestArticle(request, env) {
     ).bind(crypto.randomUUID(), projectId, slug, title, draft.kind, draft.body_text).run();
     if (Number(result.meta?.changes || 0) > 0) inserted += 1;
   }
-  return Response.json({ ok: true, inserted });
+  const video = await saveVideoScenario(env, {
+    project_id: projectId,
+    topic: title,
+    article_slug: slug,
+    article_url: `https://vialongevita.com/cs/article/${slug}`,
+    style: "rychly_tip",
+    length_s: 30,
+    voice: "klidný ženský hlas",
+    platform: "tiktok",
+  });
+  return Response.json({ ok: true, inserted, video });
 }
 
 async function login(request, env) {
@@ -259,21 +288,24 @@ async function createProject(request, env, url) {
   const reply = assertReplyTo(String(form.get("reply_to") || ""));
   const tiers = String(form.get("pricing_tiers_json") || "[]");
   JSON.parse(tiers);
+  const audience = String(form.get("audience") || "").slice(0, 400);
+  const offer = String(form.get("offer") || form.get("tone_and_offer_prompt") || "").slice(0, 2000);
   await env.DB.prepare(
-    `INSERT INTO projects (id, name, domain, outreach_from, reply_to, tone_and_offer_prompt, pricing_tiers_json, daily_limit, warmup_start_date)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    `INSERT INTO projects (id, name, domain, outreach_from, reply_to, tone_and_offer_prompt, pricing_tiers_json, daily_limit, warmup_start_date, audience)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   ).bind(
     id,
     String(form.get("name") || id).slice(0, 120),
     String(form.get("domain") || "").slice(0, 120),
     from.header,
     reply,
-    String(form.get("tone_and_offer_prompt") || "").slice(0, 2000),
+    offer,
     tiers,
     Math.min(25, Math.max(1, Number(form.get("daily_limit") || 5))),
-    String(form.get("warmup_start_date") || pragueDate(new Date())).slice(0, 10)
+    String(form.get("warmup_start_date") || pragueDate(new Date())).slice(0, 10),
+    audience
   ).run();
-  return redirect(url, id, "Projekt je založený.");
+  return redirect(url, id, "Projekt je založený.", "projekty");
 }
 
 async function editDraft(request, env, url) {
@@ -386,6 +418,7 @@ async function cockpit(env, url) {
   const projects = (await env.DB.prepare("SELECT id, name, domain FROM projects ORDER BY name").all()).results || [];
   const projectId = url.searchParams.get("project") || projects[0]?.id || "";
   const notice = url.searchParams.get("notice") || "";
+  const tab = normalizeTab(url.searchParams.get("tab"));
   const project = projectId
     ? await env.DB.prepare("SELECT * FROM projects WHERE id = ?").bind(projectId).first()
     : null;
@@ -410,6 +443,11 @@ async function cockpit(env, url) {
         "SELECT * FROM social_drafts WHERE project_id = ? ORDER BY created_at DESC LIMIT 40"
       ).bind(projectId).all()).results || []
     : [];
+  const videos = project
+    ? (await env.DB.prepare(
+        "SELECT * FROM video_scenarios WHERE project_id = ? ORDER BY created_at DESC LIMIT 40"
+      ).bind(projectId).all()).results || []
+    : [];
   const sentOffers = drafts.filter((row) => Number(row.step) === 2 && row.status === "sent").length;
   const waiting = drafts.filter((row) => row.status === "draft").length + social.filter((row) => row.status === "draft").length;
   const socialReady = social.filter((row) => row.status === "draft" || row.status === "approved").length;
@@ -426,6 +464,21 @@ async function cockpit(env, url) {
     .join("");
   const now = new Date();
   const cap = project ? warmupCap(project.warmup_start_date, now, project.daily_limit) : 0;
+  const lookupQ = url.searchParams.get("q") || "";
+  let lookupBlock = "";
+  if (tab === "kontakt" && lookupQ) {
+    const found = await lookupAresQuery(lookupQ);
+    lookupBlock = renderLookup(found, projectId, lookupQ);
+  }
+  const tabs = [
+    ["fronta", "Fronta & Odesílání"],
+    ["kontakt", "Přidat kontakt"],
+    ["video", "Viral Video Factory"],
+    ["projekty", "Projekty"],
+  ].map(([id, label]) => {
+    const href = `/growth-cockpit?project=${encodeURIComponent(projectId)}&tab=${id}`;
+    return `<a class="tab${tab === id ? " on" : ""}" href="${href}">${label}</a>`;
+  }).join("");
   return html(
     "Kokpit růstu",
     `${notice ? `<p class="note">${esc(notice)}</p>` : ""}
@@ -437,14 +490,34 @@ async function cockpit(env, url) {
 </section>
 <form method="get" action="/growth-cockpit" class="switch">
 <label>Projekt</label>
+<input type="hidden" name="tab" value="${esc(tab)}">
 <select name="project" onchange="this.form.submit()">${options}</select>
 <noscript><button type="submit">Zobrazit</button></noscript>
 </form>
-<p class="muted">Okno odeslání: pondělí–čtvrtek 8:45–11:15 (Praha). Teď ${inSendWindow(now) ? "je otevřené" : "je zavřené"}. Denní strop po rozjezdu: ${cap}. Cron jen připravuje a posílá schválené.</p>
+<nav class="tabs" aria-label="Sekce kokpitu">${tabs}</nav>
+${tab === "fronta" ? queueTab({ project, projectId, drafts, social, replies, leadOptions, now, cap }) : ""}
+${tab === "kontakt" ? contactTab({ projectId, leads, lookupQ, lookupBlock }) : ""}
+${tab === "video" ? videoTab({ projectId, videos }) : ""}
+${tab === "projekty" ? projectsTab({ projects, project }) : ""}
+<form method="post" action="/growth-cockpit/logout"><button type="submit">Odhlásit</button></form>`
+  );
+}
+
+function normalizeTab(raw) {
+  const tab = String(raw || "fronta");
+  return ["fronta", "kontakt", "video", "projekty"].includes(tab) ? tab : "fronta";
+}
+
+function queueTab({ project, projectId, drafts, social, replies, leadOptions, now, cap }) {
+  return `<p class="muted">Okno odeslání: pondělí–čtvrtek 8:45–11:15 (Praha). Teď ${inSendWindow(now) ? "je otevřené" : "je zavřené"}. Denní strop po rozjezdu: ${cap}. Cron jen připravuje a posílá schválené.</p>
 ${project ? `<p class="muted">Od: ${esc(project.outreach_from)} · Odpovědi: ${esc(project.reply_to)}</p>` : ""}
 <form method="post" action="/growth-cockpit/prepare">
 <input type="hidden" name="project_id" value="${esc(projectId)}">
 <button type="submit">Připravit koncepty</button>
+</form>
+<form method="post" action="/growth-cockpit/drafts/approve-bulk">
+<input type="hidden" name="project_id" value="${esc(projectId)}">
+<button type="submit" class="btn-ok">Hromadně schválit koncepty ve frontě</button>
 </form>
 <h2>E-mailové koncepty</h2>
 ${drafts.map((row) => draftCard(row, projectId)).join("") || "<p>Zatím žádný koncept. U leadů bez e-mailu se koncept nezakládá.</p>"}
@@ -463,24 +536,99 @@ ${drafts.map((row) => draftCard(row, projectId)).join("") || "<p>Zatím žádný
 ${replies.map((row) => `<article class="card"><p><strong>${esc(row.organization || "")}</strong> · ${row.positive ? "kladná" : "bez příslibu"}</p><pre>${esc(row.body_text)}</pre></article>`).join("")}
 <h2>Sociální koncepty</h2>
 <p class="muted">Z každého nového článku: scénář TikTok na 30 sekund, B2B příspěvek na LinkedIn, newsletter. Schvaluje je člověk, cron je sám nepublikuje.</p>
-${social.map((row) => socialCard(row, projectId)).join("") || "<p>Zatím žádný sociální koncept.</p>"}
+${social.map((row) => socialCard(row, projectId)).join("") || "<p>Zatím žádný sociální koncept.</p>"}`;
+}
+
+function contactTab({ projectId, leads, lookupQ, lookupBlock }) {
+  return `<h2>Přidat nový kontakt (IČO, název firmy nebo e-mail)</h2>
+<p class="muted">Vyhledání jde přes veřejné ARES REST API. Uložení založí kontakt a diplomatický koncept. Nic se samo neodešle.</p>
+<form method="get" action="/growth-cockpit" class="stack">
+<input type="hidden" name="project" value="${esc(projectId)}">
+<input type="hidden" name="tab" value="kontakt">
+<label>IČO, název firmy nebo e-mail</label>
+<input name="q" value="${esc(lookupQ)}" required placeholder="41197518 nebo VZP nebo info@firma.cz">
+<button type="submit">Vyhledat v ARES</button>
+</form>
+${lookupBlock}
 <h2>Leady</h2>
-<ul>${leads.map((row) => `<li>${esc(row.organization)} — ${esc(row.role_target || "")}${row.email ? ` · ${esc(row.email)}` : " · e-mail chybí"}${row.contact_url ? ` · <a href="${esc(row.contact_url)}">kontakt</a>` : ""}</li>`).join("")}</ul>
-<h2>Přidat další projekt</h2>
+<ul>${leads.map((row) => `<li>${esc(row.organization)} — ${esc(row.role_target || "")}${row.ico ? ` · IČO ${esc(row.ico)}` : ""}${row.segment ? ` · ${esc(row.segment)}` : ""}${row.email ? ` · ${esc(row.email)}` : " · e-mail chybí"}${row.seat ? ` · ${esc(row.seat)}` : ""}</li>`).join("")}</ul>`;
+}
+
+function renderLookup(found, projectId, query) {
+  if (!found?.ok) return `<p class="warn">${esc(found?.error || "Vyhledání selhalo.")}</p>`;
+  return (found.matches || []).map((row) => `<article class="card">
+<p><strong>${esc(row.obchodniJmeno)}</strong>${row.ico ? ` · IČO ${esc(row.ico)}` : ""}</p>
+<p class="muted">${esc(row.sidlo || "sídlo neuvedeno")} · ${esc(row.pravniForma || "právní forma neuvedena")}</p>
+<p>Navržený segment: <strong>${esc(row.segment)}</strong></p>
+<form method="post" action="/growth-cockpit/leads/save" class="stack">
+<input type="hidden" name="project_id" value="${esc(projectId)}">
+<input type="hidden" name="organization" value="${esc(row.obchodniJmeno)}">
+<input type="hidden" name="ico" value="${esc(row.ico)}">
+<input type="hidden" name="seat" value="${esc(row.sidlo)}">
+<input type="hidden" name="legal_form" value="${esc(row.pravniForma)}">
+<label>Segment</label>
+<select name="segment">
+${["firma_hr", "klinika_lazne", "pojistovna", "stat_kraj_mesto"].map((seg) => `<option value="${seg}"${seg === row.segment ? " selected" : ""}>${seg}</option>`).join("")}
+</select>
+<label>E-mail (volitelné, bez něj se koncept nezaloží)</label>
+<input name="email" type="email" value="${esc(found.email || "")}">
+<label>Role / zaměření</label>
+<input name="role_target" placeholder="prevence, HR, partnerství">
+<button type="submit">Uložit kontakt a připravit diplomatický koncept</button>
+</form>
+</article>`).join("") || `<p>Žádný výsledek pro ${esc(query)}.</p>`;
+}
+
+function videoTab({ projectId, videos }) {
+  return `<h2>Viral Video Factory</h2>
+<p class="muted">Scénář se uloží do kokpitu. Webhook se zavolá jen když je nastavený. Veřejný text zůstává u značky ViaLongeVita.</p>
+<form method="post" action="/growth-cockpit/video" class="stack">
+<input type="hidden" name="project_id" value="${esc(projectId)}">
+<label>Téma nebo URL článku</label>
+<input name="topic" required placeholder="Spánek po směně nebo https://vialongevita.com/cs/article/...">
+<label>Styl</label>
+<select name="style">
+<option value="mytus_fakt">mýtus vs. fakt</option>
+<option value="emocionalni_pribeh">emoční příběh</option>
+<option value="rychly_tip" selected>rychlý tip</option>
+</select>
+<label>Délka</label>
+<select name="length_s">
+<option value="15">15 s</option>
+<option value="30" selected>30 s</option>
+<option value="60">60 s</option>
+</select>
+<label>Hlas</label>
+<input name="voice" value="klidný ženský hlas">
+<label>Platforma</label>
+<select name="platform">
+<option value="tiktok">TikTok</option>
+<option value="reels">Reels</option>
+<option value="shorts">Shorts</option>
+</select>
+<button type="submit">Vygenerovat a odeslat</button>
+</form>
+${videos.map((row) => `<article class="card"><p><strong>${esc(row.platform || "")}</strong> · ${esc(row.length_s || "")} s · ${esc(row.webhook_status || "uloženo")}</p><pre>${esc(row.scenario_text)}</pre>${row.webhook_error ? `<p class="warn">${esc(row.webhook_error)}</p>` : ""}</article>`).join("") || "<p>Zatím žádný video scénář.</p>"}`;
+}
+
+function projectsTab({ projects, project }) {
+  return `<h2>Projekty</h2>
+<ul>${projects.map((row) => `<li>${esc(row.name)} · ${esc(row.domain)}</li>`).join("")}</ul>
+${project ? `<p class="muted">Publikum: ${esc(project.audience || "neuvedeno")} · Nabídka: ${esc(project.tone_and_offer_prompt || "")}</p>` : ""}
+<h2>+ Nový projekt</h2>
 <form method="post" action="/growth-cockpit/projects" class="stack">
 <label>ID</label><input name="id" required pattern="[a-z0-9-]{2,40}" placeholder="napr-projekt">
 <label>Název</label><input name="name" required>
 <label>Doména</label><input name="domain" required placeholder="example.com">
-<label>Od</label><input name="outreach_from" required placeholder="Jméno &lt;redakce@example.com&gt;">
+<label>E-mail odesílatele</label><input name="outreach_from" required placeholder="Jméno &lt;redakce@example.com&gt;">
 <label>Reply-To</label><input name="reply_to" type="email" required>
-<label>Tón a nabídka</label><textarea name="tone_and_offer_prompt" rows="3"></textarea>
-<label>Cenové kotvy (JSON)</label><textarea name="pricing_tiers_json" rows="3">[]</textarea>
-<label>Denní strop</label><input name="daily_limit" type="number" min="1" max="25" value="5">
-<label>Start rozjezdu</label><input name="warmup_start_date" type="date" required>
-<button type="submit">Přidat další projekt</button>
-</form>
-<form method="post" action="/growth-cockpit/logout"><button type="submit">Odhlásit</button></form>`
-  );
+<label>Publikum</label><input name="audience" placeholder="HR, kliniky, pojišťovny">
+<label>Nabídka</label><textarea name="offer" rows="3" placeholder="Odborná spolupráce, přehled 2027, 14denní pilot"></textarea>
+<input type="hidden" name="pricing_tiers_json" value="[]">
+<input type="hidden" name="daily_limit" value="5">
+<input type="hidden" name="warmup_start_date" value="${esc(pragueDate(new Date()))}">
+<button type="submit">+ Nový projekt</button>
+</form>`;
 }
 
 function draftCard(row, projectId) {
@@ -494,7 +642,8 @@ function draftCard(row, projectId) {
 <label>Předmět</label>
 <input name="subject" value="${esc(row.subject)}" ${locked ? "readonly" : ""}>
 <label>Text</label>
-<textarea name="body_text" rows="8" ${locked ? "readonly" : ""}>${esc(row.body_text)}</textarea>
+<textarea name="body_text" rows="12" ${locked ? "readonly" : ""}>${esc(row.body_text)}</textarea>
+<pre>${esc(row.body_text)}</pre>
 ${locked ? "" : "<button type=\"submit\" class=\"btn-edit\">Upravit</button>"}
 </form>
 ${locked ? "" : `<div class="actions"><form method="post" action="/growth-cockpit/drafts/approve"><input type="hidden" name="project_id" value="${esc(projectId)}"><input type="hidden" name="id" value="${esc(row.id)}"><button type="submit" class="btn-ok">Schválit a odeslat</button></form><form method="post" action="/growth-cockpit/drafts/reject"><input type="hidden" name="project_id" value="${esc(projectId)}"><input type="hidden" name="id" value="${esc(row.id)}"><input type="hidden" name="kind" value="email"><button type="submit" class="btn-no">Zamítnout</button></form></div>`}
@@ -518,6 +667,155 @@ function socialCard(row, projectId) {
 <form method="post" action="/growth-cockpit/drafts/reject"><input type="hidden" name="project_id" value="${esc(projectId)}"><input type="hidden" name="id" value="${esc(row.id)}"><input type="hidden" name="kind" value="social"><button type="submit" class="btn-no">Zamítnout</button></form>
 </div>
 </article>`;
+}
+
+async function lookupAresEndpoint(request, url) {
+  let query = url.searchParams.get("q") || url.searchParams.get("ico") || url.searchParams.get("name") || "";
+  if (request.method === "POST") {
+    const type = request.headers.get("content-type") || "";
+    if (type.includes("application/json")) {
+      const body = await request.json().catch(() => ({}));
+      query = String(body.q || body.ico || body.name || body.email || query);
+    } else {
+      const form = await request.formData();
+      query = String(form.get("q") || form.get("ico") || form.get("name") || form.get("email") || query);
+    }
+  }
+  const found = await lookupAresQuery(query);
+  return Response.json(found, { status: found.ok ? 200 : 400 });
+}
+
+async function saveLead(request, env, url) {
+  const form = await request.formData();
+  const projectId = formProject(url, form);
+  const organization = String(form.get("organization") || "").trim();
+  if (!organization) throw new Error("Chybí název organizace.");
+  const emailRaw = String(form.get("email") || "").trim();
+  const email = emailRaw ? assertReplyTo(emailRaw) : null;
+  const id = crypto.randomUUID();
+  await env.DB.prepare(
+    `INSERT INTO leads (id, project_id, organization, role_target, email, contact_url, segment, status, ico, legal_form, seat)
+     VALUES (?, ?, ?, ?, ?, ?, ?, 'new', ?, ?, ?)`
+  ).bind(
+    id,
+    projectId,
+    organization.slice(0, 180),
+    String(form.get("role_target") || "").slice(0, 120),
+    email,
+    String(form.get("ico") || "") ? `https://ares.gov.cz/ekonomicke-subjekty-v-be/rest/ekonomicke-subjekty/${String(form.get("ico"))}` : null,
+    String(form.get("segment") || "firma_hr").slice(0, 40),
+    String(form.get("ico") || "").slice(0, 8) || null,
+    String(form.get("legal_form") || "").slice(0, 120) || null,
+    String(form.get("seat") || "").slice(0, 240) || null
+  ).run();
+  let note = "Kontakt je uložený.";
+  if (email) {
+    const lead = await env.DB.prepare("SELECT * FROM leads WHERE id = ?").bind(id).first();
+    await insertDraft(env, projectId, id, inquiryDraft(lead));
+    note = "Kontakt je uložený a diplomatický koncept čeká ve frontě. Nic se neodeslalo.";
+  }
+  return redirect(url, projectId, note, "kontakt");
+}
+
+async function approveBulk(request, env, url) {
+  const form = await request.formData();
+  const projectId = formProject(url, form);
+  const rows = (await env.DB.prepare(
+    "SELECT id, step, body_text FROM outbox_drafts WHERE project_id = ? AND status = 'draft'"
+  ).bind(projectId).all()).results || [];
+  let approved = 0;
+  const now = new Date().toISOString();
+  for (const row of rows) {
+    if (Number(row.step) === 1) {
+      try { assertInquiryCopy(row.body_text); } catch { continue; }
+    }
+    if (Number(row.step) === 2) continue;
+    await env.DB.prepare(
+      "UPDATE outbox_drafts SET status = 'approved', approved_at = ? WHERE id = ?"
+    ).bind(now, row.id).run();
+    approved += 1;
+  }
+  return redirect(url, projectId, `Hromadně schváleno konceptů: ${approved}. Odejdou v okně odesílání.`, "fronta");
+}
+
+async function createVideoScenario(request, env, url) {
+  const form = await request.formData();
+  const projectId = formProject(url, form);
+  const topicRaw = String(form.get("topic") || "").trim();
+  const articleUrl = /^https?:\/\//i.test(topicRaw) ? topicRaw : "";
+  const saved = await saveVideoScenario(env, {
+    project_id: projectId,
+    topic: articleUrl ? "" : topicRaw,
+    article_url: articleUrl,
+    style: String(form.get("style") || "rychly_tip"),
+    length_s: Number(form.get("length_s") || 30),
+    voice: String(form.get("voice") || ""),
+    platform: String(form.get("platform") || "tiktok"),
+  });
+  const note = saved.webhook?.ok
+    ? (saved.webhook.skipped ? "Scénář je uložený v kokpitu." : "Scénář je uložený a odeslaný.")
+    : `Scénář je uložený. Webhook: ${saved.webhook?.error || "selhal"}`;
+  return redirect(url, projectId, note, "video");
+}
+
+async function saveVideoScenario(env, raw) {
+  const spec = normalizeVideoInput(raw);
+  if (!spec.topic && spec.article_url) spec.topic = spec.article_url;
+  const scenario = videoScenarioText(spec);
+  const webhook = await postVideoWebhook(env, {
+    project_id: raw.project_id,
+    ...spec,
+    scenario_text: scenario,
+    brand: "ViaLongeVita",
+  });
+  const id = crypto.randomUUID();
+  await env.DB.prepare(
+    `INSERT INTO video_scenarios (id, project_id, article_slug, article_url, topic, style, length_s, voice, platform, scenario_text, webhook_status, webhook_error)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+  ).bind(
+    id,
+    raw.project_id,
+    spec.article_slug || null,
+    spec.article_url || null,
+    spec.topic || null,
+    spec.style,
+    spec.length_s,
+    spec.voice,
+    spec.platform,
+    scenario,
+    webhook.status || (webhook.ok ? "uloženo" : "webhook_error"),
+    webhook.error || null
+  ).run();
+  return { id, scenario, webhook };
+}
+
+async function ensureSchema(env) {
+  if (!env.DB || env.__vlvSchemaReady) return;
+  const statements = [
+    "ALTER TABLE leads ADD COLUMN ico TEXT",
+    "ALTER TABLE leads ADD COLUMN legal_form TEXT",
+    "ALTER TABLE leads ADD COLUMN seat TEXT",
+    "ALTER TABLE projects ADD COLUMN audience TEXT",
+    `CREATE TABLE IF NOT EXISTS video_scenarios (
+      id TEXT PRIMARY KEY,
+      project_id TEXT NOT NULL,
+      article_slug TEXT,
+      article_url TEXT,
+      topic TEXT,
+      style TEXT,
+      length_s INTEGER,
+      voice TEXT,
+      platform TEXT,
+      scenario_text TEXT NOT NULL,
+      webhook_status TEXT,
+      webhook_error TEXT,
+      created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+    )`,
+  ];
+  for (const sql of statements) {
+    try { await env.DB.prepare(sql).run(); } catch { /* column or table already present */ }
+  }
+  env.__vlvSchemaReady = true;
 }
 
 function loginPage(url, error) {
@@ -552,7 +850,11 @@ button{width:100%;margin-top:.7rem;background:#c5b386;color:#0B0F17;border:0;pad
 .btn-ok{background:#c5b386}
 .btn-edit{background:#2a3344;color:#f6f1e7}
 .btn-no{background:#5a2430;color:#f6f1e7}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:.5rem;margin:0 0 1rem}
+.tab{display:block;padding:.85rem .7rem;border-radius:12px;background:#151b27;color:#f6f1e7;text-decoration:none;text-align:center;border:1px solid rgba(197,179,134,.28);min-height:48px}
+.tab.on{background:#c5b386;color:#0B0F17;font-weight:700}
 .switch select{max-width:100%}
+@media (max-width:420px){main{padding:1rem .8rem 5.5rem} .kpis{grid-template-columns:1fr}}
 .note{padding:.7rem .8rem;background:#1c2a22;border-left:3px solid #6f8f5c}
 .warn{color:#f0b4a4}
 .muted{color:#b7c0ce;font:.9rem/1.45 system-ui,sans-serif}
@@ -607,9 +909,10 @@ function withNoIndex(response, path) {
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
 }
 
-function redirect(url, projectId, notice) {
+function redirect(url, projectId, notice, tab) {
   const next = new URL("/growth-cockpit", url.origin);
   if (projectId) next.searchParams.set("project", projectId);
+  if (tab) next.searchParams.set("tab", tab);
   if (notice) next.searchParams.set("notice", notice);
   return Response.redirect(next.toString(), 303);
 }
