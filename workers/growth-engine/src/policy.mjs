@@ -20,7 +20,8 @@ const PLAIN_EMAIL = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
 const RAW_SEGMENT = /\b(firma_hr|klinika_lazne|stat_kraj_mesto|pojistovna|zamestnavatel|benefity|lazne|klinika|instituce)\b/;
 const STREET = /\b(ulice|ul\.|náměstí|namesti|třída|trida)\b/i;
 const LEGAL_SUFFIX = /(?:^|[\s,])(?:s\.\s*r\.\s*o\.|a\.\s*s\.)(?=$|[\s,.;:!?])/i;
-const BANNED_PHRASE = /které může přijmout krátké představení spolupráce|řeší edukaci a prevenci/i;
+const BANNED_PHRASE = /které může přijmout krátké představení spolupráce|řeší edukaci a prevenci|večer sahá po tom, co má po ruce|ViaLongeVita k tomu píše|Právě v tom krátkém čase|Právě tady se nejčastěji láme/i;
+export const MAGAZINE_FIRST_MENTION = "V odborně-edukačním magazínu ViaLongeVita";
 const GLUED_SENTENCE = /[.!?][A-ZÁČĎÉĚÍŇÓŘŠŤÚŮÝŽa-záčďéěíňóřšťúůýž]/;
 
 export function assertPlainEmail(raw) {
@@ -195,6 +196,11 @@ export function assertInquiryCopy(text) {
     if (paragraphs.length !== 4 || paragraphs[0] !== "Dobrý den,") {
       throw new Error("První dopis má mít oslovení a tři odstavce.");
     }
+    const letter = paragraphs.join("\n\n");
+    const firstMagazine = letter.indexOf("ViaLongeVita");
+    if (firstMagazine < 0 || letter.slice(firstMagazine - "V odborně-edukačním magazínu ".length, firstMagazine + "ViaLongeVita".length) !== MAGAZINE_FIRST_MENTION) {
+      throw new Error("První zmínka magazínu musí být „V odborně-edukačním magazínu ViaLongeVita“.");
+    }
   }
   return body;
 }
@@ -234,30 +240,23 @@ export function htmlLetter(paragraphs) {
 function inquiryParagraphs(lead) {
   const org = spokenOrg(lead.organization);
   const kind = segmentKind(lead.segment);
-  if (kind === "klinika") {
+  if (kind === "klinika" || kind === "lazne") {
     return [
-      `V ordinaci ${org} zbývá na vysvětlení jídelníčku často jen pár minut. Pacient odchází s obecnou radou a večer znovu sahá po tom, co má po ruce. Právě v tom krátkém čase se nejčastěji ztratí klidný a srozumitelný výklad.`,
-      "ViaLongeVita k tomu píše texty podle protokolů WHO a českého NZIP. Držíme se běžného talíře, spánku a chůze, bez extrémních diet a bez reklamy na doplňky. Pro praxi připravíme srozumitelné materiály pro pacienty, které navazují na to, co už říkáte v ordinaci.",
-      FIRST_CONTACT_QUESTION,
-    ];
-  }
-  if (kind === "lazne") {
-    return [
-      `V lázeňském provozu, který vede ${org}, zbývá na vysvětlení jídelníčku často jen pár minut. Klient odchází s obecnou radou a večer znovu sahá po tom, co má po ruce. Právě v tom krátkém čase se nejčastěji ztratí klidný a srozumitelný výklad.`,
-      "ViaLongeVita k tomu píše texty podle protokolů WHO a českého NZIP. Držíme se běžného talíře, spánku a chůze, bez extrémních diet a bez reklamy na doplňky. Pro lázně připravíme srozumitelné materiály pro klienty, které navazují na to, co už říkáte při pobytu.",
+      `Při preventivní prohlídce v zařízení ${org} zbývá na vysvětlení režimu často jen krátký čas. Pacient s metabolickým rizikem potřebuje srozumitelný protokol, který naváže na doporučení z ordinace.`,
+      `${MAGAZINE_FIRST_MENTION} vycházíme z protokolů WHO a českého NZIP. Texty drží běžný režim bez extrémních diet a bez reklamy na doplňky. V roce 2027 chceme propojit regionální pacienty s ověřenými pracovišti a ušetřit praxi čas při výkladu režimu.`,
       FIRST_CONTACT_QUESTION,
     ];
   }
   if (kind === "pojistovna" || kind === "urad") {
     return [
-      `U lidí po čtyřicítce a u seniorů se prevence často ztratí mezi obecnými doporučeními. ${org} potřebuje srozumitelný text, který člověk pochopí bez odborného slovníku a bez slibu zázraku. Právě tady se nejčastěji láme, zda rada k lidem vůbec dojde.`,
-      "ViaLongeVita k tomu čerpá z protokolů WHO a českého NZIP. Píšeme o spánku, pohybu a běžném jídle, bez extrémních diet a bez reklamy na doplňky. Pro rok 2027 umíme připravit vzdělávací materiály k prevenci, které se dají předat obyvatelům i pojištěncům.",
+      `${org} potřebuje srozumitelnou zdravotní gramotnost pro obyvatele a pojištěnce. U seniorů od 65 let k tomu patří i prevence pádů, kterou člověk pochopí bez odborného slovníku a bez slibu zázraku.`,
+      `${MAGAZINE_FIRST_MENTION} vycházíme z WHO a českého NZIP. V roce 2027 umíme podpořit vzdělávací práci úřadu nebo pojišťovny materiály k prevenci pádů a běžnému režimu, které se dají předat dál bez dalšího výkladu.`,
       FIRST_CONTACT_QUESTION,
     ];
   }
   return [
-    `V týmu ${org} se únava často ukáže dřív, než ji někdo pojmenuje. Lidé zůstávají déle v práci, večer sahají po rychlém jídle a firemní zdravotní výhody leží nevyužité, protože na ně v běžném týdnu nezbývá čas ani chuť.`,
-    "ViaLongeVita k tomu nabízí praktický rámec podle WHO a českého NZIP: běžný talíř, spánek a krátký pohyb, bez extrémních diet a bez reklamy na doplňky. Vedení firmy může vyzkoušet bezplatný 14denní pilot a ověřit, zda se texty dají použít v péči o zaměstnance.",
+    `V týmu ${org} se únava projeví dřív, než ji personalistika stihne zachytit. Zdravotní výhody pak zůstávají málo využité, i když mají lidem v roce 2027 skutečně sloužit v běžném pracovním týdnu.`,
+    `${MAGAZINE_FIRST_MENTION} nabízíme Štíhlý talíř bez vážení jídla. Malý tým vedení může zdarma vyzkoušet 14denní pilot a ověřit, zda texty sníží únavu týmu a pomohou zdravotní výhody opravdu používat.`,
     FIRST_CONTACT_QUESTION,
   ];
 }
@@ -278,12 +277,12 @@ ${VLV_SIGNATURE}
 function valueOffer(lead) {
   const kind = segmentKind(lead.segment);
   if (kind === "klinika" || kind === "lazne") {
-    return "srozumitelné materiály pro pacienty a klienty, které navazují na běžnou praxi";
+    return "pacientské protokoly podle WHO a NZIP, které šetří čas při výkladu režimu";
   }
   if (kind === "pojistovna" || kind === "urad") {
-    return "vzdělávací materiály k prevenci pro rok 2027 podle WHO a českého NZIP";
+    return "materiály ke zdravotní gramotnosti a prevenci pádů u seniorů od 65 let pro rok 2027";
   }
-  return "bezplatný 14denní pilot pro vedení firmy";
+  return "bezplatný 14denní pilot Štíhlý talíř pro malý tým vedení";
 }
 
 export function valueDraft(lead) {

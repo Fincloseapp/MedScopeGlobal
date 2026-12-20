@@ -50,13 +50,13 @@ function assertFirstEmail(draft) {
   assert.doesNotThrow(() => assertInquiryCopy(draft.body_text));
   assert.equal(draft.body_text.includes(VLV_SIGNATURE), true);
   assert.match(draft.body_text, /S přáním klidného dne/);
-  assert.match(draft.body_text, /WHO a českého NZIP/);
-  assert.match(draft.body_text, /bez extrémních diet a bez reklamy na doplňky/);
+  assert.match(draft.body_text, /V odborně-edukačním magazínu ViaLongeVita/);
   assert.match(draft.body_text, /na tuto adresu, nebo na koho ve vašem týmu se máme obrátit/);
   assert.doesNotMatch(draft.body_text, /https:\/\//);
   assert.doesNotMatch(draft.body_text, /Jmenuji se Klára Dvořáková|píšu z redakce/);
   assert.doesNotMatch(draft.body_text, /Zařadili jsme vás do užšího výběru|První dopis neobsahuje ceny/);
   assert.doesNotMatch(draft.body_text, /které může přijmout krátké představení spolupráce|řeší edukaci a prevenci/);
+  assert.doesNotMatch(draft.body_text, /večer sahá po tom, co má po ruce|ViaLongeVita k tomu píše/);
   assert.doesNotMatch(draft.body_text, /s\.r\.o\.|a\.s\./);
   assert.doesNotMatch(draft.body_text, /MedScopeGlobal|medscopeglobal/);
   assert.doesNotMatch(draft.body_text, /Kč|ceník|PSČ|\b\d{3} \d{2}\b|pojistovna|firma_hr/);
@@ -67,25 +67,30 @@ function assertFirstEmail(draft) {
 
 const clinic = inquiryDraft({ organization: "Canadian Medical", segment: "klinika" });
 assertFirstEmail(clinic);
-assert.match(clinic.body_text, /vysvětlení jídelníčku/);
-assert.match(clinic.body_text, /materiály pro pacienty/);
+assert.match(clinic.body_text, /preventivní prohlídce/);
+assert.match(clinic.body_text, /metabolickým rizikem/);
+assert.match(clinic.body_text, /WHO a českého NZIP/);
+assert.match(clinic.body_text, /bez extrémních diet a bez reklamy na doplňky/);
+assert.match(clinic.body_text, /regionální pacienty s ověřenými pracovišti/);
 
 const spa = inquiryDraft({ organization: "Lázně Luhačovice", segment: "lazne" });
 assertFirstEmail(spa);
-assert.match(spa.body_text, /lázeňském provozu/);
-assert.match(spa.body_text, /materiály pro klienty/);
+assert.match(spa.body_text, /preventivní prohlídce/);
+assert.match(spa.body_text, /ověřenými pracovišti/);
 
 const company = inquiryDraft({ organization: "Škoda Auto a.s.", segment: "zamestnavatel" });
 assertFirstEmail(company);
 assert.match(company.body_text, /únava/);
-assert.match(company.body_text, /zdravotní výhody leží nevyužité/);
+assert.match(company.body_text, /Zdravotní výhody/);
+assert.match(company.body_text, /Štíhlý talíř bez vážení jídla/);
 assert.match(company.body_text, /14denní pilot/);
 assert.match(company.subject, /Škoda Auto$/);
 
 const office = inquiryDraft({ organization: "VZP", segment: "pojistovna" });
 assertFirstEmail(office);
-assert.match(office.body_text, /po čtyřicítce a u seniorů/);
-assert.match(office.body_text, /vzdělávací materiály k prevenci/);
+assert.match(office.body_text, /zdravotní gramotnost/);
+assert.match(office.body_text, /prevence pádů/);
+assert.match(office.body_text, /65 let/);
 
 const stripped = inquiryDraft({ organization: "ZEG Medical s.r.o.", segment: "klinika_lazne" });
 assertFirstEmail(stripped);
@@ -94,15 +99,15 @@ assert.doesNotMatch(stripped.body_text, /s\.r\.o/);
 
 const second = valueDraft({ organization: "Škoda Auto", segment: "firma_hr" });
 assert.equal(second.step, 2);
-assert.match(second.body_text, /bezplatný 14denní pilot pro vedení firmy/);
+assert.match(second.body_text, /bezplatný 14denní pilot Štíhlý talíř pro malý tým vedení/);
 assert.match(second.body_html, new RegExp(VLV_LOGO_URL.replace(/\./g, "\\.")));
 assert.match(second.body_html, /href="https:\/\/vialongevita.com"/);
 assert.doesNotThrow(() => assertFollowupCopy(second.body_text, second.body_html));
 assert.throws(() => assertInquiryCopy(second.body_text));
 const clinicValue = valueDraft({ organization: "Lázně Luhačovice", segment: "lazne" });
-assert.match(clinicValue.body_text, /materiály pro pacienty a klienty/);
+assert.match(clinicValue.body_text, /pacientské protokoly podle WHO a NZIP/);
 const officeValue = valueDraft({ organization: "VZP", segment: "pojistovna" });
-assert.match(officeValue.body_text, /vzdělávací materiály k prevenci pro rok 2027/);
+assert.match(officeValue.body_text, /prevenci pádů u seniorů od 65 let/);
 
 const third = offerDraft({ organization: "VZP", positive_reply_at: "2026-12-20" }, []);
 assert.equal(third.step, 3);
