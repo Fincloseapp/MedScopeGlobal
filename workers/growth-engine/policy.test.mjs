@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import {
   VLV_FROM,
+  VLV_LOGO_URL,
   VLV_REPLY_TO,
+  VLV_SIGNATURE,
+  assertFollowupCopy,
   assertInquiryCopy,
   assertPlainEmail,
   inSendWindow,
@@ -9,15 +12,16 @@ import {
   offerDraft,
   parseFromHeader,
   socialDraftsForArticle,
+  valueDraft,
   warmupCap,
 } from "./src/policy.mjs";
 import { mapAresSubject, normalizeIco, suggestSegment } from "./src/ares.mjs";
 import { videoScenarioText } from "./src/video.mjs";
 
 const from = parseFromHeader(VLV_FROM);
-assert.equal(from.email, "info@vialongevita.com");
+assert.equal(from.email, "klara.dvorakova@vialongevita.com");
 assert.equal(from.name, "Klára Dvořáková");
-assert.equal(assertPlainEmail(VLV_REPLY_TO), "info@vialongevita.com");
+assert.equal(parseFromHeader(VLV_REPLY_TO).email, "klara.dvorakova@vialongevita.com");
 const brokenHost = ["https", "://vialongevita.com"].join("");
 assert.throws(() => parseFromHeader(`Redakce <redakce@${brokenHost}>`));
 assert.throws(() => assertPlainEmail(`redakce@${brokenHost}`));
@@ -38,34 +42,51 @@ assert.equal(warmupCap("2026-12-30", new Date("2026-12-18T10:00:00Z"), 25), 0);
 
 const first = inquiryDraft({ organization: "VZP", role_target: "prevence", segment: "pojistovna" });
 assert.equal(first.step, 1);
+assert.equal(first.body_html, null);
 assert.doesNotThrow(() => assertInquiryCopy(first.body_text));
 assert.doesNotThrow(() => assertInquiryCopy(first.subject));
+assert.match(first.body_text, /VZP v roce 2027 řeší zdravotní gramotnost a prevenci obyvatel/);
 assert.match(first.body_text, /WHO, EFSA a českého NZIP/);
-assert.match(first.body_text, /podpora zdravotní gramotnosti a prevence pro obyvatele v roce 2027/);
 assert.match(first.body_text, /Mohu Vás požádat o nasměrování na správnou osobu nebo oddělení/);
-assert.match(first.body_text, /Klára Dvořáková\nKoordinátorka redakce · ViaLongeVita.com\ninfo@vialongevita.com/);
+assert.match(first.body_text, /S přáním klidného dne/);
+assert.equal(first.body_text.includes(VLV_SIGNATURE), true);
 assert.doesNotMatch(first.body_text, /https:\/\//);
+assert.doesNotMatch(first.body_text, /Jmenuji se Klára Dvořáková|píšu z redakce/);
+assert.doesNotMatch(first.body_text, /Zařadili jsme vás do užšího výběru|První dopis neobsahuje ceny/);
 assert.doesNotMatch(first.body_text, /MedScopeGlobal|medscopeglobal/);
-assert.doesNotMatch(first.body_text, /Kč|ceník|PSČ|\b\d{3} \d{2}\b/);
-assert.doesNotMatch(first.body_text, /MUDr|Ph\.D|Redakce ViaLongeVita/);
+assert.doesNotMatch(first.body_text, /Kč|ceník|PSČ|\b\d{3} \d{2}\b|pojistovna|firma_hr/);
+assert.doesNotMatch(first.body_text, /MUDr|Ph\.D/);
 const hr = inquiryDraft({ organization: "Škoda Auto", segment: "firma_hr" });
-assert.match(hr.body_text, /podpora zdraví a prevence únavy zaměstnanců v roce 2027/);
+assert.match(hr.body_text, /Škoda Auto v roce 2027 řeší zdraví a prevenci únavy zaměstnanců/);
 const clinic = inquiryDraft({ organization: "Lázně Luhačovice", segment: "klinika_lazne" });
-assert.match(clinic.body_text, /edukační přehled a podpora prevence pro pacienty a klienty v roce 2027/);
+assert.match(clinic.body_text, /Lázně Luhačovice v roce 2027 řeší edukaci a prevenci pacientů a klientů/);
 
-const second = offerDraft({ organization: "VZP", positive_reply_at: "2026-12-20" }, [
-  { name: "Základní partner", anchor: "49 000 Kč / čtvrtletí" },
-]);
+const second = valueDraft({ organization: "Škoda Auto", segment: "firma_hr" });
 assert.equal(second.step, 2);
-assert.match(second.body_text, /49 000 Kč/);
+assert.match(second.body_text, /14denní uzavřený pilot Metody Štíhlý talíř pro 20 manažerů, zdarma/);
+assert.match(second.body_html, new RegExp(VLV_LOGO_URL.replace(/\./g, "\\.")));
+assert.match(second.body_html, /href="https:\/\/vialongevita.com"/);
+assert.doesNotThrow(() => assertFollowupCopy(second.body_text, second.body_html));
 assert.throws(() => assertInquiryCopy(second.body_text));
+const clinicValue = valueDraft({ organization: "Lázně Luhačovice", segment: "lazne" });
+assert.match(clinicValue.body_text, /exkluzivní pozici garanta rubriky/);
+const officeValue = valueDraft({ organization: "VZP", segment: "pojistovna" });
+assert.match(officeValue.body_text, /fondy prevence a data NZIP/);
+
+const third = offerDraft({ organization: "VZP", positive_reply_at: "2026-12-20" }, []);
+assert.equal(third.step, 3);
+assert.match(third.body_text, /Základní spolupráce/);
+assert.match(third.body_text, /Exkluzivní garant rubriky \/ Firemní licence PRO — doporučená/);
+assert.match(third.body_text, /Generální partner ekosystému/);
+assert.match(third.body_text, /jeden partner na jednu rubriku/);
+assert.match(third.body_html, /logo-email\.png/);
+assert.throws(() => assertInquiryCopy(third.body_text));
 
 const social = socialDraftsForArticle({ title: "Večerní pojistka", slug: "vecerni-pojistka" });
 assert.deepEqual(social.map((row) => row.kind), ["tiktok", "linkedin", "newsletter"]);
 assert.match(social[0].body_text, /30 sekund/);
 assert.match(social[2].body_text, /49 Kč/);
 assert.doesNotMatch(social[2].body_text, /https:\/\//);
-assert.doesNotMatch(second.body_text, /https:\/\//);
 
 assert.equal(normalizeIco("6947"), "00006947");
 assert.equal(suggestSegment({ obchodniJmeno: "VZP", pravniForma: "325" }), "pojistovna");
