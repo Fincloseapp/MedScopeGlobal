@@ -53,6 +53,22 @@ CREATE TABLE IF NOT EXISTS social_drafts (
   created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
 );
 
+CREATE TABLE IF NOT EXISTS video_scenarios (
+  id TEXT PRIMARY KEY,
+  project_id TEXT NOT NULL REFERENCES projects(id),
+  article_slug TEXT,
+  article_url TEXT,
+  topic TEXT,
+  style TEXT,
+  length_s INTEGER,
+  voice TEXT,
+  platform TEXT,
+  scenario_text TEXT NOT NULL,
+  webhook_status TEXT,
+  webhook_error TEXT,
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+);
+
 CREATE TABLE IF NOT EXISTS replies (
   id TEXT PRIMARY KEY,
   project_id TEXT NOT NULL REFERENCES projects(id),
@@ -68,5 +84,6 @@ CREATE INDEX IF NOT EXISTS idx_leads_project ON leads(project_id);
 CREATE INDEX IF NOT EXISTS idx_outbox_project ON outbox_drafts(project_id, status);
 CREATE INDEX IF NOT EXISTS idx_social_project ON social_drafts(project_id, status);
 CREATE INDEX IF NOT EXISTS idx_replies_project ON replies(project_id);
+CREATE INDEX IF NOT EXISTS idx_video_project ON video_scenarios(project_id, created_at);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_outbox_step ON outbox_drafts(project_id, lead_id, step);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_social_article ON social_drafts(project_id, article_slug, kind);

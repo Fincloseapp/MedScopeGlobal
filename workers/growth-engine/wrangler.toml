@@ -21,3 +21,4 @@ database_id = "71154d3c-288e-45be-befd-94e58dda6ebf"
 # Secrets, set with `npx wrangler secret put` from this directory:
 # RESEND_API_KEY, ADMIN_SECRET
 # Optional: GROWTH_INGEST_SECRET (defaults to ADMIN_SECRET for /api/articles)
+# Optional: VIDEO_FACTORY_WEBHOOK_URL, VIDEO_FACTORY_API_KEY
