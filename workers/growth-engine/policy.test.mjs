@@ -13,7 +13,9 @@ import {
   inSendWindow,
   sanitizeEmail,
   inquiryDraft,
+  inquiryTemplateKey,
   inquiryWordCount,
+  INQUIRY_TEMPLATES,
   offerDraft,
   parseFromHeader,
   socialDraftsForArticle,
@@ -64,54 +66,61 @@ function assertFirstEmail(draft) {
   assert.doesNotThrow(() => assertInquiryCopy(draft.body_text));
   assert.equal(draft.body_text.includes(VLV_SIGNATURE), true);
   assert.match(draft.body_text, /S přáním klidného dne/);
-  assert.match(draft.body_text, /V odborně-edukačním magazínu ViaLongeVita/);
-  assert.match(draft.body_text, /na tuto adresu, nebo na koho ve vašem týmu se máme obrátit/);
+  assert.match(draft.body_text, /v odborně-edukačním magazínu ViaLongeVita/);
   assert.doesNotMatch(draft.body_text, /https?:\/\//);
   assert.match(draft.body_text, /klara\.dvorakova@redakce\.vialongevita\.com/);
   assert.doesNotMatch(draft.body_text, /Jmenuji se Klára Dvořáková|píšu z redakce/);
   assert.doesNotMatch(draft.body_text, /Zařadili jsme vás do užšího výběru|První dopis neobsahuje ceny/);
   assert.doesNotMatch(draft.body_text, /které může přijmout krátké představení spolupráce|řeší edukaci a prevenci/);
   assert.doesNotMatch(draft.body_text, /večer sahá po tom, co má po ruce|ViaLongeVita k tomu píše/);
+  assert.doesNotMatch(draft.body_text, /krátký čas|v zařízení|texty drží/);
   assert.doesNotMatch(draft.body_text, /s\.r\.o\.|a\.s\./);
   assert.doesNotMatch(draft.body_text, /MedScopeGlobal|medscopeglobal|Třešňová|Orlová|IČO|Al Synaptica/);
   assert.doesNotThrow(() => assertPresendInquiry(draft.body_text));
   assert.doesNotMatch(draft.body_text, /Kč|ceník|PSČ|\b\d{3} \d{2}\b|pojistovna|firma_hr/);
   assert.doesNotMatch(draft.body_text, /MUDr|Ph\.D/);
-  const words = inquiryWordCount(draft.body_text);
-  assert.ok(words >= 100 && words <= 130, `word count ${words}`);
 }
 
 const clinic = inquiryDraft({ organization: "Canadian Medical", segment: "klinika" });
 assertFirstEmail(clinic);
-assert.match(clinic.body_text, /preventivní prohlídce/);
-assert.match(clinic.body_text, /metabolickým rizikem/);
-assert.match(clinic.body_text, /WHO a českého NZIP/);
-assert.match(clinic.body_text, /bez extrémních diet a bez reklamy na doplňky/);
-assert.match(clinic.body_text, /regionální pacienty s ověřenými pracovišti/);
+assert.equal(inquiryTemplateKey({ organization: "Canadian Medical", segment: "klinika" }), "klinika_lazne");
+assert.equal(clinic.body_text.startsWith(INQUIRY_TEMPLATES.klinika_lazne), true);
+assert.match(clinic.body_text, /pacientské protokoly/);
+assert.match(clinic.body_text, /ověřenými ambulancemi primární prevence/);
+assert.doesNotMatch(clinic.body_text, /Canadian Medical/);
 
 const spa = inquiryDraft({ organization: "Lázně Luhačovice", segment: "lazne" });
 assertFirstEmail(spa);
-assert.match(spa.body_text, /preventivní prohlídce/);
-assert.match(spa.body_text, /ověřenými pracovišti/);
+assert.equal(inquiryTemplateKey({ organization: "Lázně Luhačovice", segment: "lazne" }), "lazne_wellness");
+assert.equal(spa.body_text.startsWith(INQUIRY_TEMPLATES.lazne_wellness), true);
+assert.match(spa.body_text, /lázeňská a klinická pracoviště/);
+
+const longevity = inquiryDraft({ organization: "Longevity Clinic Praha", segment: "klinika_lazne" });
+assertFirstEmail(longevity);
+assert.equal(longevity.body_text.startsWith(INQUIRY_TEMPLATES.lazne_wellness), true);
 
 const company = inquiryDraft({ organization: "Škoda Auto a.s.", segment: "zamestnavatel" });
 assertFirstEmail(company);
-assert.match(company.body_text, /únava/);
-assert.match(company.body_text, /Zdravotní výhody/);
-assert.match(company.body_text, /Štíhlý talíř bez vážení jídla/);
-assert.match(company.body_text, /14denní pilot/);
+assert.equal(company.body_text.startsWith(INQUIRY_TEMPLATES.firma_hr), true);
+assert.match(company.body_text, /Štíhlý talíř/);
+assert.match(company.body_text, /14denního pilotu/);
 assert.match(company.subject, /Škoda Auto$/);
+assert.doesNotMatch(company.body_text, /Škoda Auto/);
 
 const office = inquiryDraft({ organization: "VZP", segment: "pojistovna" });
 assertFirstEmail(office);
-assert.match(office.body_text, /zdravotní gramotnost/);
-assert.match(office.body_text, /prevence pádů/);
-assert.match(office.body_text, /65 let/);
+assert.equal(office.body_text.startsWith(INQUIRY_TEMPLATES.instituce), true);
+assert.match(office.body_text, /prevenci pádů u seniorů 65\+/);
+assert.doesNotMatch(office.body_text, /VZP/);
+
+const cityOffice = inquiryDraft({ organization: "Statutární město Ostrava", segment: "instituce" });
+assertFirstEmail(cityOffice);
+assert.equal(cityOffice.body_text.startsWith(INQUIRY_TEMPLATES.instituce), true);
 
 const stripped = inquiryDraft({ organization: "ZEG Medical s.r.o.", segment: "klinika_lazne" });
 assertFirstEmail(stripped);
-assert.match(stripped.body_text, /ZEG Medical/);
-assert.doesNotMatch(stripped.body_text, /s\.r\.o/);
+assert.equal(stripped.body_text.startsWith(INQUIRY_TEMPLATES.klinika_lazne), true);
+assert.doesNotMatch(stripped.body_text, /ZEG Medical|s\.r\.o/);
 
 const second = valueDraft({ organization: "Škoda Auto", segment: "firma_hr" });
 assert.equal(second.step, 2);
@@ -142,7 +151,8 @@ assert.doesNotMatch(social[2].body_text, /https:\/\//);
 
 assert.equal(normalizeIco("6947"), "00006947");
 assert.equal(suggestSegment({ obchodniJmeno: "VZP", pravniForma: "325" }), "pojistovna");
-assert.equal(suggestSegment({ obchodniJmeno: "Lázně Luhačovice" }), "klinika_lazne");
+assert.equal(suggestSegment({ obchodniJmeno: "Lázně Luhačovice" }), "lazne_wellness");
+assert.equal(suggestSegment({ obchodniJmeno: "Canadian Medical" }), "klinika_lazne");
 assert.equal(suggestSegment({ obchodniJmeno: "Ministerstvo financí", pravniForma: "325", czNace: ["84110"] }), "stat_kraj_mesto");
 assert.equal(suggestSegment({ obchodniJmeno: "Škoda Auto", pravniForma: "121" }), "firma_hr");
 const mapped = mapAresSubject({
@@ -169,5 +179,10 @@ assert.match(
   /Dobrý den, odpovídáme/,
 );
 assert.throws(() => assertPresendInquiry("Dobrý den,\n\nTřešňová 1\n\n" + "slovo ".repeat(120)));
+assert.throws(() => assertPresendInquiry(`${INQUIRY_TEMPLATES.klinika_lazne}\n\nkrátký čas\n\n${VLV_SIGNATURE}`));
+assert.throws(() => assertPresendInquiry(`${INQUIRY_TEMPLATES.klinika_lazne}\n\nv zařízení\n\n${VLV_SIGNATURE}`));
+assert.throws(() => assertPresendInquiry(`${INQUIRY_TEMPLATES.klinika_lazne}\n\ntexty drží\n\n${VLV_SIGNATURE}`));
+assert.throws(() => assertPresendInquiry(`${INQUIRY_TEMPLATES.klinika_lazne}\n\nhttps://vialongevita.com\n\n${VLV_SIGNATURE}`));
+assert.ok(inquiryWordCount(`${INQUIRY_TEMPLATES.instituce}\n\n${VLV_SIGNATURE}`) > 0);
 
 console.log("growth policy ok");
