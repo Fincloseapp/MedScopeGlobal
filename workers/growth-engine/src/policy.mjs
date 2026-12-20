@@ -19,6 +19,9 @@ Web: vialongevita.com`;
 const PLAIN_EMAIL = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
 const RAW_SEGMENT = /\b(firma_hr|klinika_lazne|stat_kraj_mesto|pojistovna|zamestnavatel|benefity|lazne|klinika|instituce)\b/;
 const STREET = /\b(ulice|ul\.|náměstí|namesti|třída|trida)\b/i;
+const LEGAL_SUFFIX = /(?:^|[\s,])(?:s\.\s*r\.\s*o\.|a\.\s*s\.)(?=$|[\s,.;:!?])/i;
+const BANNED_PHRASE = /které může přijmout krátké představení spolupráce|řeší edukaci a prevenci/i;
+const GLUED_SENTENCE = /[.!?][A-ZÁČĎÉĚÍŇÓŘŠŤÚŮÝŽa-záčďéěíňóřšťúůýž]/;
 
 export function assertPlainEmail(raw) {
   const email = String(raw || "").trim();
@@ -102,21 +105,23 @@ export function warmupCap(warmupStartDate, now, dailyLimit) {
 }
 
 export const FIRST_CONTACT_QUESTION =
-  "Mohu Vás požádat o nasměrování na správnou osobu nebo oddělení, které může přijmout krátké představení spolupráce?";
+  "Mohu se zeptat, zda vám tyto materiály můžeme poslat na tuto adresu, nebo na koho ve vašem týmu se máme obrátit?";
+
+export function spokenOrg(name) {
+  return String(name || "")
+    .replace(/,?\s*(?:spol\.\s*)?s\.\s*r\.\s*o\.?\s*$/i, "")
+    .replace(/,?\s*a\.\s*s\.?\s*$/i, "")
+    .replace(/\s+/g, " ")
+    .trim() || "vaše organizace";
+}
 
 export function segmentKind(segment) {
   const key = String(segment || "").trim();
-  if (key === "klinika_lazne" || key === "klinika" || key === "lazne") return "klinika";
+  if (key === "lazne") return "lazne";
+  if (key === "klinika_lazne" || key === "klinika") return "klinika";
   if (key === "pojistovna") return "pojistovna";
   if (key === "stat_kraj_mesto" || key === "instituce") return "urad";
   return "firma";
-}
-
-export function segmentWorld(segment) {
-  const kind = segmentKind(segment);
-  if (kind === "klinika") return "edukaci a prevenci pacientů a klientů";
-  if (kind === "pojistovna" || kind === "urad") return "zdravotní gramotnost a prevenci obyvatel";
-  return "zdraví a prevenci únavy zaměstnanců";
 }
 
 export function inquiryWordCount(text) {
@@ -126,7 +131,7 @@ export function inquiryWordCount(text) {
     .filter(Boolean).length;
 }
 
-function assertSharedCopy(body) {
+function assertSharedCopy(body, { checkGlue = true } = {}) {
   if (/\b\d{3}\s?\d{2}\b/.test(body)) {
     throw new Error("Dopis nesmí obsahovat poštovní směrovací číslo.");
   }
@@ -141,6 +146,15 @@ function assertSharedCopy(body) {
   }
   if (/\b(MUDr|Mgr|Ing|Ph\.D|CSc|DrSc)\b/.test(body)) {
     throw new Error("Dopis nesmí obsahovat akademický titul.");
+  }
+  if (LEGAL_SUFFIX.test(body)) {
+    throw new Error("Dopis nesmí vkládat s.r.o. ani a.s. do běžné věty.");
+  }
+  if (BANNED_PHRASE.test(body)) {
+    throw new Error("Dopis nesmí obsahovat zakázanou šablonovou frázi.");
+  }
+  if (checkGlue && GLUED_SENTENCE.test(body.replace(VLV_SIGNATURE, ""))) {
+    throw new Error("Dopis nesmí obsahovat slepené věty.");
   }
 }
 
@@ -163,15 +177,23 @@ export function assertInquiryCopy(text) {
   }
   assertSharedCopy(body);
   if (body.length > 120 && !body.includes(FIRST_CONTACT_QUESTION)) {
-    throw new Error("První dopis musí zdvořile požádat o nasměrování na správnou osobu nebo oddělení.");
+    throw new Error("První dopis se musí lidsky zeptat, zda materiály mohou jít na tuto adresu.");
   }
   if (body.length > 120 && !body.includes(VLV_SIGNATURE)) {
     throw new Error("První dopis musí končit podpisem koordinátorky redakce.");
   }
   if (body.length > 120) {
     const words = inquiryWordCount(body);
-    if (words > 85) {
-      throw new Error("První dopis smí mít nejvýše 85 slov.");
+    if (words < 100 || words > 130) {
+      throw new Error("První dopis má mít asi 100 až 130 slov.");
+    }
+    const paragraphs = body
+      .replace(VLV_SIGNATURE, "")
+      .split(/\n\s*\n/)
+      .map((part) => part.trim())
+      .filter(Boolean);
+    if (paragraphs.length !== 4 || paragraphs[0] !== "Dobrý den,") {
+      throw new Error("První dopis má mít oslovení a tři odstavce.");
     }
   }
   return body;
@@ -181,7 +203,7 @@ export function assertFollowupCopy(text, html) {
   const body = String(text || "");
   const markup = String(html || "");
   assertSharedCopy(body);
-  assertSharedCopy(markup);
+  assertSharedCopy(markup, { checkGlue: false });
   if (!markup.includes(`src="${VLV_LOGO_URL}"`)) {
     throw new Error("Druhý a třetí dopis musí mít logo nad podpisem.");
   }
@@ -209,15 +231,44 @@ export function htmlLetter(paragraphs) {
   return `<div style="font:16px/1.5 Georgia,serif;color:#1b1b1b">${blocks}<p><img src="${VLV_LOGO_URL}" alt="ViaLongeVita" width="180" style="display:block;border:0"></p><p>S přáním klidného dne,<br>Klára Dvořáková<br>Koordinátorka redakce · ViaLongeVita<br>E-mail: klara.dvorakova@vialongevita.com<br>Oficiální kontakt redakce: info@vialongevita.com<br>Web: <a href="${VLV_SITE_URL}">https://vialongevita.com</a></p></div>`;
 }
 
+function inquiryParagraphs(lead) {
+  const org = spokenOrg(lead.organization);
+  const kind = segmentKind(lead.segment);
+  if (kind === "klinika") {
+    return [
+      `V ordinaci ${org} zbývá na vysvětlení jídelníčku často jen pár minut. Pacient odchází s obecnou radou a večer znovu sahá po tom, co má po ruce. Právě v tom krátkém čase se nejčastěji ztratí klidný a srozumitelný výklad.`,
+      "ViaLongeVita k tomu píše texty podle protokolů WHO a českého NZIP. Držíme se běžného talíře, spánku a chůze, bez extrémních diet a bez reklamy na doplňky. Pro praxi připravíme srozumitelné materiály pro pacienty, které navazují na to, co už říkáte v ordinaci.",
+      FIRST_CONTACT_QUESTION,
+    ];
+  }
+  if (kind === "lazne") {
+    return [
+      `V lázeňském provozu, který vede ${org}, zbývá na vysvětlení jídelníčku často jen pár minut. Klient odchází s obecnou radou a večer znovu sahá po tom, co má po ruce. Právě v tom krátkém čase se nejčastěji ztratí klidný a srozumitelný výklad.`,
+      "ViaLongeVita k tomu píše texty podle protokolů WHO a českého NZIP. Držíme se běžného talíře, spánku a chůze, bez extrémních diet a bez reklamy na doplňky. Pro lázně připravíme srozumitelné materiály pro klienty, které navazují na to, co už říkáte při pobytu.",
+      FIRST_CONTACT_QUESTION,
+    ];
+  }
+  if (kind === "pojistovna" || kind === "urad") {
+    return [
+      `U lidí po čtyřicítce a u seniorů se prevence často ztratí mezi obecnými doporučeními. ${org} potřebuje srozumitelný text, který člověk pochopí bez odborného slovníku a bez slibu zázraku. Právě tady se nejčastěji láme, zda rada k lidem vůbec dojde.`,
+      "ViaLongeVita k tomu čerpá z protokolů WHO a českého NZIP. Píšeme o spánku, pohybu a běžném jídle, bez extrémních diet a bez reklamy na doplňky. Pro rok 2027 umíme připravit vzdělávací materiály k prevenci, které se dají předat obyvatelům i pojištěncům.",
+      FIRST_CONTACT_QUESTION,
+    ];
+  }
+  return [
+    `V týmu ${org} se únava často ukáže dřív, než ji někdo pojmenuje. Lidé zůstávají déle v práci, večer sahají po rychlém jídle a firemní zdravotní výhody leží nevyužité, protože na ně v běžném týdnu nezbývá čas ani chuť.`,
+    "ViaLongeVita k tomu nabízí praktický rámec podle WHO a českého NZIP: běžný talíř, spánek a krátký pohyb, bez extrémních diet a bez reklamy na doplňky. Vedení firmy může vyzkoušet bezplatný 14denní pilot a ověřit, zda se texty dají použít v péči o zaměstnance.",
+    FIRST_CONTACT_QUESTION,
+  ];
+}
+
 export function inquiryDraft(lead) {
-  const org = String(lead.organization || "vaše organizace").trim();
-  const world = segmentWorld(lead.segment);
+  const org = spokenOrg(lead.organization);
   const subject = `Vzdělávací spolupráce ViaLongeVita — ${org}`;
+  const paragraphs = inquiryParagraphs(lead);
   const body = assertInquiryCopy(`Dobrý den,
 
-${org} v roce 2027 řeší ${world}. Magazín ViaLongeVita k tomu čerpá z údajů WHO, EFSA a českého NZIP.
-
-${FIRST_CONTACT_QUESTION}
+${paragraphs.join("\n\n")}
 
 ${VLV_SIGNATURE}
 `);
@@ -226,17 +277,17 @@ ${VLV_SIGNATURE}
 
 function valueOffer(lead) {
   const kind = segmentKind(lead.segment);
-  if (kind === "klinika") {
-    return "jednu exkluzivní pozici garanta rubriky pro edukaci pacientů a klientů";
+  if (kind === "klinika" || kind === "lazne") {
+    return "srozumitelné materiály pro pacienty a klienty, které navazují na běžnou praxi";
   }
   if (kind === "pojistovna" || kind === "urad") {
-    return "vzdělávací napojení na fondy prevence a data NZIP";
+    return "vzdělávací materiály k prevenci pro rok 2027 podle WHO a českého NZIP";
   }
-  return "14denní uzavřený pilot Metody Štíhlý talíř pro 20 manažerů, zdarma";
+  return "bezplatný 14denní pilot pro vedení firmy";
 }
 
 export function valueDraft(lead) {
-  const org = String(lead.organization || "vaše organizace").trim();
+  const org = spokenOrg(lead.organization);
   const offer = valueOffer(lead);
   const subject = `Podklady ke spolupráci ViaLongeVita — ${org}`;
   const paragraphs = [
@@ -251,7 +302,7 @@ export function valueDraft(lead) {
 }
 
 export function offerDraft(lead, tiers) {
-  const org = String(lead.organization || "vaše organizace").trim();
+  const org = spokenOrg(lead.organization);
   const list = Array.isArray(tiers) && tiers.length
     ? tiers
     : [
