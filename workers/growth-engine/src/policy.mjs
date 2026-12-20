@@ -3,9 +3,12 @@
  * Pure functions — safe to import from Node tests and from the Worker.
  */
 
-export const VLV_FROM = "Redakce ViaLongeVita <redakce@vialongevita.com>";
+export const VLV_FROM = "Klára Dvořáková <info@vialongevita.com>";
 export const VLV_REPLY_TO = "info@vialongevita.com";
-export const VLV_MAILBOX = "redakce@vialongevita.com";
+export const VLV_MAILBOX = "info@vialongevita.com";
+export const VLV_SIGNATURE = `Klára Dvořáková
+Koordinátorka redakce · ViaLongeVita.com
+info@vialongevita.com`;
 
 const PLAIN_EMAIL = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
 
@@ -91,20 +94,24 @@ export function warmupCap(warmupStartDate, now, dailyLimit) {
 }
 
 export const FIRST_CONTACT_QUESTION =
-  "Mám Vám poslat stručný jednostránkový přehled, jak spolupráce vypadá v praxi?";
+  "Mohu Vás požádat o nasměrování na správnou osobu nebo oddělení, které může přijmout krátké představení spolupráce?";
 
 export function segmentFocus(segment) {
   const key = String(segment || "").trim();
   if (key === "klinika_lazne" || key === "klinika" || key === "lazne") {
-    return "péče o klienty, lázeňský režim a srozumitelná prevence po čtyřicítce";
+    return "edukační přehled a podpora prevence pro pacienty a klienty v roce 2027";
   }
-  if (key === "pojistovna") {
-    return "prevence pojištěnců, spánek a pohyb bez strašení";
+  if (key === "pojistovna" || key === "stat_kraj_mesto" || key === "instituce") {
+    return "podpora zdravotní gramotnosti a prevence pro obyvatele v roce 2027";
   }
-  if (key === "stat_kraj_mesto" || key === "instituce") {
-    return "veřejné zdraví, srozumitelná osvěta a ověřené zdroje";
-  }
-  return "péče o lidi v práci, večerní chutě, spánek a pohybová prevence";
+  return "podpora zdraví a prevence únavy zaměstnanců v roce 2027";
+}
+
+export function inquiryWordCount(text) {
+  return String(text || "")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean).length;
 }
 
 export function assertInquiryCopy(text) {
@@ -115,37 +122,44 @@ export function assertInquiryCopy(text) {
   if (/Kč|CZK|1\s*490/i.test(body)) {
     throw new Error("První dopis nesmí obsahovat cenu ani cenovou kotvu.");
   }
-  if (/kupte|sleva|objedn|limitovaná nabídka|poslední šance/i.test(body)) {
+  if (/kupte|sleva|objedn|limitovaná nabídka|poslední šance|ceník/i.test(body)) {
     throw new Error("První dopis nesmí tlačit na platbu ani na prodej.");
   }
+  if (/\b\d{3}\s?\d{2}\b/.test(body)) {
+    throw new Error("První dopis nesmí obsahovat poštovní směrovací číslo.");
+  }
+  if (/\b(MUDr|Mgr|Ing|Ph\.D|CSc|DrSc)\b/.test(body)) {
+    throw new Error("První dopis nesmí obsahovat akademický titul.");
+  }
   if (body.length > 120 && !body.includes(FIRST_CONTACT_QUESTION)) {
-    throw new Error("První dopis musí končit zdvořilou otázkou na jednostránkový přehled.");
+    throw new Error("První dopis musí zdvořile požádat o nasměrování na správnou osobu nebo oddělení.");
+  }
+  if (body.length > 120 && !body.includes(VLV_SIGNATURE)) {
+    throw new Error("První dopis musí končit podpisem koordinátorky redakce.");
+  }
+  if (body.length > 120) {
+    const words = inquiryWordCount(body);
+    if (words < 80 || words > 100) {
+      throw new Error("První dopis musí mít 80 až 100 slov.");
+    }
   }
   return body;
 }
 
 export function inquiryDraft(lead) {
   const org = String(lead.organization || "vaše organizace").trim();
-  const role = String(lead.role_target || "příslušné oddělení").trim();
   const focus = segmentFocus(lead.segment);
-  const seat = String(lead.seat || "").trim();
-  const subject = `Odborná spolupráce a přehled 2027 — ${org}`;
+  const subject = `Vzdělávací spolupráce ViaLongeVita.com — ${org}`;
   const body = assertInquiryCopy(`Dobrý den,
 
-píšu z redakce ViaLongeVita (vialongevita.com). Sledujeme, čemu se ${org} věnuje — ${focus}${seat ? ` se sídlem ${seat}` : ""}. Rádi bychom nejdřív nabídli užitek, ne obchod.
+jmenuji se Klára Dvořáková a píši z ViaLongeVita.com. Jde o vzdělávací platformu, která vychází z údajů WHO, EFSA a českého NZIP. Obracím se na ${org} kvůli tématu: ${focus}.
 
-Konkrétně umíme dát k dispozici:
-- odbornou spolupráci při ověření faktů,
-- vzdělávací přehled prevence na rok 2027,
-- bezplatný 14denní pilot pro 20 manažerů, pokud o něj sami požádáte.
-
-Zajímá nás, zda toto téma spadá k roli „${role}“. První dopis neobsahuje ceny ani výzvu k nákupu.
+Rádi bychom představili, jak lze ověřené informace o prevenci předávat srozumitelně a bez nátlaku. Tato zpráva je pouze úvodní a neobsahuje obchodní nabídku.
 
 ${FIRST_CONTACT_QUESTION}
 
 S pozdravem
-Redakce ViaLongeVita
-vialongevita.com
+${VLV_SIGNATURE}
 `);
   return { step: 1, subject, body_text: body };
 }
@@ -168,8 +182,7 @@ Exkluzivita rubrik se váže na 1. čtvrtletí 2027. Rozsah a termín potvrdíme
 
 Stránka pro partnery: vialongevita.com/cs/inzerce
 
-Redakce ViaLongeVita
-vialongevita.com
+${VLV_SIGNATURE}
 `;
   return { step: 2, subject, body_text: body };
 }
