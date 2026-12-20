@@ -6,6 +6,7 @@ import {
   VLV_SIGNATURE,
   assertFollowupCopy,
   assertInquiryCopy,
+  assertPresendInquiry,
   assertPlainEmail,
   inSendWindow,
   inquiryDraft,
@@ -19,6 +20,7 @@ import {
 } from "./src/policy.mjs";
 import { mapAresSubject, normalizeIco, suggestSegment } from "./src/ares.mjs";
 import { videoScenarioText } from "./src/video.mjs";
+import { extractPlainText, isWatchedMailbox, mailboxOf } from "./src/inbound.mjs";
 
 const from = parseFromHeader(VLV_FROM);
 assert.equal(from.email, "klara.dvorakova@vialongevita.com");
@@ -58,7 +60,8 @@ function assertFirstEmail(draft) {
   assert.doesNotMatch(draft.body_text, /které může přijmout krátké představení spolupráce|řeší edukaci a prevenci/);
   assert.doesNotMatch(draft.body_text, /večer sahá po tom, co má po ruce|ViaLongeVita k tomu píše/);
   assert.doesNotMatch(draft.body_text, /s\.r\.o\.|a\.s\./);
-  assert.doesNotMatch(draft.body_text, /MedScopeGlobal|medscopeglobal/);
+  assert.doesNotMatch(draft.body_text, /MedScopeGlobal|medscopeglobal|Třešňová|Orlová|IČO|Al Synaptica/);
+  assert.doesNotThrow(() => assertPresendInquiry(draft.body_text));
   assert.doesNotMatch(draft.body_text, /Kč|ceník|PSČ|\b\d{3} \d{2}\b|pojistovna|firma_hr/);
   assert.doesNotMatch(draft.body_text, /MUDr|Ph\.D/);
   const words = inquiryWordCount(draft.body_text);
@@ -142,5 +145,15 @@ const video = videoScenarioText({ topic: "Spánek po směně", style: "mytus_fak
 assert.match(video, /Reels/);
 assert.match(video, /15 s/);
 assert.doesNotMatch(video, /MedScopeGlobal|medscopeglobal/);
+
+assert.equal(mailboxOf("Klára <klara.dvorakova@vialongevita.com>"), "klara.dvorakova@vialongevita.com");
+assert.equal(isWatchedMailbox("info@vialongevita.com"), true);
+assert.equal(isWatchedMailbox("social@vialongevita.com"), false);
+assert.match(extractPlainText("From: a@b.c\n\nDobrý den, děkujeme."), /Dobrý den/);
+assert.match(
+  extractPlainText("Content-Type: text/plain; charset=utf-8\n\nDobr=C3=BD den, odpov=C3=ADd=C3=A1me."),
+  /Dobrý den, odpovídáme/,
+);
+assert.throws(() => assertPresendInquiry("Dobrý den,\n\nTřešňová 1\n\n" + "slovo ".repeat(120)));
 
 console.log("growth policy ok");
