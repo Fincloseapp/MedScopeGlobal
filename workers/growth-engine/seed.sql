@@ -8,7 +8,7 @@ INSERT OR IGNORE INTO projects (
   'vialongevita',
   'ViaLongeVita.com',
   'vialongevita.com',
-  'Redakce ViaLongeVita <redakce@vialongevita.com>',
+  'Klára Dvořáková <info@vialongevita.com>',
   'info@vialongevita.com',
   'Spisovná čeština, věcný tón redakce. První dopis je odborný dotaz bez cen a bez přímé reklamy: ověření faktů pro sektorový přehled 2027, nebo bezplatný 14denní pilot pro 20 manažerů, nebo rezervace jedné exkluzivní pozice odborného garanta. Plná nabídka a cenové kotvy až po zaznamenané kladné odpovědi. Odesílatel je schránka redakce na apexu, odpovědi jdou na info@vialongevita.com.',
   '[{"id":"zakladni","name":"Základní partner","anchor":"orientační kotva 49 000 Kč / čtvrtletí — upravte před odesláním"},{"id":"garant","name":"Exkluzivní garant rubriky","anchor":"orientační kotva 120 000 Kč / čtvrtletí — upravte před odesláním"},{"id":"generalni","name":"Generální partner ekosystému","anchor":"orientační kotva 280 000 Kč / čtvrtletí — upravte před odesláním"}]',

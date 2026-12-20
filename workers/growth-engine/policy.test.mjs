@@ -15,7 +15,8 @@ import { mapAresSubject, normalizeIco, suggestSegment } from "./src/ares.mjs";
 import { videoScenarioText } from "./src/video.mjs";
 
 const from = parseFromHeader(VLV_FROM);
-assert.equal(from.email, "redakce@vialongevita.com");
+assert.equal(from.email, "info@vialongevita.com");
+assert.equal(from.name, "Klára Dvořáková");
 assert.equal(assertPlainEmail(VLV_REPLY_TO), "info@vialongevita.com");
 const brokenHost = ["https", "://vialongevita.com"].join("");
 assert.throws(() => parseFromHeader(`Redakce <redakce@${brokenHost}>`));
@@ -35,15 +36,22 @@ assert.equal(warmupCap("2026-12-18", new Date("2027-01-20T10:00:00Z"), 25), 25);
 assert.equal(warmupCap("2026-12-18", new Date("2027-01-20T10:00:00Z"), 8), 8);
 assert.equal(warmupCap("2026-12-30", new Date("2026-12-18T10:00:00Z"), 25), 0);
 
-const first = inquiryDraft({ organization: "VZP", role_target: "prevence" });
+const first = inquiryDraft({ organization: "VZP", role_target: "prevence", segment: "pojistovna" });
 assert.equal(first.step, 1);
 assert.doesNotThrow(() => assertInquiryCopy(first.body_text));
 assert.doesNotThrow(() => assertInquiryCopy(first.subject));
-assert.match(first.body_text, /14denní pilot pro 20 manažerů/);
-assert.match(first.body_text, /Mám Vám poslat stručný jednostránkový přehled, jak spolupráce vypadá v praxi\?/);
-assert.match(first.body_text, /odbornou spolupráci/);
+assert.match(first.body_text, /WHO, EFSA a českého NZIP/);
+assert.match(first.body_text, /podpora zdravotní gramotnosti a prevence pro obyvatele v roce 2027/);
+assert.match(first.body_text, /Mohu Vás požádat o nasměrování na správnou osobu nebo oddělení/);
+assert.match(first.body_text, /Klára Dvořáková\nKoordinátorka redakce · ViaLongeVita.com\ninfo@vialongevita.com/);
 assert.doesNotMatch(first.body_text, /https:\/\//);
 assert.doesNotMatch(first.body_text, /MedScopeGlobal|medscopeglobal/);
+assert.doesNotMatch(first.body_text, /Kč|ceník|PSČ|\b\d{3} \d{2}\b/);
+assert.doesNotMatch(first.body_text, /MUDr|Ph\.D|Redakce ViaLongeVita/);
+const hr = inquiryDraft({ organization: "Škoda Auto", segment: "firma_hr" });
+assert.match(hr.body_text, /podpora zdraví a prevence únavy zaměstnanců v roce 2027/);
+const clinic = inquiryDraft({ organization: "Lázně Luhačovice", segment: "klinika_lazne" });
+assert.match(clinic.body_text, /edukační přehled a podpora prevence pro pacienty a klienty v roce 2027/);
 
 const second = offerDraft({ organization: "VZP", positive_reply_at: "2026-12-20" }, [
   { name: "Základní partner", anchor: "49 000 Kč / čtvrtletí" },

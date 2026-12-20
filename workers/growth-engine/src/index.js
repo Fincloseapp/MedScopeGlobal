@@ -620,7 +620,7 @@ ${project ? `<p class="muted">Publikum: ${esc(project.audience || "neuvedeno")} 
 <label>ID</label><input name="id" required pattern="[a-z0-9-]{2,40}" placeholder="napr-projekt">
 <label>Název</label><input name="name" required>
 <label>Doména</label><input name="domain" required placeholder="example.com">
-<label>E-mail odesílatele</label><input name="outreach_from" required placeholder="Jméno &lt;redakce@example.com&gt;">
+<label>E-mail odesílatele</label><input name="outreach_from" required placeholder="Klára Dvořáková &lt;info@example.com&gt;">
 <label>Reply-To</label><input name="reply_to" type="email" required>
 <label>Publikum</label><input name="audience" placeholder="HR, kliniky, pojišťovny">
 <label>Nabídka</label><textarea name="offer" rows="3" placeholder="Odborná spolupráce, přehled 2027, 14denní pilot"></textarea>
