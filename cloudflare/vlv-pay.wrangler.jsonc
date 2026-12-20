@@ -414,14 +414,6 @@
     {
       "pattern": "www.vialongevita.com/api/*",
       "zone_name": "vialongevita.com"
-    },
-    {
-      "pattern": "vialongevita.com/*",
-      "zone_name": "vialongevita.com"
-    },
-    {
-      "pattern": "www.vialongevita.com/*",
-      "zone_name": "vialongevita.com"
     }
   ],
   "send_email": [
