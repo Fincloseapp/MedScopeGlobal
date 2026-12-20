@@ -10,6 +10,7 @@ import {
   VLV_PROTO_NAV_CS,
   VLV_PROTO_NAV_EN,
 } from "./vlv-brand.js";
+import { apiNotFoundResponse, localeFromPath, looksLikeLegacyNotFound, vlvNotFoundResponse } from "./vlv-not-found.js";
 import { talirDemoHtml as buildTalirDemo } from "./vlv-plan-box.js";
 import { handleCalculatePlate } from "./vlv-plate-api.js";
 import { handleB2bLead, handleB2bLeadApi, isTrzistePath } from "./vlv-b2b.js";
@@ -3627,6 +3628,28 @@ async function fromMagazine(request, env, accessMode, timeoutMs = 1200) {
   }
 }
 
+/** Forward unmatched /api/* to the magazine worker, including POST bodies. */
+async function fromMagazineApi(request, env) {
+  if (!env.MAGAZINE) return null;
+  try {
+    return await env.MAGAZINE.fetch(request);
+  } catch {
+    return null;
+  }
+}
+
+async function magazineApiOrNotFound(request, env) {
+  const upstream = await fromMagazineApi(request, env);
+  if (!upstream) return apiNotFoundResponse();
+  if (upstream.status === 404) return apiNotFoundResponse();
+  const type = upstream.headers.get("content-type") || "";
+  if (/text\/html/i.test(type)) {
+    const html = await upstream.clone().text();
+    if (looksLikeLegacyNotFound(html)) return apiNotFoundResponse();
+  }
+  return upstream;
+}
+
 function isLegalPath(pathname) {
   const path = String(pathname || "").replace(/\/$/, "") || "/";
   return path === "/cs/privacy" || path === "/en/privacy" || path === "/cs/terms" || path === "/en/terms";
@@ -4132,7 +4155,10 @@ async function gatePage(request, env, ctx) {
       const shell = await serveArticleShell(request, env, article, locale, ctx);
       if (shell) return shell;
     }
-    return magazineDownPage(locale, path);
+    if (isVlvHomePath(path) || isPartneriPath(path) || isListingPath(path) || legal) {
+      return magazineDownPage(locale, path);
+    }
+    return vlvNotFoundResponse(locale);
   }
 
   // Prelocked edge article: stream through — do not parse/lock HTML (Workers Free CPU).
@@ -5373,16 +5399,25 @@ Sitemap: https://vialongevita.com/sitemap.xml
     if ((request.method === "GET" || request.method === "HEAD") && (path === "/cs" || path.startsWith("/cs/") || path === "/en" || path.startsWith("/en/"))) {
       const gated = await gatePage(request, env, ctx);
       if (gated) {
+        if (gated.status === 404) return gated;
         if (request.method === "HEAD") return new Response(null, { status: gated.status, headers: gated.headers });
         return gated;
       }
     }
-    // Wildcard install routes (/download*, /install*, …) also catch unrelated paths that MagAZINE used to own.
+    if (path.startsWith("/api/")) {
+      return magazineApiOrNotFound(request, env);
+    }
+    // Unmatched paths must not fall through to the legacy magazine 404 HTML.
     if (!(path === "/cs" || path.startsWith("/cs/") || path === "/en" || path.startsWith("/en/"))) {
       const passthrough = await fromMagazine(request, env);
-      if (passthrough) return passthrough;
+      if (passthrough && passthrough.status >= 300 && passthrough.status < 400) {
+        const location = String(passthrough.headers.get("location") || "");
+        const legacyHost = legacyPortalSlug() + ".com";
+        if (location.toLowerCase().includes(legacyHost)) return vlvNotFoundResponse(localeFromPath(path));
+      }
+      if (passthrough && passthrough.status < 400) return passthrough;
     }
-    return new Response("ViaLongeVita", { status: 404 });
+    return vlvNotFoundResponse(localeFromPath(path));
   },
 
   async scheduled(event, env, ctx) {

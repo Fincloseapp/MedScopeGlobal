@@ -4,6 +4,8 @@
  * static shells.
  */
 
+import { apiNotFoundResponse, looksLikeLegacyNotFound, vlvNotFoundResponse } from "./vlv-not-found.js";
+
 export const VLV_BRAND_QA = "logo-2026-12-11";
 const V = "20261211";
 const A = "/assets/vialongevita";
@@ -172,10 +174,36 @@ export function brandVlvHtml(html, localeHint) {
 }
 
 export async function brandVlvResponse(response, request) {
-  if (!response || response.status !== 200 || request.method !== "GET") return response;
+  if (!response) return response;
+  const url = new URL(request.url);
+  const path = url.pathname.replace(/\/$/, "") || "/";
+  const locale = path.startsWith("/en") ? "en" : "cs";
   const ct = response.headers.get("content-type") || "";
+
+  if (path.startsWith("/api/") && response.status === 404) {
+    if (/application\/json/i.test(ct)) return response;
+    return apiNotFoundResponse();
+  }
+
+  if (response.status === 404 && (request.method === "GET" || request.method === "HEAD")) {
+    if (path.startsWith("/api/")) return apiNotFoundResponse();
+    if (/text\/html|text\/plain/i.test(ct) || !ct) {
+      if (request.method === "HEAD") return vlvNotFoundResponse(locale);
+      const body = await response.text();
+      if (String(body).includes('data-vlv-404="1"')) {
+        const headers = new Headers(response.headers);
+        headers.set("content-type", "text/html; charset=utf-8");
+        headers.delete("content-length");
+        return new Response(body, { status: 404, headers });
+      }
+      return vlvNotFoundResponse(locale);
+    }
+  }
+
+  if (response.status !== 200 || request.method !== "GET") return response;
   if (!/text\/html/i.test(ct) || response.webSocket) return response;
   const html = await response.text();
+  if (looksLikeLegacyNotFound(html)) return vlvNotFoundResponse(locale);
   let out = html;
   try {
     out = brandVlvHtml(html);

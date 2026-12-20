@@ -7,6 +7,7 @@ import {
   renderDbArticle,
 } from "./vlv-editorial.js";
 import { handleGrowthRequest, runGrowthCron } from "./vlv-growth.js";
+import { apiNotFoundResponse, localeFromPath, looksLikeLegacyNotFound, vlvNotFoundResponse } from "./vlv-not-found.js";
 
 export { DOQueueHandler, DOShardedTagCache, BucketCachePurge } from "../.open-next/worker.js";
 
@@ -229,6 +230,9 @@ export default {
       if (request.method === "POST" && url.pathname === "/api/vlv/stripe-webhook") {
         return stripeWebhook(request, env);
       }
+      if (url.pathname.startsWith("/api/")) {
+        return apiNotFoundResponse();
+      }
       if ((request.method === "GET" || request.method === "HEAD") && url.pathname.startsWith("/go/")) {
         return goRedirect(url);
       }
@@ -308,6 +312,22 @@ export default {
         // Prefer Next for remaining magazine paths. Static _vlv misses used to return a stub 404
         // that broke the apex home after assets dropped out of the Worker bundle.
       }
+      const upstream = await worker.fetch(request, env, ctx);
+      if (url.pathname.startsWith("/api/") && upstream.status === 404) return apiNotFoundResponse();
+      if (upstream.status >= 300 && upstream.status < 400) {
+        const location = String(upstream.headers.get("location") || "");
+        const legacyHost = String.fromCharCode(109, 101, 100, 115, 99, 111, 112, 101, 103, 108, 111, 98, 97, 108) + ".com";
+        if (location.toLowerCase().includes(legacyHost)) {
+          return vlvNotFoundResponse(localeFromPath(url.pathname));
+        }
+      }
+      if (upstream.status === 404) return vlvNotFoundResponse(localeFromPath(url.pathname));
+      const ct = upstream.headers.get("content-type") || "";
+      if (/text\/html/i.test(ct) && request.method === "GET") {
+        const html = await upstream.clone().text();
+        if (looksLikeLegacyNotFound(html)) return vlvNotFoundResponse(localeFromPath(url.pathname));
+      }
+      return upstream;
     }
     return worker.fetch(request, env, ctx);
   },

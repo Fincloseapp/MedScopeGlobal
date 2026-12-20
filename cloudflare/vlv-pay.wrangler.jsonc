@@ -3,7 +3,8 @@
   "main": "vlv-pay.js",
   "compatibility_date": "2026-10-31",
   "vars": {
-    "DIARY_URL": "https://jidlo.vialongevita.com"
+    "DIARY_URL": "https://jidlo.vialongevita.com",
+    "GROWTH_ENGINE_URL": "https://vialongevita-growth.dawe-zegzul.workers.dev"
   },
   "compatibility_flags": [
     "nodejs_compat"
@@ -20,6 +21,17 @@
     {
       "binding": "STATIC",
       "service": "vialongevita-static"
+    },
+    {
+      "binding": "GROWTH",
+      "service": "vialongevita-growth"
+    }
+  ],
+  "d1_databases": [
+    {
+      "binding": "GROWTH_DB",
+      "database_name": "growth-crm-db",
+      "database_id": "71154d3c-288e-45be-befd-94e58dda6ebf"
     }
   ],
   "kv_namespaces": [
@@ -393,6 +405,14 @@
     },
     {
       "pattern": "vialongevita.com/install*",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "vialongevita.com/api/*",
+      "zone_name": "vialongevita.com"
+    },
+    {
+      "pattern": "www.vialongevita.com/api/*",
       "zone_name": "vialongevita.com"
     }
   ],
