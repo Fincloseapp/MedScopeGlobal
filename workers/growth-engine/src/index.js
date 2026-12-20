@@ -6,11 +6,13 @@
 import {
   VLV_FROM,
   VLV_REPLY_TO,
+  assertFollowupCopy,
   assertInquiryCopy,
   assertReplyTo,
   inSendWindow,
   inquiryDraft,
   offerDraft,
+  valueDraft,
   parseFromHeader,
   parseTiers,
   pragueDate,
@@ -126,6 +128,11 @@ async function prepareDrafts(env, projectId) {
       made += 1;
     }
     if (lead.positive_reply_at && !steps.has(2)) {
+      const draft = valueDraft(lead);
+      await insertDraft(env, projectId, lead.id, draft);
+      made += 1;
+    }
+    if (lead.positive_reply_at && !steps.has(3)) {
       const draft = offerDraft(lead, tiers);
       await insertDraft(env, projectId, lead.id, draft);
       made += 1;
@@ -136,10 +143,11 @@ async function prepareDrafts(env, projectId) {
 
 async function insertDraft(env, projectId, leadId, draft) {
   if (draft.step === 1) assertInquiryCopy(draft.body_text);
+  else assertFollowupCopy(draft.body_text, draft.body_html);
   await env.DB.prepare(
-    `INSERT OR IGNORE INTO outbox_drafts (id, project_id, lead_id, step, subject, body_text, status)
-     VALUES (?, ?, ?, ?, ?, ?, 'draft')`
-  ).bind(crypto.randomUUID(), projectId, leadId, draft.step, draft.subject, draft.body_text).run();
+    `INSERT OR IGNORE INTO outbox_drafts (id, project_id, lead_id, step, subject, body_text, body_html, status)
+     VALUES (?, ?, ?, ?, ?, ?, ?, 'draft')`
+  ).bind(crypto.randomUUID(), projectId, leadId, draft.step, draft.subject, draft.body_text, draft.body_html || null).run();
 }
 
 async function sendApproved(env, projectId, now) {
@@ -165,13 +173,14 @@ async function sendApproved(env, projectId, now) {
     if (room <= 0) break;
     let result;
     try {
-      if (Number(draft.step) === 2) {
+      if (Number(draft.step) === 1) {
+        assertInquiryCopy(draft.body_text);
+      } else {
         const lead = await env.DB.prepare("SELECT positive_reply_at FROM leads WHERE id = ?").bind(draft.lead_id).first();
         if (!lead?.positive_reply_at) continue;
-      } else {
-        assertInquiryCopy(draft.body_text);
+        assertFollowupCopy(draft.body_text, draft.body_html);
       }
-      result = await deliverPlain(env, project, draft);
+      result = await deliverMail(env, project, draft);
     } catch (error) {
       result = { ok: false, error: error instanceof Error ? error.message : "odeslání selhalo" };
     }
@@ -190,28 +199,34 @@ async function sendApproved(env, projectId, now) {
   return sent;
 }
 
-async function deliverPlain(env, project, draft) {
+async function deliverMail(env, project, draft) {
   const from = parseFromHeader(project.outreach_from || VLV_FROM);
-  const replyTo = assertReplyTo(project.reply_to || VLV_REPLY_TO);
-  const to = assertReplyTo(draft.lead_email);
-  if (/<\s*img\b|<html/i.test(draft.body_text)) {
-    return { ok: false, error: "Jen prostý text." };
+  const replyTo = parseFromHeader(project.reply_to || VLV_REPLY_TO);
+  const to = parseFromHeader(draft.lead_email).email;
+  const step = Number(draft.step);
+  if (step === 1 && (/<\s*img\b|<html/i.test(draft.body_text) || /https?:\/\//i.test(draft.body_text))) {
+    return { ok: false, error: "První dopis je jen prostý text." };
+  }
+  if (step > 1 && !draft.body_html) {
+    return { ok: false, error: "Druhý a třetí dopis potřebují HTML s logem." };
   }
   const key = String(env.RESEND_API_KEY || "").trim();
   if (!key) return { ok: false, error: "Chybí RESEND_API_KEY. Koncept zůstává schválený." };
+  const payload = {
+    from: from.header,
+    to: [to],
+    reply_to: replyTo.header,
+    subject: draft.subject,
+    text: draft.body_text,
+  };
+  if (step > 1) payload.html = draft.body_html;
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: {
       authorization: `Bearer ${key}`,
       "content-type": "application/json",
     },
-    body: JSON.stringify({
-      from: from.header,
-      to: [to],
-      reply_to: replyTo,
-      subject: draft.subject,
-      text: draft.body_text,
-    }),
+    body: JSON.stringify(payload),
   });
   if (!res.ok) {
     const detail = await res.text();
@@ -285,7 +300,7 @@ async function createProject(request, env, url) {
   const id = String(form.get("id") || "").trim().toLowerCase();
   if (!/^[a-z0-9-]{2,40}$/.test(id)) throw new Error("ID projektu: malá písmena, čísla, pomlčka.");
   const from = parseFromHeader(String(form.get("outreach_from") || ""));
-  const reply = assertReplyTo(String(form.get("reply_to") || ""));
+  const reply = parseFromHeader(String(form.get("reply_to") || "")).header;
   const tiers = String(form.get("pricing_tiers_json") || "[]");
   JSON.parse(tiers);
   const audience = String(form.get("audience") || "").slice(0, 400);
@@ -321,10 +336,11 @@ async function editDraft(request, env, url) {
     ).bind(body, id, projectId).run();
   } else {
     const row = await env.DB.prepare(
-      "SELECT step, status FROM outbox_drafts WHERE id = ? AND project_id = ?"
+      "SELECT step, status, body_html FROM outbox_drafts WHERE id = ? AND project_id = ?"
     ).bind(id, projectId).first();
     if (!row || row.status === "sent") throw new Error("Odeslaný dopis už nelze měnit.");
     if (Number(row.step) === 1) assertInquiryCopy(`${subject}\n${body}`);
+    else if (row.body_html) assertFollowupCopy(body, row.body_html);
     await env.DB.prepare(
       "UPDATE outbox_drafts SET subject = ?, body_text = ? WHERE id = ? AND project_id = ?"
     ).bind(subject, body, id, projectId).run();
@@ -352,10 +368,11 @@ async function approveDraft(request, env, url) {
   if (!draft) throw new Error("Koncept neexistuje.");
   if (draft.status === "sent") throw new Error("Dopis už odešel.");
   if (draft.status === "rejected") throw new Error("Zamítnutý koncept nelze schválit.");
-  if (Number(draft.step) === 2 && !draft.positive_reply_at) {
-    throw new Error("Druhý dopis čeká na zaznamenanou kladnou odpověď.");
+  if (Number(draft.step) > 1 && !draft.positive_reply_at) {
+    throw new Error("Další dopis čeká na zaznamenanou kladnou odpověď.");
   }
   if (Number(draft.step) === 1) assertInquiryCopy(draft.body_text);
+  else assertFollowupCopy(draft.body_text, draft.body_html);
   await env.DB.prepare(
     "UPDATE outbox_drafts SET status = 'approved', approved_at = ? WHERE id = ?"
   ).bind(now.toISOString(), id).run();
@@ -448,7 +465,7 @@ async function cockpit(env, url) {
         "SELECT * FROM video_scenarios WHERE project_id = ? ORDER BY created_at DESC LIMIT 40"
       ).bind(projectId).all()).results || []
     : [];
-  const sentOffers = drafts.filter((row) => Number(row.step) === 2 && row.status === "sent").length;
+  const sentOffers = drafts.filter((row) => Number(row.step) === 3 && row.status === "sent").length;
   const waiting = drafts.filter((row) => row.status === "draft").length + social.filter((row) => row.status === "draft").length;
   const socialReady = social.filter((row) => row.status === "draft" || row.status === "approved").length;
   const talking = leads.filter((row) => row.positive_reply_at).length;
@@ -620,8 +637,8 @@ ${project ? `<p class="muted">Publikum: ${esc(project.audience || "neuvedeno")} 
 <label>ID</label><input name="id" required pattern="[a-z0-9-]{2,40}" placeholder="napr-projekt">
 <label>Název</label><input name="name" required>
 <label>Doména</label><input name="domain" required placeholder="example.com">
-<label>E-mail odesílatele</label><input name="outreach_from" required placeholder="Klára Dvořáková &lt;info@example.com&gt;">
-<label>Reply-To</label><input name="reply_to" type="email" required>
+<label>E-mail odesílatele</label><input name="outreach_from" required placeholder="Klára Dvořáková &lt;klara.dvorakova@example.com&gt;">
+<label>Reply-To</label><input name="reply_to" required placeholder="Klára Dvořáková &lt;klara.dvorakova@example.com&gt;">
 <label>Publikum</label><input name="audience" placeholder="HR, kliniky, pojišťovny">
 <label>Nabídka</label><textarea name="offer" rows="3" placeholder="Odborná spolupráce, přehled 2027, 14denní pilot"></textarea>
 <input type="hidden" name="pricing_tiers_json" value="[]">
@@ -729,7 +746,7 @@ async function approveBulk(request, env, url) {
     if (Number(row.step) === 1) {
       try { assertInquiryCopy(row.body_text); } catch { continue; }
     }
-    if (Number(row.step) === 2) continue;
+    if (Number(row.step) !== 1) continue;
     await env.DB.prepare(
       "UPDATE outbox_drafts SET status = 'approved', approved_at = ? WHERE id = ?"
     ).bind(now, row.id).run();
@@ -796,6 +813,7 @@ async function ensureSchema(env) {
     "ALTER TABLE leads ADD COLUMN legal_form TEXT",
     "ALTER TABLE leads ADD COLUMN seat TEXT",
     "ALTER TABLE projects ADD COLUMN audience TEXT",
+    "ALTER TABLE outbox_drafts ADD COLUMN body_html TEXT",
     `CREATE TABLE IF NOT EXISTS video_scenarios (
       id TEXT PRIMARY KEY,
       project_id TEXT NOT NULL,
@@ -815,6 +833,34 @@ async function ensureSchema(env) {
   for (const sql of statements) {
     try { await env.DB.prepare(sql).run(); } catch { /* column or table already present */ }
   }
+  try {
+    const table = await env.DB.prepare("SELECT sql FROM sqlite_master WHERE name = 'outbox_drafts'").first();
+    if (table?.sql && !String(table.sql).includes("1, 2, 3")) {
+      await env.DB.prepare(`CREATE TABLE outbox_drafts_v3 (
+        id TEXT PRIMARY KEY,
+        project_id TEXT NOT NULL,
+        lead_id TEXT NOT NULL,
+        step INTEGER NOT NULL CHECK (step IN (1, 2, 3)),
+        subject TEXT NOT NULL,
+        body_text TEXT NOT NULL,
+        body_html TEXT,
+        status TEXT NOT NULL DEFAULT 'draft',
+        approved_at TEXT,
+        sent_at TEXT,
+        sent_on TEXT,
+        last_error TEXT,
+        created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+      )`).run();
+      await env.DB.prepare(`INSERT INTO outbox_drafts_v3
+        (id, project_id, lead_id, step, subject, body_text, body_html, status, approved_at, sent_at, sent_on, last_error, created_at)
+        SELECT id, project_id, lead_id, step, subject, body_text, body_html, status, approved_at, sent_at, sent_on, last_error, created_at
+        FROM outbox_drafts`).run();
+      await env.DB.prepare("DROP TABLE outbox_drafts").run();
+      await env.DB.prepare("ALTER TABLE outbox_drafts_v3 RENAME TO outbox_drafts").run();
+      await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_outbox_project ON outbox_drafts(project_id, status)").run();
+      await env.DB.prepare("CREATE UNIQUE INDEX IF NOT EXISTS idx_outbox_step ON outbox_drafts(project_id, lead_id, step)").run();
+    }
+  } catch { /* keep the current table if rebuild cannot finish */ }
   env.__vlvSchemaReady = true;
 }
 

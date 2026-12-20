@@ -8,10 +8,10 @@ INSERT OR IGNORE INTO projects (
   'vialongevita',
   'ViaLongeVita.com',
   'vialongevita.com',
-  'Klára Dvořáková <info@vialongevita.com>',
-  'info@vialongevita.com',
-  'Spisovná čeština, věcný tón redakce. První dopis je odborný dotaz bez cen a bez přímé reklamy: ověření faktů pro sektorový přehled 2027, nebo bezplatný 14denní pilot pro 20 manažerů, nebo rezervace jedné exkluzivní pozice odborného garanta. Plná nabídka a cenové kotvy až po zaznamenané kladné odpovědi. Odesílatel je schránka redakce na apexu, odpovědi jdou na info@vialongevita.com.',
-  '[{"id":"zakladni","name":"Základní partner","anchor":"orientační kotva 49 000 Kč / čtvrtletí — upravte před odesláním"},{"id":"garant","name":"Exkluzivní garant rubriky","anchor":"orientační kotva 120 000 Kč / čtvrtletí — upravte před odesláním"},{"id":"generalni","name":"Generální partner ekosystému","anchor":"orientační kotva 280 000 Kč / čtvrtletí — upravte před odesláním"}]',
+  'Klára Dvořáková <klara.dvorakova@vialongevita.com>',
+  'Klára Dvořáková <klara.dvorakova@vialongevita.com>',
+  'Spisovná čeština. První dopis je prostý text bez cen, bez obrázků a bez odkazů https://. Druhý dopis po kladné odpovědi nabízí užitek podle segmentu. Cenové kotvy jdou až ve třetím dopise. Odesílatel i Reply-To: Klára Dvořáková <klara.dvorakova@vialongevita.com>.',
+  '[{"id":"zakladni","name":"Základní spolupráce","anchor":"orientační kotva 49 000 Kč / čtvrtletí — upravte před odesláním"},{"id":"garant","name":"Exkluzivní garant rubriky / Firemní licence PRO — doporučená","anchor":"orientační kotva 120 000 Kč / čtvrtletí — upravte před odesláním"},{"id":"generalni","name":"Generální partner ekosystému","anchor":"orientační kotva 280 000 Kč / čtvrtletí — upravte před odesláním"}]',
   25,
   '2026-12-18'
 );

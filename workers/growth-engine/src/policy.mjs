@@ -1,16 +1,24 @@
 /**
- * Deliverability and Czech two-step rules for the growth worker.
+ * Deliverability and Czech three-step rules for the growth worker.
  * Pure functions — safe to import from Node tests and from the Worker.
  */
 
-export const VLV_FROM = "Klára Dvořáková <info@vialongevita.com>";
-export const VLV_REPLY_TO = "info@vialongevita.com";
-export const VLV_MAILBOX = "info@vialongevita.com";
-export const VLV_SIGNATURE = `Klára Dvořáková
-Koordinátorka redakce · ViaLongeVita.com
-info@vialongevita.com`;
+export const VLV_FROM = "Klára Dvořáková <klara.dvorakova@vialongevita.com>";
+export const VLV_REPLY_TO = "Klára Dvořáková <klara.dvorakova@vialongevita.com>";
+export const VLV_MAILBOX = "klara.dvorakova@vialongevita.com";
+export const VLV_LOGO_URL = "https://vialongevita.com/assets/vialongevita/logo-email.png";
+export const VLV_SITE_URL = "https://vialongevita.com";
+export const VLV_SIGNATURE = `S přáním klidného dne,
+
+Klára Dvořáková
+Koordinátorka redakce · ViaLongeVita
+E-mail: klara.dvorakova@vialongevita.com
+Oficiální kontakt redakce: info@vialongevita.com
+Web: vialongevita.com`;
 
 const PLAIN_EMAIL = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
+const RAW_SEGMENT = /\b(firma_hr|klinika_lazne|stat_kraj_mesto|pojistovna|zamestnavatel|benefity|lazne|klinika|instituce)\b/;
+const STREET = /\b(ulice|ul\.|náměstí|namesti|třída|trida)\b/i;
 
 export function assertPlainEmail(raw) {
   const email = String(raw || "").trim();
@@ -37,7 +45,7 @@ export function parseFromHeader(raw) {
 }
 
 export function assertReplyTo(raw) {
-  return assertPlainEmail(raw);
+  return parseFromHeader(raw).header;
 }
 
 export function pragueParts(now) {
@@ -96,15 +104,19 @@ export function warmupCap(warmupStartDate, now, dailyLimit) {
 export const FIRST_CONTACT_QUESTION =
   "Mohu Vás požádat o nasměrování na správnou osobu nebo oddělení, které může přijmout krátké představení spolupráce?";
 
-export function segmentFocus(segment) {
+export function segmentKind(segment) {
   const key = String(segment || "").trim();
-  if (key === "klinika_lazne" || key === "klinika" || key === "lazne") {
-    return "edukační přehled a podpora prevence pro pacienty a klienty v roce 2027";
-  }
-  if (key === "pojistovna" || key === "stat_kraj_mesto" || key === "instituce") {
-    return "podpora zdravotní gramotnosti a prevence pro obyvatele v roce 2027";
-  }
-  return "podpora zdraví a prevence únavy zaměstnanců v roce 2027";
+  if (key === "klinika_lazne" || key === "klinika" || key === "lazne") return "klinika";
+  if (key === "pojistovna") return "pojistovna";
+  if (key === "stat_kraj_mesto" || key === "instituce") return "urad";
+  return "firma";
+}
+
+export function segmentWorld(segment) {
+  const kind = segmentKind(segment);
+  if (kind === "klinika") return "edukaci a prevenci pacientů a klientů";
+  if (kind === "pojistovna" || kind === "urad") return "zdravotní gramotnost a prevenci obyvatel";
+  return "zdraví a prevenci únavy zaměstnanců";
 }
 
 export function inquiryWordCount(text) {
@@ -114,10 +126,31 @@ export function inquiryWordCount(text) {
     .filter(Boolean).length;
 }
 
+function assertSharedCopy(body) {
+  if (/\b\d{3}\s?\d{2}\b/.test(body)) {
+    throw new Error("Dopis nesmí obsahovat poštovní směrovací číslo.");
+  }
+  if (STREET.test(body)) {
+    throw new Error("Dopis nesmí obsahovat ulici z ARES.");
+  }
+  if (RAW_SEGMENT.test(body)) {
+    throw new Error("Dopis nesmí obsahovat surový štítek segmentu bez diakritiky.");
+  }
+  if (/Zařadili jsme vás do užšího výběru|První dopis neobsahuje ceny/i.test(body)) {
+    throw new Error("Dopis nesmí obsahovat zakázanou katalogovou frázi.");
+  }
+  if (/\b(MUDr|Mgr|Ing|Ph\.D|CSc|DrSc)\b/.test(body)) {
+    throw new Error("Dopis nesmí obsahovat akademický titul.");
+  }
+}
+
 export function assertInquiryCopy(text) {
   const body = String(text || "");
-  if (/<\s*img\b|tracking|pixel/i.test(body)) {
-    throw new Error("První dopis je jen prostý text, bez sledování.");
+  if (/<\s*img\b|<html|tracking|pixel/i.test(body)) {
+    throw new Error("První dopis je jen prostý text, bez obrázků a sledování.");
+  }
+  if (/https?:\/\//i.test(body)) {
+    throw new Error("První dopis nesmí obsahovat odkaz https://.");
   }
   if (/Kč|CZK|1\s*490/i.test(body)) {
     throw new Error("První dopis nesmí obsahovat cenu ani cenovou kotvu.");
@@ -125,12 +158,10 @@ export function assertInquiryCopy(text) {
   if (/kupte|sleva|objedn|limitovaná nabídka|poslední šance|ceník/i.test(body)) {
     throw new Error("První dopis nesmí tlačit na platbu ani na prodej.");
   }
-  if (/\b\d{3}\s?\d{2}\b/.test(body)) {
-    throw new Error("První dopis nesmí obsahovat poštovní směrovací číslo.");
+  if (/Dobrý den,\s*píšu z redakce|Jmenuji se Klára Dvořáková/i.test(body)) {
+    throw new Error("První dopis nesmí začínat představením redakce ani jménem.");
   }
-  if (/\b(MUDr|Mgr|Ing|Ph\.D|CSc|DrSc)\b/.test(body)) {
-    throw new Error("První dopis nesmí obsahovat akademický titul.");
-  }
+  assertSharedCopy(body);
   if (body.length > 120 && !body.includes(FIRST_CONTACT_QUESTION)) {
     throw new Error("První dopis musí zdvořile požádat o nasměrování na správnou osobu nebo oddělení.");
   }
@@ -139,52 +170,107 @@ export function assertInquiryCopy(text) {
   }
   if (body.length > 120) {
     const words = inquiryWordCount(body);
-    if (words < 80 || words > 100) {
-      throw new Error("První dopis musí mít 80 až 100 slov.");
+    if (words > 85) {
+      throw new Error("První dopis smí mít nejvýše 85 slov.");
     }
   }
   return body;
 }
 
+export function assertFollowupCopy(text, html) {
+  const body = String(text || "");
+  const markup = String(html || "");
+  assertSharedCopy(body);
+  assertSharedCopy(markup);
+  if (!markup.includes(`src="${VLV_LOGO_URL}"`)) {
+    throw new Error("Druhý a třetí dopis musí mít logo nad podpisem.");
+  }
+  if (!markup.includes(`href="${VLV_SITE_URL}"`)) {
+    throw new Error("Druhý a třetí dopis musí mít klikací odkaz na web.");
+  }
+  if (/src="https:\/\/vialongevita\.com\/?"/.test(markup)) {
+    throw new Error("Logo musí ukazovat na soubor, ne na holou úvodní stránku.");
+  }
+  return body;
+}
+
+function escapeHtml(value) {
+  return String(value || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+export function htmlLetter(paragraphs) {
+  const blocks = paragraphs
+    .map((part) => `<p>${escapeHtml(part).replace(/\n/g, "<br>")}</p>`)
+    .join("");
+  return `<div style="font:16px/1.5 Georgia,serif;color:#1b1b1b">${blocks}<p><img src="${VLV_LOGO_URL}" alt="ViaLongeVita" width="180" style="display:block;border:0"></p><p>S přáním klidného dne,<br>Klára Dvořáková<br>Koordinátorka redakce · ViaLongeVita<br>E-mail: klara.dvorakova@vialongevita.com<br>Oficiální kontakt redakce: info@vialongevita.com<br>Web: <a href="${VLV_SITE_URL}">https://vialongevita.com</a></p></div>`;
+}
+
 export function inquiryDraft(lead) {
   const org = String(lead.organization || "vaše organizace").trim();
-  const focus = segmentFocus(lead.segment);
-  const subject = `Vzdělávací spolupráce ViaLongeVita.com — ${org}`;
+  const world = segmentWorld(lead.segment);
+  const subject = `Vzdělávací spolupráce ViaLongeVita — ${org}`;
   const body = assertInquiryCopy(`Dobrý den,
 
-jmenuji se Klára Dvořáková a píši z ViaLongeVita.com. Jde o vzdělávací platformu, která vychází z údajů WHO, EFSA a českého NZIP. Obracím se na ${org} kvůli tématu: ${focus}.
-
-Rádi bychom představili, jak lze ověřené informace o prevenci předávat srozumitelně a bez nátlaku. Tato zpráva je pouze úvodní a neobsahuje obchodní nabídku.
+${org} v roce 2027 řeší ${world}. Magazín ViaLongeVita k tomu čerpá z údajů WHO, EFSA a českého NZIP.
 
 ${FIRST_CONTACT_QUESTION}
 
-S pozdravem
 ${VLV_SIGNATURE}
 `);
-  return { step: 1, subject, body_text: body };
+  return { step: 1, subject, body_text: body, body_html: null };
+}
+
+function valueOffer(lead) {
+  const kind = segmentKind(lead.segment);
+  if (kind === "klinika") {
+    return "jednu exkluzivní pozici garanta rubriky pro edukaci pacientů a klientů";
+  }
+  if (kind === "pojistovna" || kind === "urad") {
+    return "vzdělávací napojení na fondy prevence a data NZIP";
+  }
+  return "14denní uzavřený pilot Metody Štíhlý talíř pro 20 manažerů, zdarma";
+}
+
+export function valueDraft(lead) {
+  const org = String(lead.organization || "vaše organizace").trim();
+  const offer = valueOffer(lead);
+  const subject = `Podklady ke spolupráci ViaLongeVita — ${org}`;
+  const paragraphs = [
+    "Dobrý den,",
+    `děkujeme za odpověď. Pro ${org} nejdřív nabízíme užitek: ${offer}.`,
+    "Podrobnosti doplníme až podle toho, co bude pro vaše oddělení praktické.",
+  ];
+  const body_text = `${paragraphs.join("\n\n")}\n\n${VLV_SIGNATURE}\n`;
+  const body_html = htmlLetter(paragraphs);
+  assertFollowupCopy(body_text, body_html);
+  return { step: 2, subject, body_text, body_html };
 }
 
 export function offerDraft(lead, tiers) {
   const org = String(lead.organization || "vaše organizace").trim();
-  const list = Array.isArray(tiers) ? tiers : [];
-  const lines = list
-    .map((tier) => `- ${tier.name}: ${tier.anchor}`)
-    .join("\n");
-  const subject = `Nabídka spolupráce ViaLongeVita — ${org}`;
-  const body = `Dobrý den,
-
-děkujeme za kladnou odpověď. Teprve teď posíláme plnou nabídku spolupráce s redakcí ViaLongeVita pro ${org}.
-
-Tři stupně partnerství (orientační kotvy, před odesláním je lze v kokpitu upravit):
-${lines || "- kotvy doplní redakce před odesláním"}
-
-Exkluzivita rubrik se váže na 1. čtvrtletí 2027. Rozsah a termín potvrdíme až po vašem souhlasu s konkrétním stupněm.
-
-Stránka pro partnery: vialongevita.com/cs/inzerce
-
-${VLV_SIGNATURE}
-`;
-  return { step: 2, subject, body_text: body };
+  const list = Array.isArray(tiers) && tiers.length
+    ? tiers
+    : [
+        { name: "Základní spolupráce", anchor: "orientační kotva 49 000 Kč / čtvrtletí" },
+        { name: "Exkluzivní garant rubriky / Firemní licence PRO — doporučená", anchor: "orientační kotva 120 000 Kč / čtvrtletí" },
+        { name: "Generální partner ekosystému", anchor: "orientační kotva 280 000 Kč / čtvrtletí" },
+      ];
+  const lines = list.map((tier) => `${tier.name}: ${tier.anchor}`).join("\n");
+  const subject = `Kotvy spolupráce ViaLongeVita — ${org}`;
+  const paragraphs = [
+    "Dobrý den,",
+    `pro ${org} posíláme tři cenové kotvy spolupráce:`,
+    lines,
+    "V každém čtvrtletí platí jeden partner na jednu rubriku.",
+  ];
+  const body_text = `${paragraphs.join("\n\n")}\n\n${VLV_SIGNATURE}\n`;
+  const body_html = htmlLetter(paragraphs);
+  assertFollowupCopy(body_text, body_html);
+  return { step: 3, subject, body_text, body_html };
 }
 
 export function socialDraftsForArticle(article) {
