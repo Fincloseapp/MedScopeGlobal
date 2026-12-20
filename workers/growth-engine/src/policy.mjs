@@ -151,6 +151,9 @@ function assertSharedCopy(body, { checkGlue = true } = {}) {
   if (LEGAL_SUFFIX.test(body)) {
     throw new Error("Dopis nesmí vkládat s.r.o. ani a.s. do běžné věty.");
   }
+  if (/Třešňová|Orlová|MedScopeGlobal|IČO|Al Synaptica|rejstřík/i.test(body)) {
+    throw new Error("Dopis nesmí obsahovat údaje vydavatele, IČO ani zápis v rejstříku.");
+  }
   if (BANNED_PHRASE.test(body)) {
     throw new Error("Dopis nesmí obsahovat zakázanou šablonovou frázi.");
   }
@@ -166,6 +169,17 @@ export function assertInquiryCopy(text) {
   }
   if (/https?:\/\//i.test(body)) {
     throw new Error("První dopis nesmí obsahovat odkaz https://.");
+  }
+  if (/Třešňová|Orlová|MedScopeGlobal|IČO|Al Synaptica/i.test(body)) {
+    throw new Error("První dopis nesmí obsahovat adresu vydavatele, IČO ani MedScopeGlobal.");
+  }
+  const opening = body
+    .replace(VLV_SIGNATURE, "")
+    .split(/\n\s*\n/)
+    .map((part) => part.trim())
+    .filter(Boolean)[1] || body;
+  if (/s\.\s*r\.\s*o\./i.test(opening)) {
+    throw new Error("První odstavec nesmí obsahovat s.r.o.");
   }
   if (/Kč|CZK|1\s*490/i.test(body)) {
     throw new Error("První dopis nesmí obsahovat cenu ani cenovou kotvu.");
@@ -203,6 +217,10 @@ export function assertInquiryCopy(text) {
     }
   }
   return body;
+}
+
+export function assertPresendInquiry(text) {
+  return assertInquiryCopy(text);
 }
 
 export function assertFollowupCopy(text, html) {

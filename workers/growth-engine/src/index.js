@@ -8,6 +8,7 @@ import {
   VLV_REPLY_TO,
   assertFollowupCopy,
   assertInquiryCopy,
+  assertPresendInquiry,
   assertReplyTo,
   inSendWindow,
   inquiryDraft,
@@ -20,6 +21,7 @@ import {
   warmupCap,
 } from "./policy.mjs";
 import { lookupAresQuery } from "./ares.mjs";
+import { extractPlainText, isWatchedMailbox, mailboxOf } from "./inbound.mjs";
 import { normalizeVideoInput, postVideoWebhook, videoScenarioText } from "./video.mjs";
 
 export default {
@@ -94,6 +96,10 @@ export default {
     const now = new Date(event?.scheduledTime || Date.now());
     ctx.waitUntil(runCron(env, now));
   },
+
+  async email(message, env) {
+    await handleInboundEmail(message, env);
+  },
 };
 
 async function runCron(env, now) {
@@ -127,7 +133,7 @@ async function prepareDrafts(env, projectId) {
       await insertDraft(env, projectId, lead.id, draft);
       made += 1;
     }
-    if (lead.positive_reply_at && !steps.has(2)) {
+    if ((lead.positive_reply_at || lead.status === "replied") && !steps.has(2)) {
       const draft = valueDraft(lead);
       await insertDraft(env, projectId, lead.id, draft);
       made += 1;
@@ -142,7 +148,7 @@ async function prepareDrafts(env, projectId) {
 }
 
 async function insertDraft(env, projectId, leadId, draft) {
-  if (draft.step === 1) assertInquiryCopy(draft.body_text);
+  if (draft.step === 1) assertPresendInquiry(draft.body_text);
   else assertFollowupCopy(draft.body_text, draft.body_html);
   await env.DB.prepare(
     `INSERT OR IGNORE INTO outbox_drafts (id, project_id, lead_id, step, subject, body_text, body_html, status)
@@ -174,10 +180,10 @@ async function sendApproved(env, projectId, now) {
     let result;
     try {
       if (Number(draft.step) === 1) {
-        assertInquiryCopy(draft.body_text);
+        assertPresendInquiry(draft.body_text);
       } else {
-        const lead = await env.DB.prepare("SELECT positive_reply_at FROM leads WHERE id = ?").bind(draft.lead_id).first();
-        if (!lead?.positive_reply_at) continue;
+        const lead = await env.DB.prepare("SELECT positive_reply_at, status FROM leads WHERE id = ?").bind(draft.lead_id).first();
+        if (!lead?.positive_reply_at && lead?.status !== "replied") continue;
         assertFollowupCopy(draft.body_text, draft.body_html);
       }
       result = await deliverMail(env, project, draft);
@@ -204,8 +210,12 @@ async function deliverMail(env, project, draft) {
   const replyTo = parseFromHeader(project.reply_to || VLV_REPLY_TO);
   const to = parseFromHeader(draft.lead_email).email;
   const step = Number(draft.step);
-  if (step === 1 && (/<\s*img\b|<html/i.test(draft.body_text) || /https?:\/\//i.test(draft.body_text))) {
-    return { ok: false, error: "První dopis je jen prostý text." };
+  if (step === 1) {
+    try {
+      assertPresendInquiry(draft.body_text);
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : "První dopis neprošel kontrolou." };
+    }
   }
   if (step > 1 && !draft.body_html) {
     return { ok: false, error: "Druhý a třetí dopis potřebují HTML s logem." };
@@ -339,7 +349,7 @@ async function editDraft(request, env, url) {
       "SELECT step, status, body_html FROM outbox_drafts WHERE id = ? AND project_id = ?"
     ).bind(id, projectId).first();
     if (!row || row.status === "sent") throw new Error("Odeslaný dopis už nelze měnit.");
-    if (Number(row.step) === 1) assertInquiryCopy(`${subject}\n${body}`);
+    if (Number(row.step) === 1) assertPresendInquiry(`${subject}\n${body}`);
     else if (row.body_html) assertFollowupCopy(body, row.body_html);
     await env.DB.prepare(
       "UPDATE outbox_drafts SET subject = ?, body_text = ? WHERE id = ? AND project_id = ?"
@@ -369,9 +379,10 @@ async function approveDraft(request, env, url) {
   if (draft.status === "sent") throw new Error("Dopis už odešel.");
   if (draft.status === "rejected") throw new Error("Zamítnutý koncept nelze schválit.");
   if (Number(draft.step) > 1 && !draft.positive_reply_at) {
-    throw new Error("Další dopis čeká na zaznamenanou kladnou odpověď.");
+    const lead = await env.DB.prepare("SELECT status FROM leads WHERE id = ?").bind(draft.lead_id).first();
+    if (lead?.status !== "replied") throw new Error("Další dopis čeká na zaznamenanou odpověď.");
   }
-  if (Number(draft.step) === 1) assertInquiryCopy(draft.body_text);
+  if (Number(draft.step) === 1) assertPresendInquiry(draft.body_text);
   else assertFollowupCopy(draft.body_text, draft.body_html);
   await env.DB.prepare(
     "UPDATE outbox_drafts SET status = 'approved', approved_at = ? WHERE id = ?"
@@ -399,6 +410,63 @@ async function rejectDraft(request, env, url) {
     ).bind(id, projectId).run();
   }
   return redirect(url, projectId, "Koncept je zamítnutý.");
+}
+
+async function handleInboundEmail(message, env) {
+  if (!isWatchedMailbox(message.to)) {
+    message.setReject("Tato adresa na growth workeru nepřijímá poštu.");
+    return;
+  }
+  if (!env.DB) throw new Error("D1 chybí");
+  await ensureSchema(env);
+  const raw = await new Response(message.raw).text();
+  const fromEmail = mailboxOf(message.from);
+  const subject = String(message.headers.get("subject") || "").slice(0, 200);
+  const text = extractPlainText(raw) || subject || "Příchozí odpověď bez čitelného textu.";
+  const lead = await env.DB.prepare(
+    "SELECT * FROM leads WHERE project_id = 'vialongevita' AND lower(email) = ?"
+  ).bind(fromEmail).first();
+  await env.DB.prepare(
+    `INSERT INTO replies (id, project_id, lead_id, from_email, body_text, positive)
+     VALUES (?, 'vialongevita', ?, ?, ?, 0)`
+  ).bind(crypto.randomUUID(), lead?.id || null, fromEmail || null, text).run();
+  if (lead) {
+    await env.DB.prepare(
+      "UPDATE leads SET status = 'replied' WHERE id = ?"
+    ).bind(lead.id).run();
+    const existing = await env.DB.prepare(
+      "SELECT id FROM outbox_drafts WHERE project_id = 'vialongevita' AND lead_id = ? AND step = 2"
+    ).bind(lead.id).first();
+    if (!existing) {
+      await insertDraft(env, "vialongevita", lead.id, valueDraft(lead));
+    }
+  }
+  await notifyOwner(env, {
+    fromEmail,
+    to: mailboxOf(message.to),
+    organization: lead?.organization || "neznámý kontakt",
+    subject,
+  });
+}
+
+async function notifyOwner(env, note) {
+  const owner = String(env.ADMIN_NOTIFY_EMAIL || "").trim();
+  const key = String(env.RESEND_API_KEY || "").trim();
+  if (!owner || !key) return;
+  await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: {
+      authorization: `Bearer ${key}`,
+      "content-type": "application/json",
+    },
+    body: JSON.stringify({
+      from: VLV_FROM,
+      to: [owner],
+      reply_to: VLV_REPLY_TO,
+      subject: `Odpověď v kokpitu ViaLongeVita — ${note.organization}`,
+      text: `Do kokpitu přišla odpověď.\nOd: ${note.fromEmail}\nNa: ${note.to}\nKontakt: ${note.organization}\nPředmět: ${note.subject}\nKoncept 2. fáze čeká na schválení. Nic se samo neodeslalo.`,
+    }),
+  }).catch(() => null);
 }
 
 async function recordReply(request, env, url) {
@@ -744,7 +812,7 @@ async function approveBulk(request, env, url) {
   const now = new Date().toISOString();
   for (const row of rows) {
     if (Number(row.step) === 1) {
-      try { assertInquiryCopy(row.body_text); } catch { continue; }
+      try { assertPresendInquiry(row.body_text); } catch { continue; }
     }
     if (Number(row.step) !== 1) continue;
     await env.DB.prepare(
