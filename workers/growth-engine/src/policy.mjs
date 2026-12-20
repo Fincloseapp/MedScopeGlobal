@@ -19,12 +19,42 @@ Oficiální kontakt redakce: info@vialongevita.com
 Web: vialongevita.com`;
 
 const PLAIN_EMAIL = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
-const RAW_SEGMENT = /\b(firma_hr|klinika_lazne|stat_kraj_mesto|pojistovna|zamestnavatel|benefity|lazne|klinika|instituce)\b/;
+const RAW_SEGMENT = /\b(firma_hr|klinika_lazne|lazne_wellness|stat_kraj_mesto|pojistovna|zamestnavatel|benefity|lazne|klinika)\b/;
 const STREET = /\b(ulice|ul\.|náměstí|namesti|třída|trida)\b/i;
 const LEGAL_SUFFIX = /(?:^|[\s,])(?:s\.\s*r\.\s*o\.|a\.\s*s\.)(?=$|[\s,.;:!?])/i;
-const BANNED_PHRASE = /které může přijmout krátké představení spolupráce|řeší edukaci a prevenci|večer sahá po tom, co má po ruce|ViaLongeVita k tomu píše|Právě v tom krátkém čase|Právě tady se nejčastěji láme/i;
-export const MAGAZINE_FIRST_MENTION = "V odborně-edukačním magazínu ViaLongeVita";
+const BANNED_PHRASE = /které může přijmout krátké představení spolupráce|řeší edukaci a prevenci|večer sahá po tom, co má po ruce|ViaLongeVita k tomu píše|Právě v tom krátkém čase|Právě tady se nejčastěji láme|krátký čas|v zařízení|texty drží/i;
+export const MAGAZINE_FIRST_MENTION = "v odborně-edukačním magazínu ViaLongeVita";
 const GLUED_SENTENCE = /[.!?][A-ZÁČĎÉĚÍŇÓŘŠŤÚŮÝŽa-záčďéěíňóřšťúůýž]/;
+const SPA_OR_LONGEVITY = /lázn|lazn|\bspa\b|wellness|longevity|dlouhověk|dlouhovek|zdrav[eé]\s+stárnut/i;
+
+export const INQUIRY_TEMPLATES = {
+  klinika_lazne: `Dobrý den,
+
+v odborně-edukačním magazínu ViaLongeVita připravujeme pro rok 2027 přehledné pacientské protokoly zaměřené na výživu, spánek a pohyb, které vycházejí výhradně z doporučení WHO a českého NZIP — bez extrémních diet a bez reklamy na doplňky stravy.
+
+Pacienti dnes často hledají informace na internetu a narážejí na protichůdné rady. Naším cílem je nabídnout jim srozumitelné podklady pro domácí režim a zároveň v roce 2027 propojit čtenáře v regionu s ověřenými ambulancemi primární prevence.
+
+Ráda bych Vám zaslala krátkou ukázku těchto materiálů i informaci k možnosti zařazení Vaší ambulance do regionálního přehledu. Mohu podklady poslat na tuto adresu, nebo se mám obrátit na jiný kontakt ve Vašem týmu?`,
+  lazne_wellness: `Dobrý den,
+
+v odborně-edukačním magazínu ViaLongeVita připravujeme pro rok 2027 sérii témat zaměřených na primární prevenci, regeneraci a zdravé stárnutí, postavenou výhradně na recenzovaných studiích (PubMed) a doporučeních WHO a českého NZIP.
+
+Pro naši rubriku Prevence a zdravé stárnutí nyní oslovujeme prověřená lázeňská a klinická pracoviště s nabídkou exkluzivního odborného partnerství pro 1. čtvrtletí roku 2027. Ráda bych Vám zaslala stručné představení formátu i skladby našich čtenářů.
+
+Mohu podklady poslat na tuto adresu, nebo se mám obrátit na kolegu, který má u Vás na starosti odbornou komunikaci a marketing?`,
+  firma_hr: `Dobrý den,
+
+v odborně-edukačním magazínu ViaLongeVita jsme na základě doporučení WHO a českého NZIP vytvořili přehledný digitální program Štíhlý talíř a krátké pohybové i spánkové protokoly, které fungují bez vážení jídla i při běžném pracovním tempu.
+
+V souvislosti s novými pravidly zaměstnaneckých benefitů a péče o prevenci v roce 2027 nyní pro několik firem otevíráme možnost vyzkoušet tento program formou bezplatného 14denního pilotu pro užší tým vedení — bez jakýchkoliv závazků.
+
+Ráda bych Vám zaslala stručný jednostránkový přehled, jak program v praxi funguje. Mohu podklady poslat přímo Vám, nebo se mám obrátit na jiného kolegu ve Vašem týmu?`,
+  instituce: `Dobrý den,
+
+v odborně-edukačním magazínu ViaLongeVita zpracováváme oficiální doporučení WHO a českého NZIP do podoby srozumitelných praktických programů pro veřejnost — se zaměřením na primární prevenci, pohyb, spánkovou hygienu a prevenci pádů u seniorů 65+.
+
+Rádi bychom Vám představili možnosti, jak naši platformu využít pro podporu osvětových a preventivních aktivit Vaší instituce v roce 2027. Na koho se prosím mohu obrátit, abych zaslala stručné shrnutí na správné oddělení?`,
+};
 
 export function sanitizeEmail(email) {
   const cleaned = String(email || "")
@@ -128,11 +158,38 @@ export function spokenOrg(name) {
 
 export function segmentKind(segment) {
   const key = String(segment || "").trim();
-  if (key === "lazne") return "lazne";
+  if (key === "lazne" || key === "lazne_wellness") return "lazne";
   if (key === "klinika_lazne" || key === "klinika") return "klinika";
   if (key === "pojistovna") return "pojistovna";
   if (key === "stat_kraj_mesto" || key === "instituce") return "urad";
   return "firma";
+}
+
+export function inquiryTemplateKey(lead) {
+  const key = String(lead?.segment || "").trim();
+  const blob = `${lead?.organization || ""} ${lead?.role_target || ""} ${lead?.legal_form || ""}`;
+  if (key === "lazne" || key === "lazne_wellness" || key === "wellness") return "lazne_wellness";
+  if ((key === "klinika_lazne" || key === "klinika") && SPA_OR_LONGEVITY.test(blob)) return "lazne_wellness";
+  if (key === "klinika_lazne" || key === "klinika") return "klinika_lazne";
+  if (key === "pojistovna" || key === "stat_kraj_mesto" || key === "instituce") return "instituce";
+  return "firma_hr";
+}
+
+export function inquiryLetter(lead) {
+  return INQUIRY_TEMPLATES[inquiryTemplateKey(lead)];
+}
+
+function normalizeLetter(text) {
+  return String(text || "").replace(/\r\n/g, "\n").trim();
+}
+
+function letterWithoutSignature(text) {
+  return normalizeLetter(String(text || "").replace(VLV_SIGNATURE, ""));
+}
+
+function matchesFixedTemplate(text) {
+  const letter = letterWithoutSignature(text);
+  return Object.values(INQUIRY_TEMPLATES).some((template) => letter === normalizeLetter(template));
 }
 
 export function inquiryWordCount(text) {
@@ -183,6 +240,9 @@ export function assertInquiryCopy(text) {
   if (/Třešňová|Orlová|MedScopeGlobal|IČO|Al Synaptica/i.test(body)) {
     throw new Error("První dopis nesmí obsahovat adresu vydavatele, IČO ani MedScopeGlobal.");
   }
+  if (/krátký čas|v zařízení|texty drží/i.test(body)) {
+    throw new Error("První dopis nesmí obsahovat zakázanou šablonovou frázi.");
+  }
   const opening = body
     .replace(VLV_SIGNATURE, "")
     .split(/\n\s*\n/)
@@ -201,29 +261,18 @@ export function assertInquiryCopy(text) {
     throw new Error("První dopis nesmí začínat představením redakce ani jménem.");
   }
   assertSharedCopy(body);
-  if (body.length > 120 && !body.includes(FIRST_CONTACT_QUESTION)) {
-    throw new Error("První dopis se musí lidsky zeptat, zda materiály mohou jít na tuto adresu.");
-  }
   if (body.length > 120 && !body.includes(VLV_SIGNATURE)) {
     throw new Error("První dopis musí končit podpisem koordinátorky redakce.");
   }
+  if (body.length > 120 && !matchesFixedTemplate(body)) {
+    throw new Error("První dopis musí použít pevnou šablonu beze změny vět.");
+  }
   if (body.length > 120) {
-    const words = inquiryWordCount(body);
-    if (words < 100 || words > 130) {
-      throw new Error("První dopis má mít asi 100 až 130 slov.");
-    }
-    const paragraphs = body
-      .replace(VLV_SIGNATURE, "")
-      .split(/\n\s*\n/)
-      .map((part) => part.trim())
-      .filter(Boolean);
-    if (paragraphs.length !== 4 || paragraphs[0] !== "Dobrý den,") {
-      throw new Error("První dopis má mít oslovení a tři odstavce.");
-    }
-    const letter = paragraphs.join("\n\n");
+    const letter = letterWithoutSignature(body);
     const firstMagazine = letter.indexOf("ViaLongeVita");
-    if (firstMagazine < 0 || letter.slice(firstMagazine - "V odborně-edukačním magazínu ".length, firstMagazine + "ViaLongeVita".length) !== MAGAZINE_FIRST_MENTION) {
-      throw new Error("První zmínka magazínu musí být „V odborně-edukačním magazínu ViaLongeVita“.");
+    const prefix = "v odborně-edukačním magazínu ";
+    if (firstMagazine < 0 || letter.slice(firstMagazine - prefix.length, firstMagazine + "ViaLongeVita".length) !== MAGAZINE_FIRST_MENTION) {
+      throw new Error("První zmínka magazínu musí být „v odborně-edukačním magazínu ViaLongeVita“.");
     }
   }
   return body;
@@ -265,37 +314,10 @@ export function htmlLetter(paragraphs) {
   return `<div style="font:16px/1.5 Georgia,serif;color:#1b1b1b">${blocks}<p><img src="${VLV_LOGO_URL}" alt="ViaLongeVita" width="180" style="display:block;border:0"></p><p>S přáním klidného dne,<br>Klára Dvořáková<br>Koordinátorka redakce · ViaLongeVita<br>E-mail: ${SENDER_EMAIL}<br>Oficiální kontakt redakce: info@vialongevita.com<br>Web: <a href="${VLV_SITE_URL}">https://vialongevita.com</a></p></div>`;
 }
 
-function inquiryParagraphs(lead) {
-  const org = spokenOrg(lead.organization);
-  const kind = segmentKind(lead.segment);
-  if (kind === "klinika" || kind === "lazne") {
-    return [
-      `Při preventivní prohlídce v zařízení ${org} zbývá na vysvětlení režimu často jen krátký čas. Pacient s metabolickým rizikem potřebuje srozumitelný protokol, který naváže na doporučení z ordinace.`,
-      `${MAGAZINE_FIRST_MENTION} vycházíme z protokolů WHO a českého NZIP. Texty drží běžný režim bez extrémních diet a bez reklamy na doplňky. V roce 2027 chceme propojit regionální pacienty s ověřenými pracovišti a ušetřit praxi čas při výkladu režimu.`,
-      FIRST_CONTACT_QUESTION,
-    ];
-  }
-  if (kind === "pojistovna" || kind === "urad") {
-    return [
-      `${org} potřebuje srozumitelnou zdravotní gramotnost pro obyvatele a pojištěnce. U seniorů od 65 let k tomu patří i prevence pádů, kterou člověk pochopí bez odborného slovníku a bez slibu zázraku.`,
-      `${MAGAZINE_FIRST_MENTION} vycházíme z WHO a českého NZIP. V roce 2027 umíme podpořit vzdělávací práci úřadu nebo pojišťovny materiály k prevenci pádů a běžnému režimu, které se dají předat dál bez dalšího výkladu.`,
-      FIRST_CONTACT_QUESTION,
-    ];
-  }
-  return [
-    `V týmu ${org} se únava projeví dřív, než ji personalistika stihne zachytit. Zdravotní výhody pak zůstávají málo využité, i když mají lidem v roce 2027 skutečně sloužit v běžném pracovním týdnu.`,
-    `${MAGAZINE_FIRST_MENTION} nabízíme Štíhlý talíř bez vážení jídla. Malý tým vedení může zdarma vyzkoušet 14denní pilot a ověřit, zda texty sníží únavu týmu a pomohou zdravotní výhody opravdu používat.`,
-    FIRST_CONTACT_QUESTION,
-  ];
-}
-
 export function inquiryDraft(lead) {
   const org = spokenOrg(lead.organization);
   const subject = `Vzdělávací spolupráce ViaLongeVita — ${org}`;
-  const paragraphs = inquiryParagraphs(lead);
-  const body = assertInquiryCopy(`Dobrý den,
-
-${paragraphs.join("\n\n")}
+  const body = assertInquiryCopy(`${inquiryLetter(lead)}
 
 ${VLV_SIGNATURE}
 `);

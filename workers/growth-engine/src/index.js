@@ -355,7 +355,12 @@ async function editDraft(request, env, url) {
       "SELECT step, status, body_html FROM outbox_drafts WHERE id = ? AND project_id = ?"
     ).bind(id, projectId).first();
     if (!row || row.status === "sent") throw new Error("Odeslaný dopis už nelze měnit.");
-    if (Number(row.step) === 1) assertPresendInquiry(`${subject}\n${body}`);
+    if (Number(row.step) === 1) {
+      assertPresendInquiry(body);
+      if (/https?:\/\//i.test(subject) || /Třešňová|Orlová|MedScopeGlobal|krátký čas|v zařízení|texty drží/i.test(subject)) {
+        throw new Error("Předmět prvního dopisu neprošel kontrolou.");
+      }
+    }
     else if (row.body_html) assertFollowupCopy(body, row.body_html);
     await env.DB.prepare(
       "UPDATE outbox_drafts SET subject = ?, body_text = ? WHERE id = ? AND project_id = ?"
@@ -659,7 +664,7 @@ function renderLookup(found, projectId, query) {
 <input type="hidden" name="legal_form" value="${esc(row.pravniForma)}">
 <label>Segment</label>
 <select name="segment">
-${["firma_hr", "klinika_lazne", "pojistovna", "stat_kraj_mesto"].map((seg) => `<option value="${seg}"${seg === row.segment ? " selected" : ""}>${seg}</option>`).join("")}
+${["firma_hr", "klinika_lazne", "lazne_wellness", "pojistovna", "stat_kraj_mesto"].map((seg) => `<option value="${seg}"${seg === row.segment ? " selected" : ""}>${seg}</option>`).join("")}
 </select>
 <label>E-mail (volitelné, bez něj se koncept nezaloží)</label>
 <input name="email" type="email" value="${esc(found.email || "")}">

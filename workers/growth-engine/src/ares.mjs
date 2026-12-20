@@ -57,8 +57,11 @@ export function suggestSegment(subject) {
   ) {
     return "pojistovna";
   }
+  if (/lázn|lazn|\bspa\b|wellness|longevity|dlouhověk|dlouhovek/.test(blob)) {
+    return "lazne_wellness";
+  }
   if (
-    /lázn|lazn|klinik|nemocnic|poliklinik|medical|synlab|\beuc\b/.test(blob) ||
+    /klinik|nemocnic|poliklinik|medical|synlab|\beuc\b/.test(blob) ||
     primary.startsWith("86")
   ) {
     return "klinika_lazne";
