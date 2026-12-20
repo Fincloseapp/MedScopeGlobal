@@ -539,9 +539,12 @@ function fixVlvArticleChrome(html, localeHint, env) {
   out = out.replace(/\/(cs|en)\/vialongevita\/trziste/gi, "/$1/trziste");
   out = out.replace(/\/(cs|en)\/vialongevita\/salon/gi, "/$1/salon");
   out = out.replace(/\/assets\/vialongevita\/lockup\.png/gi, "/assets/magazine/vialongevita-email-lockup.jpg");
-  out = out.replace(/\/og-default\.png/gi, "/assets/vialongevita/og-default.png");
-  out = out.replace(/\/assets\/vialongevita\/og-default\.png/gi, "/assets/vialongevita/og-default.png");
+  out = out.replace(/\/assets\/vialongevita\/(?:assets\/vialongevita\/)+og-default\.png/gi, "/assets/vialongevita/og-default.png");
+  out = out.replace(/(?<!\/assets\/vialongevita)\/og-default\.png/gi, "/assets/vialongevita/og-default.png");
   out = out.replace(/\/assets\/vialongevita\/install-og\.png/gi, "/assets/vialongevita/og-default.png");
+  out = out.replace(/VitaScope,?/gi, "");
+  out = out.replace(/,{2,}/g, ",");
+  out = out.replace(/Články čísla/g, "Články a odborné protokoly");
   // Free Workers: never hit MagAZINE OpenNext image optimizer from static shells.
   out = out.replace(/\/_next\/image\?url=([^"'&\s]+)(?:&amp;|&)w=\d+(?:&amp;|&)q=\d+/gi, (_, enc) => {
     try {
@@ -4031,7 +4034,7 @@ async function serveListingShell(request, env, locale, kind) {
   }
   if (!html || html.length < 100) {
     html = cs
-      ? `<!doctype html><html lang="cs" data-site="vialongevita"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>Články | ViaLongeVita</title></head><body>${vlvChromeHeader("cs")}<main style="max-width:40rem;margin:auto;padding:2.5rem 1.25rem"><p>ViaLongeVita</p><h1>Články čísla</h1><p>Otevřete aktuální číslo — články jsou uložené u vydání.</p><p><a href="/cs">Aktuální číslo</a> · <a href="/cs/predplatne">Předplatné</a> · <a href="/cs/vialongevita/protokoly">${VLV_PROTO_NAV_CS}</a></p></main>${vlvChromeFooter("cs")}</body></html>`
+      ? `<!doctype html><html lang="cs" data-site="vialongevita"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>Články | ViaLongeVita</title></head><body>${vlvChromeHeader("cs")}<main style="max-width:40rem;margin:auto;padding:2.5rem 1.25rem"><p>ViaLongeVita</p><h1>Články a odborné protokoly</h1><p>Otevřete aktuální číslo — články jsou uložené u vydání.</p><p><a href="/cs">Aktuální číslo</a> · <a href="/cs/predplatne">Předplatné</a> · <a href="/cs/vialongevita/protokoly">${VLV_PROTO_NAV_CS}</a></p></main>${vlvChromeFooter("cs")}</body></html>`
       : `<!doctype html><html lang="en" data-site="vialongevita"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>Articles | ViaLongeVita</title></head><body>${vlvChromeHeader("en")}<main style="max-width:40rem;margin:auto;padding:2.5rem 1.25rem"><p>ViaLongeVita</p><h1>Issue articles</h1><p>Open the current issue — the articles are saved with it.</p><p><a href="/en">Current issue</a> · <a href="/en/predplatne">Subscribe</a> · <a href="/en/vialongevita/protokoly">${VLV_PROTO_NAV_EN}</a></p></main>${vlvChromeFooter("en")}</body></html>`;
   }
   html = fixVlvArticleChrome(html, lang);
@@ -5225,9 +5228,17 @@ Sitemap: https://vialongevita.com/sitemap.xml
       (path === "/cs/kvizy" || path === "/en/kvizy" || path === "/en/quizzes")
     ) {
       const locale = path.startsWith("/en") ? "en" : "cs";
-      const response = quizPage(locale);
-      if (request.method === "HEAD") return new Response(null, { status: response.status, headers: response.headers });
-      return response;
+      const raw = quizPage(locale);
+      let html = await raw.text();
+      if (!html.includes('data-vlv-chrome="1"')) {
+        html = html.replace(/<\/head>/i, `<style id="data-vlv-article-chrome">${VLV_CHROME_CSS}</style></head>`);
+        html = html.replace(/<body([^>]*)>/i, `<body$1>${vlvChromeHeader(locale, env)}`);
+        html = html.replace(/<\/body>/i, `${vlvChromeFooter(locale)}</body>`);
+      }
+      const headers = new Headers(raw.headers);
+      headers.delete("content-length");
+      if (request.method === "HEAD") return new Response(null, { status: 200, headers });
+      return new Response(html, { status: 200, headers });
     }
     // Native B2B inzerce landing — clinics, spas, partners (prefer pay over static shell).
     if ((request.method === "GET" || request.method === "HEAD") && isInzerceLandingPath(path)) {

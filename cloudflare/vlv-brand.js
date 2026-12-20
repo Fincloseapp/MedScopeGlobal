@@ -130,8 +130,18 @@ export function rewriteProtocolNavLabels(html) {
     );
 }
 
+function normalizePublicHtml(html) {
+  return String(html || "")
+    .replace(/\/assets\/vialongevita\/(?:assets\/vialongevita\/)+og-default\.png/gi, "/assets/vialongevita/og-default.png")
+    .replace(/(?<!\/assets\/vialongevita)\/og-default\.png/gi, "/assets/vialongevita/og-default.png")
+    .replace(/\/assets\/vialongevita\/install-og\.png/gi, "/assets/vialongevita/og-default.png")
+    .replace(/VitaScope,?/gi, "")
+    .replace(/,{2,}/g, ",")
+    .replace(/Články čísla/g, "Články a odborné protokoly");
+}
+
 export function brandVlvHtml(html, localeHint) {
-  let out = rewriteProtocolNavLabels(scrubVisitorHtml(html));
+  let out = normalizePublicHtml(rewriteProtocolNavLabels(scrubVisitorHtml(html)));
   if (!out || out.includes(`data-vlv-brand="${VLV_BRAND_QA}"`)) return out;
   if (!/vlv-site-header|vlv-site-footer|data-site="vialongevita"/.test(out)) return out;
   const lang = detectLang(out, localeHint);

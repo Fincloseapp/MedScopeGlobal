@@ -182,7 +182,12 @@ function rewriteProtokolyHtml(html, lang, env, { unlock = false } = {}) {
   const L = lang === "en" ? "en" : "cs";
   const header = vlvHeader(L, env);
   const footer = vlvFooter(L);
-  let out = rewriteDiaryLinks(html, env);
+  let out = rewriteDiaryLinks(html, env)
+    .replace(/\/assets\/vialongevita\/(?:assets\/vialongevita\/)+og-default\.png/gi, "/assets/vialongevita/og-default.png")
+    .replace(/(?<!\/assets\/vialongevita)\/og-default\.png/gi, "/assets/vialongevita/og-default.png")
+    .replace(/\/assets\/vialongevita\/install-og\.png/gi, "/assets/vialongevita/og-default.png")
+    .replace(/VitaScope,?/gi, "")
+    .replace(/,{2,}/g, ",");
     {
     const _LB = legacyPortalBrand();
     const _LS = legacyPortalSlug();
