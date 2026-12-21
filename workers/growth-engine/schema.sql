@@ -24,6 +24,12 @@ CREATE TABLE IF NOT EXISTS leads (
   segment TEXT,
   status TEXT NOT NULL DEFAULT 'new',
   positive_reply_at TEXT,
+  pipeline TEXT,
+  note TEXT,
+  contract_value_czk INTEGER,
+  followup_count INTEGER DEFAULT 0,
+  closed_reason TEXT,
+  last_outbound_at TEXT,
   created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
 );
 
@@ -31,7 +37,7 @@ CREATE TABLE IF NOT EXISTS outbox_drafts (
   id TEXT PRIMARY KEY,
   project_id TEXT NOT NULL REFERENCES projects(id),
   lead_id TEXT NOT NULL REFERENCES leads(id),
-  step INTEGER NOT NULL CHECK (step IN (1, 2, 3)),
+  step INTEGER NOT NULL CHECK (step IN (1, 2, 3, 4, 5)),
   subject TEXT NOT NULL,
   body_text TEXT NOT NULL,
   body_html TEXT,
@@ -67,6 +73,16 @@ CREATE TABLE IF NOT EXISTS video_scenarios (
   scenario_text TEXT NOT NULL,
   webhook_status TEXT,
   webhook_error TEXT,
+  created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+);
+
+CREATE TABLE IF NOT EXISTS thread_messages (
+  id TEXT PRIMARY KEY,
+  project_id TEXT NOT NULL REFERENCES projects(id),
+  lead_id TEXT REFERENCES leads(id),
+  direction TEXT NOT NULL,
+  subject TEXT,
+  body_text TEXT NOT NULL,
   created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
 );
 

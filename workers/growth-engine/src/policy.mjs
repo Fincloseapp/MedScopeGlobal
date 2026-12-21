@@ -111,12 +111,85 @@ export function pragueDate(now) {
   return `${p.year}-${p.month}-${p.day}`;
 }
 
-/** Mon–Fri 08:30–11:30 Europe/Prague, inclusive. */
-export function inSendWindow(now) {
+export const PIPELINE_STATES = [
+  ["ke_schvaleni", "Ke schválení"],
+  ["ve_fronte", "Ve frontě"],
+  ["odeslano", "Odesláno"],
+  ["odpovedeli", "Odpověděli"],
+  ["vyjednavani", "Vyjednávání"],
+  ["uzavreny_kontrakt", "Uzavřený kontrakt"],
+  ["uzavreno", "Uzavřeno"],
+];
+
+export function pipelineLabel(code) {
+  return PIPELINE_STATES.find((row) => row[0] === code)?.[1] || "Ke schválení";
+}
+
+export function isWeekday(now) {
+  return ["Mon", "Tue", "Wed", "Thu", "Fri"].includes(pragueParts(now).weekday);
+}
+
+function pragueMinutes(now) {
   const p = pragueParts(now);
-  if (!["Mon", "Tue", "Wed", "Thu", "Fri"].includes(p.weekday)) return false;
-  const mins = Number(p.hour) * 60 + Number(p.minute);
-  return mins >= 8 * 60 + 30 && mins <= 11 * 60 + 30;
+  return Number(p.hour) * 60 + Number(p.minute);
+}
+
+/** Approve-and-send: Mon–Fri 08:00–16:30 Europe/Prague. */
+export function inImmediateSendWindow(now) {
+  if (!isWeekday(now)) return false;
+  const mins = pragueMinutes(now);
+  return mins >= 8 * 60 && mins <= 16 * 60 + 30;
+}
+
+/** Queued mail leaves Mon–Fri after 08:30, through 16:30 Europe/Prague. */
+export function inQueuedSendWindow(now) {
+  if (!isWeekday(now)) return false;
+  const mins = pragueMinutes(now);
+  return mins >= 8 * 60 + 30 && mins <= 16 * 60 + 30;
+}
+
+/** Follow-up drafts are prepared Mon–Fri from 08:15 Europe/Prague. */
+export function inFollowupCronWindow(now) {
+  if (!isWeekday(now)) return false;
+  return pragueMinutes(now) >= 8 * 60 + 15;
+}
+
+/** Kept for older tests: queued send window. */
+export function inSendWindow(now) {
+  return inQueuedSendWindow(now);
+}
+
+export function businessDaysBetween(fromIso, now) {
+  const start = new Date(fromIso);
+  if (Number.isNaN(start.getTime())) return 0;
+  let count = 0;
+  const cursor = new Date(start.getTime());
+  cursor.setUTCHours(12, 0, 0, 0);
+  const end = new Date(now.getTime());
+  end.setUTCHours(12, 0, 0, 0);
+  while (cursor < end) {
+    cursor.setUTCDate(cursor.getUTCDate() + 1);
+    const weekday = pragueParts(cursor).weekday;
+    if (["Mon", "Tue", "Wed", "Thu", "Fri"].includes(weekday)) count += 1;
+  }
+  return count;
+}
+
+export function calendarDaysBetween(fromIso, now) {
+  const start = Date.parse(fromIso);
+  if (!Number.isFinite(start)) return 0;
+  return Math.floor((now.getTime() - start) / 86400000);
+}
+
+export function derivePipeline(lead, drafts, replies) {
+  if (lead?.pipeline && PIPELINE_STATES.some((row) => row[0] === lead.pipeline)) return lead.pipeline;
+  if (lead?.status === "closed" || lead?.closed_reason) return "uzavreno";
+  if (Number(lead?.contract_value_czk) > 0) return "uzavreny_kontrakt";
+  if (lead?.positive_reply_at || lead?.status === "positive") return "vyjednavani";
+  if ((replies || []).length || lead?.status === "replied") return "odpovedeli";
+  if ((drafts || []).some((row) => row.status === "sent")) return "odeslano";
+  if ((drafts || []).some((row) => row.status === "approved")) return "ve_fronte";
+  return "ke_schvaleni";
 }
 
 /**
@@ -312,6 +385,50 @@ export function htmlLetter(paragraphs) {
     .map((part) => `<p>${escapeHtml(part).replace(/\n/g, "<br>")}</p>`)
     .join("");
   return `<div style="font:16px/1.5 Georgia,serif;color:#1b1b1b">${blocks}<p><img src="${VLV_LOGO_URL}" alt="ViaLongeVita" width="180" style="display:block;border:0"></p><p>S přáním klidného dne,<br>Klára Dvořáková<br>Koordinátorka redakce · ViaLongeVita<br>E-mail: ${SENDER_EMAIL}<br>Oficiální kontakt redakce: info@vialongevita.com<br>Web: <a href="${VLV_SITE_URL}">https://vialongevita.com</a></p></div>`;
+}
+
+export function assertNudgeCopy(text) {
+  const body = String(text || "");
+  if (/https?:\/\//i.test(body)) throw new Error("Připomínka nesmí obsahovat odkaz http:// ani https://.");
+  if (/Třešňová|Orlová|MedScopeGlobal|IČO|Al Synaptica/i.test(body)) {
+    throw new Error("Připomínka nesmí obsahovat údaje vydavatele.");
+  }
+  if (/Kč|CZK|ceník/i.test(body)) throw new Error("Připomínka nesmí obsahovat cenu.");
+  if (!body.includes(VLV_SIGNATURE)) throw new Error("Připomínka musí končit podpisem koordinátorky redakce.");
+  assertSharedCopy(body);
+  return body;
+}
+
+export function followupDraft(lead, n) {
+  const org = spokenOrg(lead.organization);
+  const subject = n > 1
+    ? `Ještě jednou ke spolupráci ViaLongeVita — ${org}`
+    : `Krátká připomínka ke spolupráci ViaLongeVita — ${org}`;
+  const paragraphs = n > 1
+    ? [
+        "Dobrý den,",
+        "ozývám se naposledy k předchozí zprávě. Pokud teď spolupráce není vhodná, stačí krátce napsat a dál už nebudu psát.",
+      ]
+    : [
+        "Dobrý den,",
+        "ozývám se krátce k předchozí zprávě o vzdělávací spolupráci. Pokud teď není vhodný čas, stačí napsat, na koho se mám obrátit.",
+      ];
+  const body_text = assertNudgeCopy(`${paragraphs.join("\n\n")}\n\n${VLV_SIGNATURE}\n`);
+  return { step: n > 1 ? 5 : 4, subject, body_text, body_html: null };
+}
+
+export function replyDraft(lead, inboundText) {
+  const org = spokenOrg(lead.organization);
+  const excerpt = String(inboundText || "").replace(/\s+/g, " ").trim().slice(0, 280);
+  const paragraphs = [
+    "Dobrý den,",
+    "děkujeme za odpověď. Ozveme se s dalším krokem podle toho, co bude pro vás praktické.",
+    excerpt ? `K vaší zprávě: ${excerpt}` : "Vaši zprávu máme v redakci.",
+  ];
+  const body_text = `${paragraphs.join("\n\n")}\n\n${VLV_SIGNATURE}\n`;
+  const body_html = htmlLetter(paragraphs);
+  assertFollowupCopy(body_text, body_html);
+  return { step: 2, subject: `Odpověď redakce ViaLongeVita — ${org}`, body_text, body_html };
 }
 
 export function inquiryDraft(lead) {

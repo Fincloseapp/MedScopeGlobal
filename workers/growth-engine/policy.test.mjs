@@ -11,6 +11,13 @@ import {
   assertPresendInquiry,
   assertPlainEmail,
   inSendWindow,
+  inImmediateSendWindow,
+  inQueuedSendWindow,
+  inFollowupCronWindow,
+  businessDaysBetween,
+  followupDraft,
+  replyDraft,
+  derivePipeline,
   sanitizeEmail,
   inquiryDraft,
   inquiryTemplateKey,
@@ -44,14 +51,25 @@ assert.equal(spokenOrg("Škoda Auto a.s."), "Škoda Auto");
 
 const winterSend = new Date("2026-12-21T09:00:00Z");
 assert.equal(inSendWindow(winterSend), true);
-const winterEarly = new Date("2026-12-21T07:00:00Z");
+assert.equal(inImmediateSendWindow(winterSend), true);
+const winterMorning = new Date("2026-12-21T07:10:00Z");
+assert.equal(inImmediateSendWindow(winterMorning), true);
+assert.equal(inQueuedSendWindow(winterMorning), false);
+const winterEarly = new Date("2026-12-21T06:50:00Z");
 assert.equal(inSendWindow(winterEarly), false);
+assert.equal(inImmediateSendWindow(winterEarly), false);
 const friday = new Date("2026-12-18T09:00:00Z");
 assert.equal(inSendWindow(friday), true);
 const saturday = new Date("2026-12-19T09:00:00Z");
 assert.equal(inSendWindow(saturday), false);
-const fridayEarly = new Date("2026-12-18T07:00:00Z");
-assert.equal(inSendWindow(fridayEarly), false);
+assert.equal(inImmediateSendWindow(saturday), false);
+const fridayAfternoon = new Date("2026-12-18T15:00:00Z");
+assert.equal(inImmediateSendWindow(fridayAfternoon), true);
+const fridayEvening = new Date("2026-12-18T16:00:00Z");
+assert.equal(inImmediateSendWindow(fridayEvening), false);
+assert.equal(inFollowupCronWindow(new Date("2026-12-21T07:15:00Z")), true);
+assert.equal(inFollowupCronWindow(new Date("2026-12-21T07:00:00Z")), false);
+assert.equal(businessDaysBetween("2026-12-14T10:00:00Z", new Date("2026-12-21T10:00:00Z")), 5);
 
 assert.equal(warmupCap("2026-12-18", new Date("2026-12-20T10:00:00Z"), 25), 6);
 assert.equal(warmupCap("2026-12-18", new Date("2026-12-28T10:00:00Z"), 25), 12);
@@ -142,6 +160,18 @@ assert.match(third.body_text, /Generální partner ekosystému/);
 assert.match(third.body_text, /jeden partner na jednu rubriku/);
 assert.match(third.body_html, /logo-email\.png/);
 assert.throws(() => assertInquiryCopy(third.body_text));
+
+const nudge = followupDraft({ organization: "VZP", segment: "pojistovna" }, 1);
+assert.equal(nudge.step, 4);
+assert.match(nudge.body_text, /Krátká připomínka|ozývám se krátce/);
+assert.match(nudge.body_text, /Klára Dvořáková/);
+assert.doesNotMatch(nudge.body_text, /https?:\/\//);
+const reply = replyDraft({ organization: "VZP" }, "Děkujeme, pošlete podklady.");
+assert.match(reply.body_html, /logo-email\.png/);
+assert.equal(derivePipeline({ status: "new" }, [{ status: "draft" }], []), "ke_schvaleni");
+assert.equal(derivePipeline({ status: "new" }, [{ status: "approved" }], []), "ve_fronte");
+assert.equal(derivePipeline({ status: "new" }, [{ status: "sent" }], []), "odeslano");
+assert.equal(derivePipeline({ status: "replied" }, [{ status: "sent" }], [{ id: "r1" }]), "odpovedeli");
 
 const social = socialDraftsForArticle({ title: "Večerní pojistka", slug: "vecerni-pojistka" });
 assert.deepEqual(social.map((row) => row.kind), ["tiktok", "linkedin", "newsletter"]);
