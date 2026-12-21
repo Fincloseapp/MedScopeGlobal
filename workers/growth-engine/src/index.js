@@ -960,32 +960,41 @@ async function studioSnapshot(env) {
     const page = await fetch(base, { signal: AbortSignal.timeout(2500) });
     const text = await page.text();
     const files = [];
-    for (const match of text.matchAll(/\/download\/([^"'<>\s]+)\/(video-\d+\.mp4)/gi)) {
-      const brand = decodeURIComponent(match[1]);
+    for (const match of text.matchAll(/\/media\/(vialongevita|burnorwish)\/((?:vialongevita|burnorwish)-[^"'<>\s]+\.mp4)/gi)) {
+      const project = match[1].toLowerCase();
       const file = decodeURIComponent(match[2]);
-      const href = `${base}/download/${encodeURIComponent(brand)}/${encodeURIComponent(file)}`;
-      if (!files.some((row) => row.href === href)) files.push({ file, href });
+      const href = `${base}/media/${project}/${encodeURIComponent(file)}`;
+      if (!files.some((row) => row.href === href)) files.push({ project, file, href });
     }
-    return { online: true, files };
+    return { online: true, base, files };
   } catch {
-    return { online: false, files: [] };
+    return { online: false, base, files: [] };
   }
 }
 
-async function studioTab({ env, projectId, videos }) {
-  const snap = await studioSnapshot(env);
-  const list = snap.files.length
-    ? snap.files.map((row) => `<li><a class="file" href="${esc(row.href)}">${esc(row.file)}</a></li>`).join("")
-    : "<li>Zatím žádné vyrenderované video.</li>";
-  const mp4 = snap.online && snap.files[0]
-    ? `<a class="big" href="${esc(snap.files[0].href)}">Stáhnout MP4 do mobilu</a>`
+function studioSection(title, files, csvHref, online) {
+  const list = files.length
+    ? files.map((row) => `<li><a class="file" href="${esc(row.href)}">${esc(row.file)}</a></li>`).join("")
+    : "<li>Zatím žádné video.</li>";
+  const mp4 = online && files[0]
+    ? `<a class="big" href="${esc(files[0].href)}">Stáhnout MP4 do mobilu</a>`
     : `<button type="button" class="big" disabled>Stáhnout MP4 do mobilu</button>`;
+  const csv = csvHref
+    ? `<a class="big" href="${esc(csvHref)}">Stáhnout CSV pro Metricool</a>`
+    : `<button type="button" class="big" disabled>Stáhnout CSV pro Metricool</button>`;
+  return `<section><h2>${title}</h2><ul class="videos">${list}</ul>${mp4}${csv}</section>`;
+}
+
+async function studioTab({ env, videos }) {
+  const snap = await studioSnapshot(env);
+  const cz = (snap.files || []).filter((row) => row.project === "vialongevita");
+  const en = (snap.files || []).filter((row) => row.project === "burnorwish");
+  const base = snap.base || "";
   return `<h2>Video Studio</h2>
 <p class="status ${snap.online ? "ok" : "wait"}">${snap.online ? "Online" : "Čeká na spuštění PC"}</p>
-<ul class="videos">${list}</ul>
-${mp4}
-<a class="big" href="/growth-cockpit/metricool.csv?project=${encodeURIComponent(projectId)}">Stáhnout CSV pro Metricool</a>
-${(videos || []).map((row) => videoScenarioCard(row, projectId)).join("")}`;
+${studioSection("1. Projekt ViaLongeVita — CZ", cz, base ? `${base}/csv/metricool-vialongevita.csv` : "", snap.online)}
+${studioSection("2. Projekt Burn or Wish — EN", en, base ? `${base}/csv/metricool-burnorwish.csv` : "", snap.online)}
+${(videos || []).map((row) => videoScenarioCard(row, row.project_id || "vialongevita")).join("")}`;
 }
 
 function projectsTab({ projects, project }) {
