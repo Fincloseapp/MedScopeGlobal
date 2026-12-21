@@ -1,7 +1,8 @@
 /**
  * ViaLongeVita growth engine.
  * Own Worker + D1 + cron. Public pages never call it during render.
- * Cron prepares drafts. Approved mail leaves only Mon–Fri 08:30–11:30 Europe/Prague.
+ * Cron prepares drafts. Immediate send is Mon–Fri 08:00–16:30 Europe/Prague.
+ * Queued mail leaves the next weekday after 08:30.
  */
 import {
   VLV_FROM,
@@ -10,10 +11,20 @@ import {
   assertInquiryCopy,
   assertPresendInquiry,
   assertReplyTo,
-  inSendWindow,
+  PIPELINE_STATES,
+  businessDaysBetween,
+  calendarDaysBetween,
+  derivePipeline,
+  followupDraft,
+  inFollowupCronWindow,
+  inImmediateSendWindow,
+  inQueuedSendWindow,
   inquiryDraft,
   offerDraft,
+  pipelineLabel,
+  replyDraft,
   valueDraft,
+  assertNudgeCopy,
   parseFromHeader,
   parseTiers,
   pragueDate,
@@ -88,6 +99,9 @@ export default {
       if (path === "/growth-cockpit/replies" && request.method === "POST") {
         return recordReply(request, env, url);
       }
+      if (path === "/growth-cockpit/leads/card" && request.method === "POST") {
+        return saveLeadCard(request, env, url);
+      }
       return new Response("Nenalezeno.", { status: 404, headers: { "content-type": "text/plain; charset=utf-8" } });
     } catch (error) {
       const message = error instanceof Error ? error.message : "Chyba.";
@@ -112,9 +126,15 @@ async function runCron(env, now) {
   const summary = [];
   for (const project of projects.results || []) {
     const prepared = await prepareDrafts(env, project.id);
+    let followups = 0;
+    let closed = 0;
+    if (inFollowupCronWindow(now)) {
+      followups = await prepareFollowups(env, project.id, now);
+      closed = await closeSilentLeads(env, project.id, now);
+    }
     let sent = 0;
-    if (inSendWindow(now)) sent = await sendApproved(env, project.id, now);
-    summary.push({ project: project.id, prepared, sent, window: inSendWindow(now) });
+    if (inQueuedSendWindow(now)) sent = await sendApproved(env, project.id, now);
+    summary.push({ project: project.id, prepared, followups, closed, sent, window: inQueuedSendWindow(now) });
   }
   return { ok: true, summary };
 }
@@ -152,6 +172,7 @@ async function prepareDrafts(env, projectId) {
 
 async function insertDraft(env, projectId, leadId, draft) {
   if (draft.step === 1) assertPresendInquiry(draft.body_text);
+  else if (draft.step === 4 || draft.step === 5) assertNudgeCopy(draft.body_text);
   else assertFollowupCopy(draft.body_text, draft.body_html);
   await env.DB.prepare(
     `INSERT OR IGNORE INTO outbox_drafts (id, project_id, lead_id, step, subject, body_text, body_html, status)
@@ -184,6 +205,8 @@ async function sendApproved(env, projectId, now) {
     try {
       if (Number(draft.step) === 1) {
         assertPresendInquiry(draft.body_text);
+      } else if (Number(draft.step) === 4 || Number(draft.step) === 5) {
+        assertNudgeCopy(draft.body_text);
       } else {
         const lead = await env.DB.prepare("SELECT positive_reply_at, status FROM leads WHERE id = ?").bind(draft.lead_id).first();
         if (!lead?.positive_reply_at && lead?.status !== "replied") continue;
@@ -199,9 +222,14 @@ async function sendApproved(env, projectId, now) {
       ).bind(String(result.error || "odeslání selhalo").slice(0, 300), draft.id).run();
       continue;
     }
+    const sentAt = new Date().toISOString();
     await env.DB.prepare(
       "UPDATE outbox_drafts SET status = 'sent', sent_at = ?, sent_on = ?, last_error = NULL WHERE id = ?"
-    ).bind(new Date().toISOString(), today, draft.id).run();
+    ).bind(sentAt, today, draft.id).run();
+    await env.DB.prepare(
+      "UPDATE leads SET pipeline = CASE WHEN pipeline IN ('vyjednavani','uzavreny_kontrakt','uzavreno','odpovedeli') THEN pipeline ELSE 'odeslano' END, last_outbound_at = ? WHERE id = ?"
+    ).bind(sentAt, draft.lead_id).run();
+    await insertThread(env, projectId, draft.lead_id, "sent", draft.subject, draft.body_text, sentAt);
     sent += 1;
     room -= 1;
     if (room > 0 && (queue.results || []).length > sent) {
@@ -223,7 +251,7 @@ async function deliverMail(env, project, draft) {
       return { ok: false, error: error instanceof Error ? error.message : "První dopis neprošel kontrolou." };
     }
   }
-  if (step > 1 && !draft.body_html) {
+  if (step > 1 && step < 4 && !draft.body_html) {
     return { ok: false, error: "Druhý a třetí dopis potřebují HTML s logem." };
   }
   const key = String(env.RESEND_API_KEY || "").trim();
@@ -235,7 +263,7 @@ async function deliverMail(env, project, draft) {
     subject: draft.subject,
     text: draft.body_text,
   };
-  if (step > 1) payload.html = draft.body_html;
+  if (draft.body_html) payload.html = draft.body_html;
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: {
@@ -361,6 +389,7 @@ async function editDraft(request, env, url) {
         throw new Error("Předmět prvního dopisu neprošel kontrolou.");
       }
     }
+    else if (Number(row.step) === 4 || Number(row.step) === 5) assertNudgeCopy(body);
     else if (row.body_html) assertFollowupCopy(body, row.body_html);
     await env.DB.prepare(
       "UPDATE outbox_drafts SET subject = ?, body_text = ? WHERE id = ? AND project_id = ?"
@@ -389,17 +418,21 @@ async function approveDraft(request, env, url) {
   if (!draft) throw new Error("Koncept neexistuje.");
   if (draft.status === "sent") throw new Error("Dopis už odešel.");
   if (draft.status === "rejected") throw new Error("Zamítnutý koncept nelze schválit.");
-  if (Number(draft.step) > 1 && !draft.positive_reply_at) {
+  if (Number(draft.step) > 1 && Number(draft.step) < 4 && !draft.positive_reply_at) {
     const lead = await env.DB.prepare("SELECT status FROM leads WHERE id = ?").bind(draft.lead_id).first();
     if (lead?.status !== "replied") throw new Error("Další dopis čeká na zaznamenanou odpověď.");
   }
-  if (Number(draft.step) === 1) assertPresendInquiry(draft.body_text);
+    if (Number(draft.step) === 1) assertPresendInquiry(draft.body_text);
+  else if (Number(draft.step) === 4 || Number(draft.step) === 5) assertNudgeCopy(draft.body_text);
   else assertFollowupCopy(draft.body_text, draft.body_html);
   await env.DB.prepare(
     "UPDATE outbox_drafts SET status = 'approved', approved_at = ? WHERE id = ?"
   ).bind(now.toISOString(), id).run();
-  let note = "Schváleno. Odejde v okně pondělí–pátek 8:30–11:30.";
-  if (inSendWindow(now)) {
+  await env.DB.prepare(
+    "UPDATE leads SET pipeline = CASE WHEN pipeline IN ('odpovedeli','vyjednavani','uzavreny_kontrakt','uzavreno') THEN pipeline ELSE 've_fronte' END WHERE id = ?"
+  ).bind(draft.lead_id).run();
+  let note = "Schváleno. Večer nebo o víkendu odejde další pracovní den po 8:30.";
+  if (inImmediateSendWindow(now)) {
     const sent = await sendApproved(env, projectId, now);
     note = sent > 0 ? "Schváleno a odesláno." : "Schváleno. Dnešní strop nebo Resend teď odeslání zastavily — cron to zopakuje v okně.";
   }
@@ -437,19 +470,21 @@ async function handleInboundEmail(message, env) {
   const lead = await env.DB.prepare(
     "SELECT * FROM leads WHERE project_id = 'vialongevita' AND lower(email) = ?"
   ).bind(fromEmail).first();
+  const receivedAt = new Date().toISOString();
   await env.DB.prepare(
     `INSERT INTO replies (id, project_id, lead_id, from_email, body_text, positive)
      VALUES (?, 'vialongevita', ?, ?, ?, 0)`
   ).bind(crypto.randomUUID(), lead?.id || null, fromEmail || null, text).run();
   if (lead) {
+    await insertThread(env, "vialongevita", lead.id, "received", subject, text, receivedAt);
     await env.DB.prepare(
-      "UPDATE leads SET status = 'replied' WHERE id = ?"
+      "UPDATE leads SET status = 'replied', pipeline = CASE WHEN pipeline IN ('vyjednavani','uzavreny_kontrakt','uzavreno') THEN pipeline ELSE 'odpovedeli' END WHERE id = ?"
     ).bind(lead.id).run();
     const existing = await env.DB.prepare(
       "SELECT id FROM outbox_drafts WHERE project_id = 'vialongevita' AND lead_id = ? AND step = 2"
     ).bind(lead.id).first();
     if (!existing) {
-      await insertDraft(env, "vialongevita", lead.id, valueDraft(lead));
+      await insertDraft(env, "vialongevita", lead.id, replyDraft(lead, text));
     }
   }
   await notifyOwner(env, {
@@ -457,13 +492,15 @@ async function handleInboundEmail(message, env) {
     to: mailboxOf(message.to),
     organization: lead?.organization || "neznámý kontakt",
     subject,
+    text,
   });
 }
 
 async function notifyOwner(env, note) {
-  const owner = String(env.ADMIN_NOTIFY_EMAIL || "").trim();
+  const owner = String(env.OWNER_NOTIFY_EMAIL || env.ADMIN_NOTIFY_EMAIL || "").trim();
   const key = String(env.RESEND_API_KEY || "").trim();
   if (!owner || !key) return;
+  const cockpit = "https://vialongevita-growth.dawe-zegzul.workers.dev/growth-cockpit";
   await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: {
@@ -475,7 +512,7 @@ async function notifyOwner(env, note) {
       to: [owner],
       reply_to: SENDER_EMAIL,
       subject: `Odpověď v kokpitu ViaLongeVita — ${note.organization}`,
-      text: `Do kokpitu přišla odpověď.\nOd: ${note.fromEmail}\nNa: ${note.to}\nKontakt: ${note.organization}\nPředmět: ${note.subject}\nKoncept 2. fáze čeká na schválení. Nic se samo neodeslalo.`,
+      text: `Do kokpitu přišla odpověď.\nOd: ${note.fromEmail}\nNa: ${note.to}\nKontakt: ${note.organization}\nPředmět: ${note.subject}\n\n${note.text || ""}\n\nKokpit: ${cockpit}\nKoncept odpovědi čeká na schválení. Nic se samo neodeslalo.`,
     }),
   }).catch(() => null);
 }
@@ -498,13 +535,30 @@ async function recordReply(request, env, url) {
     `INSERT INTO replies (id, project_id, lead_id, from_email, body_text, positive)
      VALUES (?, ?, ?, ?, ?, ?)`
   ).bind(crypto.randomUUID(), projectId, leadId, fromEmail || null, text.slice(0, 8000), positive ? 1 : 0).run();
-  if (positive) {
-    await env.DB.prepare(
-      "UPDATE leads SET positive_reply_at = COALESCE(positive_reply_at, ?), status = 'positive' WHERE id = ?"
-    ).bind(now, leadId).run();
-    await prepareDrafts(env, projectId);
-  }
+  await insertThread(env, projectId, leadId, "received", "", text.slice(0, 8000), now);
+  await env.DB.prepare(
+    "UPDATE leads SET status = ?, pipeline = ?, positive_reply_at = CASE WHEN ? = 1 THEN COALESCE(positive_reply_at, ?) ELSE positive_reply_at END WHERE id = ?"
+  ).bind(positive ? "positive" : "replied", positive ? "vyjednavani" : "odpovedeli", positive ? 1 : 0, now, leadId).run();
+  if (positive) await prepareDrafts(env, projectId);
   return redirect(url, projectId, positive ? "Kladná odpověď je zapsaná. Koncept nabídky čeká na schválení." : "Odpověď je zapsaná.");
+}
+
+async function saveLeadCard(request, env, url) {
+  const form = await request.formData();
+  const projectId = formProject(url, form);
+  const leadId = String(form.get("lead_id") || "");
+  const pipeline = String(form.get("pipeline") || "");
+  const note = String(form.get("note") || "").slice(0, 2000);
+  const rawValue = String(form.get("contract_value_czk") || "").replace(/\s/g, "");
+  const value = rawValue ? Number(rawValue) : null;
+  if (!PIPELINE_STATES.some((row) => row[0] === pipeline)) throw new Error("Neznámá fáze.");
+  if (rawValue && (!Number.isFinite(value) || value < 0)) throw new Error("Hodnota kontraktu musí být číslo v Kč.");
+  const lead = await env.DB.prepare("SELECT id FROM leads WHERE id = ? AND project_id = ?").bind(leadId, projectId).first();
+  if (!lead) throw new Error("Lead neexistuje.");
+  await env.DB.prepare(
+    "UPDATE leads SET pipeline = ?, note = ?, contract_value_czk = ? WHERE id = ?"
+  ).bind(pipeline, note, value, leadId).run();
+  return redirect(url, projectId, "Karta leadu je uložená.");
 }
 
 async function cockpit(env, url) {
@@ -532,6 +586,11 @@ async function cockpit(env, url) {
     ? (await env.DB.prepare(
         `SELECT r.*, l.organization FROM replies r LEFT JOIN leads l ON l.id = r.lead_id
          WHERE r.project_id = ? ORDER BY r.created_at DESC LIMIT 40`
+      ).bind(projectId).all()).results || []
+    : [];
+  const threads = project
+    ? (await env.DB.prepare(
+        "SELECT * FROM thread_messages WHERE project_id = ? ORDER BY created_at ASC"
       ).bind(projectId).all()).results || []
     : [];
   const social = project
@@ -591,7 +650,7 @@ async function cockpit(env, url) {
 <noscript><button type="submit">Zobrazit</button></noscript>
 </form>
 <nav class="tabs" aria-label="Sekce kokpitu">${tabs}</nav>
-${tab === "fronta" ? queueTab({ project, projectId, drafts, social, replies, leadOptions, now, cap }) : ""}
+${tab === "fronta" ? queueTab({ project, projectId, leads, drafts, social, replies, threads, leadOptions, now, cap }) : ""}
 ${tab === "kontakt" ? contactTab({ projectId, leads, lookupQ, lookupBlock }) : ""}
 ${tab === "video" ? videoTab({ projectId, videos }) : ""}
 ${tab === "projekty" ? projectsTab({ projects, project }) : ""}
@@ -604,8 +663,8 @@ function normalizeTab(raw) {
   return ["fronta", "kontakt", "video", "projekty"].includes(tab) ? tab : "fronta";
 }
 
-function queueTab({ project, projectId, drafts, social, replies, leadOptions, now, cap }) {
-  return `<p class="muted">Okno odeslání: pondělí–pátek 8:30–11:30 (Praha). Teď ${inSendWindow(now) ? "je otevřené" : "je zavřené"}. Denní strop po rozjezdu: ${cap}. Cron jen připravuje a posílá schválené.</p>
+function queueTab({ project, projectId, leads, drafts, social, replies, threads, leadOptions, now, cap }) {
+  return `<p class="muted">Schválení v pracovní den 8:00–16:30 (Praha) odešle hned v rámci denního stropu. Večer a o víkendu jde dopis do fronty a odejde další pracovní den po 8:30. Teď je okamžité odeslání ${inImmediateSendWindow(now) ? "otevřené" : "zavřené"}. Denní strop: ${cap}.</p>
 ${project ? `<p class="muted">Od: ${esc(project.outreach_from)} · Odpovědi: ${esc(project.reply_to)}</p>` : ""}
 <form method="post" action="/growth-cockpit/prepare">
 <input type="hidden" name="project_id" value="${esc(projectId)}">
@@ -615,8 +674,8 @@ ${project ? `<p class="muted">Od: ${esc(project.outreach_from)} · Odpovědi: ${
 <input type="hidden" name="project_id" value="${esc(projectId)}">
 <button type="submit" class="btn-ok">Hromadně schválit koncepty ve frontě</button>
 </form>
-<h2>E-mailové koncepty</h2>
-${drafts.map((row) => draftCard(row, projectId)).join("") || "<p>Zatím žádný koncept. U leadů bez e-mailu se koncept nezakládá.</p>"}
+<h2>Karty leadů</h2>
+${(leads || []).map((lead) => leadCard(lead, drafts, replies, threads, projectId)).join("") || "<p>Zatím žádný lead.</p>"}
 <h2>Odpovědi klientů</h2>
 <form method="post" action="/growth-cockpit/replies" class="stack">
 <input type="hidden" name="project_id" value="${esc(projectId)}">
@@ -727,6 +786,50 @@ ${project ? `<p class="muted">Publikum: ${esc(project.audience || "neuvedeno")} 
 </form>`;
 }
 
+function leadCard(lead, drafts, replies, threads, projectId) {
+  const leadDrafts = (drafts || []).filter((row) => row.lead_id === lead.id);
+  const leadReplies = (replies || []).filter((row) => row.lead_id === lead.id);
+  const pipeline = derivePipeline(lead, leadDrafts, leadReplies);
+  const history = threadForLead(lead, leadDrafts, leadReplies, threads);
+  const options = PIPELINE_STATES.map(([code, label]) => `<option value="${code}"${code === pipeline ? " selected" : ""}>${label}</option>`).join("");
+  return `<details class="card">
+<summary><strong>${esc(lead.organization)}</strong> · ${esc(pipelineLabel(pipeline))}${lead.email ? ` · ${esc(lead.email)}` : " · e-mail chybí"}</summary>
+<p class="muted">${esc(lead.role_target || "")}${lead.segment ? ` · ${esc(lead.segment)}` : ""}</p>
+<h3>Zprávy</h3>
+${history.map((row) => `<article class="msg"><p class="muted">${esc(row.created_at || "")} · ${row.direction === "received" ? "Přijato" : "Odesláno"}${row.subject ? ` · ${esc(row.subject)}` : ""}</p><pre>${esc(row.body_text)}</pre></article>`).join("") || "<p>Zatím žádná odeslaná ani přijatá zpráva.</p>"}
+<form method="post" action="/growth-cockpit/leads/card" class="stack">
+<input type="hidden" name="project_id" value="${esc(projectId)}">
+<input type="hidden" name="lead_id" value="${esc(lead.id)}">
+<label>Poznámka</label>
+<textarea name="note" rows="3">${esc(lead.note || "")}</textarea>
+<label>Fáze</label>
+<select name="pipeline">${options}</select>
+<label>Hodnota kontraktu (Kč)</label>
+<input name="contract_value_czk" inputmode="numeric" value="${esc(lead.contract_value_czk ?? "")}">
+<button type="submit" class="btn-edit">Uložit kartu</button>
+</form>
+${leadDrafts.filter((row) => row.status !== "sent").map((row) => draftCard(row, projectId)).join("")}
+</details>`;
+}
+
+function threadForLead(lead, drafts, replies, threads) {
+  const stored = (threads || []).filter((row) => row.lead_id === lead.id);
+  if (stored.length) return stored;
+  const sent = (drafts || []).filter((row) => row.status === "sent").map((row) => ({
+    direction: "sent",
+    subject: row.subject,
+    body_text: row.body_text,
+    created_at: row.sent_at || row.created_at,
+  }));
+  const received = (replies || []).map((row) => ({
+    direction: "received",
+    subject: "",
+    body_text: row.body_text,
+    created_at: row.created_at,
+  }));
+  return [...sent, ...received].sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
+}
+
 function draftCard(row, projectId) {
   const locked = row.status === "sent";
   return `<article class="card">
@@ -825,13 +928,22 @@ async function approveBulk(request, env, url) {
     if (Number(row.step) === 1) {
       try { assertPresendInquiry(row.body_text); } catch { continue; }
     }
-    if (Number(row.step) !== 1) continue;
+    if (![1, 4, 5].includes(Number(row.step))) continue;
+    if (Number(row.step) === 4 || Number(row.step) === 5) {
+      try { assertNudgeCopy(row.body_text); } catch { continue; }
+    }
     await env.DB.prepare(
       "UPDATE outbox_drafts SET status = 'approved', approved_at = ? WHERE id = ?"
     ).bind(now, row.id).run();
     approved += 1;
   }
-  return redirect(url, projectId, `Hromadně schváleno konceptů: ${approved}. Odejdou v okně odesílání.`, "fronta");
+  const nowDate = new Date();
+  let note = `Hromadně schváleno konceptů: ${approved}. Večer nebo o víkendu odejdou další pracovní den po 8:30.`;
+  if (inImmediateSendWindow(nowDate)) {
+    const sent = await sendApproved(env, projectId, nowDate);
+    note = sent > 0 ? `Hromadně schváleno a odesláno: ${sent}.` : `Hromadně schváleno konceptů: ${approved}.`;
+  }
+  return redirect(url, projectId, note, "fronta");
 }
 
 async function createVideoScenario(request, env, url) {
@@ -885,6 +997,59 @@ async function saveVideoScenario(env, raw) {
   return { id, scenario, webhook };
 }
 
+async function insertThread(env, projectId, leadId, direction, subject, body, createdAt) {
+  if (!leadId) return;
+  await env.DB.prepare(
+    `INSERT INTO thread_messages (id, project_id, lead_id, direction, subject, body_text, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`
+  ).bind(crypto.randomUUID(), projectId, leadId, direction, subject || null, String(body || "").slice(0, 8000), createdAt || new Date().toISOString()).run();
+}
+
+async function prepareFollowups(env, projectId, now) {
+  const leads = (await env.DB.prepare("SELECT * FROM leads WHERE project_id = ?").bind(projectId).all()).results || [];
+  let made = 0;
+  for (const lead of leads) {
+    if (!lead.email) continue;
+    if (lead.status === "replied" || lead.status === "positive" || lead.positive_reply_at) continue;
+    if (lead.pipeline === "uzavreno" || lead.closed_reason) continue;
+    const drafts = (await env.DB.prepare(
+      "SELECT step, status, sent_at FROM outbox_drafts WHERE project_id = ? AND lead_id = ?"
+    ).bind(projectId, lead.id).all()).results || [];
+    const sent = drafts.filter((row) => row.status === "sent");
+    if (!sent.length) continue;
+    const followups = drafts.filter((row) => Number(row.step) === 4 || Number(row.step) === 5);
+    if (followups.length >= 2) continue;
+    if (followups.some((row) => row.status !== "sent" && row.status !== "rejected")) continue;
+    const lastSent = sent.map((row) => row.sent_at).filter(Boolean).sort().at(-1);
+    if (!lastSent || businessDaysBetween(lastSent, now) < 5) continue;
+    const next = followups.some((row) => Number(row.step) === 4) ? 2 : 1;
+    if (next === 2 && !followups.some((row) => Number(row.step) === 4 && row.status === "sent")) continue;
+    await insertDraft(env, projectId, lead.id, followupDraft(lead, next));
+    await env.DB.prepare("UPDATE leads SET followup_count = ? WHERE id = ?").bind(next, lead.id).run();
+    made += 1;
+  }
+  return made;
+}
+
+async function closeSilentLeads(env, projectId, now) {
+  const leads = (await env.DB.prepare("SELECT * FROM leads WHERE project_id = ?").bind(projectId).all()).results || [];
+  let closed = 0;
+  for (const lead of leads) {
+    if (lead.status === "replied" || lead.status === "positive" || lead.positive_reply_at) continue;
+    if (lead.pipeline === "uzavreno" || lead.closed_reason) continue;
+    const second = await env.DB.prepare(
+      "SELECT sent_at FROM outbox_drafts WHERE project_id = ? AND lead_id = ? AND step = 5 AND status = 'sent'"
+    ).bind(projectId, lead.id).first();
+    if (!second?.sent_at) continue;
+    if (calendarDaysBetween(second.sent_at, now) < 7) continue;
+    await env.DB.prepare(
+      "UPDATE leads SET pipeline = 'uzavreno', status = 'closed', closed_reason = 'no_response' WHERE id = ?"
+    ).bind(lead.id).run();
+    closed += 1;
+  }
+  return closed;
+}
+
 async function ensureSchema(env) {
   if (!env.DB || env.__vlvSchemaReady) return;
   const statements = [
@@ -893,6 +1058,21 @@ async function ensureSchema(env) {
     "ALTER TABLE leads ADD COLUMN seat TEXT",
     "ALTER TABLE projects ADD COLUMN audience TEXT",
     "ALTER TABLE outbox_drafts ADD COLUMN body_html TEXT",
+    "ALTER TABLE leads ADD COLUMN pipeline TEXT",
+    "ALTER TABLE leads ADD COLUMN note TEXT",
+    "ALTER TABLE leads ADD COLUMN contract_value_czk INTEGER",
+    "ALTER TABLE leads ADD COLUMN followup_count INTEGER DEFAULT 0",
+    "ALTER TABLE leads ADD COLUMN closed_reason TEXT",
+    "ALTER TABLE leads ADD COLUMN last_outbound_at TEXT",
+    `CREATE TABLE IF NOT EXISTS thread_messages (
+      id TEXT PRIMARY KEY,
+      project_id TEXT NOT NULL,
+      lead_id TEXT,
+      direction TEXT NOT NULL,
+      subject TEXT,
+      body_text TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+    )`,
     `CREATE TABLE IF NOT EXISTS video_scenarios (
       id TEXT PRIMARY KEY,
       project_id TEXT NOT NULL,
@@ -914,12 +1094,12 @@ async function ensureSchema(env) {
   }
   try {
     const table = await env.DB.prepare("SELECT sql FROM sqlite_master WHERE name = 'outbox_drafts'").first();
-    if (table?.sql && !String(table.sql).includes("1, 2, 3")) {
+    if (table?.sql && !String(table.sql).includes("1, 2, 3, 4, 5")) {
       await env.DB.prepare(`CREATE TABLE outbox_drafts_v3 (
         id TEXT PRIMARY KEY,
         project_id TEXT NOT NULL,
         lead_id TEXT NOT NULL,
-        step INTEGER NOT NULL CHECK (step IN (1, 2, 3)),
+        step INTEGER NOT NULL CHECK (step IN (1, 2, 3, 4, 5)),
         subject TEXT NOT NULL,
         body_text TEXT NOT NULL,
         body_html TEXT,
@@ -962,7 +1142,9 @@ function html(title, body) {
 body{margin:0;background:#0B0F17;color:#f6f1e7;font:17px/1.5 system-ui,sans-serif}
 main{max-width:40rem;margin:auto;padding:1rem 1rem 5.5rem}
 h1,h2{font-weight:650;line-height:1.25}
-.card,.kpis article{background:#151b27;border:1px solid rgba(197,179,134,.28);padding:1rem;margin:0 0 1rem;border-radius:12px}
+.card,.kpis article,details.card{background:#151b27;border:1px solid rgba(197,179,134,.28);padding:1rem;margin:0 0 1rem;border-radius:12px}
+details.card summary{cursor:pointer;font-weight:650}
+.msg{border-top:1px solid rgba(197,179,134,.18);padding:.6rem 0}
 .kpis{display:grid;grid-template-columns:1fr 1fr;gap:.7rem;margin:0 0 1rem}
 .kpis article{margin:0}
 .kpis p{margin:0 0 .35rem;color:#c5b386;font-size:.82rem}
