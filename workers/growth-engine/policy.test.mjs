@@ -34,7 +34,7 @@ import {
   warmupCap,
 } from "./src/policy.mjs";
 import { mapAresSubject, normalizeIco, suggestSegment } from "./src/ares.mjs";
-import { videoScenarioText, burnorwishVideoScenarioText } from "./src/video.mjs";
+import { videoScenarioText, burnorwishVideoScenarioText, parseNetworks, queueScenario, defaultMetricoolBlogId } from "./src/video.mjs";
 import { extractPlainText, isWatchedMailbox, mailboxOf } from "./src/inbound.mjs";
 
 assert.equal(OUTREACH_DOMAIN, "redakce.vialongevita.com");
@@ -201,6 +201,9 @@ assert.equal(BURNORWISH_SITE, "burnorwish.com");
 const burnVideo = burnorwishVideoScenarioText({ topic: "secret", article_slug: "pain-secret", project_id: "burnorwish" });
 assert.match(burnVideo, /burnorwish\.com/);
 assert.match(videoScenarioText({ topic: "secret", article_slug: "pain-secret", project_id: "burnorwish" }), /Space A|Space B/);
+assert.deepEqual(parseNetworks(["tiktok", "x", "nope"]), ["tiktok", "x"]);
+assert.equal(defaultMetricoolBlogId("burnorwish"), "burnorwish");
+assert.equal(queueScenario({ id: "1", project_id: "vialongevita", status: "approved", networks_json: "[\"reels\",\"shorts\"]", scenario_text: "x" }).networks.join(","), "reels,shorts");
 
 assert.equal(normalizeIco("6947"), "00006947");
 assert.equal(suggestSegment({ obchodniJmeno: "VZP", pravniForma: "325" }), "pojistovna");

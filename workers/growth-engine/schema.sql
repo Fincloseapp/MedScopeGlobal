@@ -73,6 +73,9 @@ CREATE TABLE IF NOT EXISTS video_scenarios (
   scenario_text TEXT NOT NULL,
   webhook_status TEXT,
   webhook_error TEXT,
+  status TEXT NOT NULL DEFAULT 'draft',
+  metricool_blog_id TEXT,
+  networks_json TEXT,
   created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
 );
 

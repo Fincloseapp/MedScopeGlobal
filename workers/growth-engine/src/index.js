@@ -37,7 +37,7 @@ import {
 } from "./policy.mjs";
 import { lookupAresQuery } from "./ares.mjs";
 import { extractPlainText, isWatchedMailbox, mailboxOf } from "./inbound.mjs";
-import { normalizeVideoInput, postVideoWebhook, videoScenarioText } from "./video.mjs";
+import { defaultMetricoolBlogId, normalizeVideoInput, parseNetworks, postVideoWebhook, queueScenario, videoScenarioText, VIDEO_NETWORKS } from "./video.mjs";
 
 export default {
   async fetch(request, env) {
@@ -52,6 +52,9 @@ export default {
       }
       if (path === "/api/articles" && request.method === "POST") {
         return ingestArticle(request, env);
+      }
+      if (path === "/api/video-factory/queue" && request.method === "GET") {
+        return videoFactoryQueue(request, env);
       }
       if (path === "/api/leads/lookup-ares" && (request.method === "GET" || request.method === "POST")) {
         if (!(await authorized(request, env))) {
@@ -82,6 +85,9 @@ export default {
       }
       if (path === "/growth-cockpit/video" && request.method === "POST") {
         return createVideoScenario(request, env, url);
+      }
+      if (path === "/growth-cockpit/video/approve" && request.method === "POST") {
+        return approveVideoScenario(request, env, url);
       }
       if (path === "/growth-cockpit/prepare" && request.method === "POST") {
         const projectId = formProject(url, await request.formData());
@@ -278,6 +284,31 @@ async function deliverMail(env, project, draft) {
     return { ok: false, error: `Resend ${res.status}: ${detail.slice(0, 180)}` };
   }
   return { ok: true };
+}
+
+async function adminBearerOk(request, env) {
+  const expected = String(env.ADMIN_SECRET || "");
+  if (!expected) return false;
+  const header = String(request.headers.get("authorization") || "");
+  const token = header.toLowerCase().startsWith("bearer ") ? header.slice(7).trim() : "";
+  return Boolean(token) && timingSafeEqual(token, expected);
+}
+
+async function videoFactoryQueue(request, env) {
+  if (!(await adminBearerOk(request, env))) {
+    return Response.json({ ok: false, error: "unauthorized" }, { status: 401 });
+  }
+  if (!env.DB) return Response.json({ ok: false, error: "D1 chybí" }, { status: 500 });
+  const rows = (await env.DB.prepare(
+    `SELECT * FROM video_scenarios
+     WHERE project_id IN ('vialongevita', 'burnorwish') AND status = 'approved'
+     ORDER BY created_at ASC`
+  ).all()).results || [];
+  return Response.json({
+    ok: true,
+    mode: "pull",
+    scenarios: rows.map((row) => queueScenario(row)),
+  });
 }
 
 async function ingestArticle(request, env) {
@@ -630,6 +661,7 @@ async function cockpit(env, url) {
     ["fronta", "Fronta & Odesílání"],
     ["kontakt", "Přidat kontakt"],
     ["video", "Viral Video Factory"],
+    ["studio", "Video Studio"],
     ["projekty", "Projekty"],
   ].map(([id, label]) => {
     const href = `/growth-cockpit?project=${encodeURIComponent(projectId)}&tab=${id}`;
@@ -650,10 +682,12 @@ async function cockpit(env, url) {
 <select name="project" onchange="this.form.submit()">${options}</select>
 <noscript><button type="submit">Zobrazit</button></noscript>
 </form>
+<a class="studio-card" href="/growth-cockpit?project=${encodeURIComponent(projectId)}&tab=studio">Video Studio</a>
 <nav class="tabs" aria-label="Sekce kokpitu">${tabs}</nav>
 ${tab === "fronta" ? queueTab({ project, projectId, leads, drafts, social, replies, threads, leadOptions, now, cap }) : ""}
 ${tab === "kontakt" ? contactTab({ projectId, leads, lookupQ, lookupBlock }) : ""}
 ${tab === "video" ? videoTab({ projectId, videos }) : ""}
+${tab === "studio" ? studioTab({ env, projectId, videos }) : ""}
 ${tab === "projekty" ? projectsTab({ projects, project }) : ""}
 <form method="post" action="/growth-cockpit/logout"><button type="submit">Odhlásit</button></form>`
   );
@@ -661,7 +695,7 @@ ${tab === "projekty" ? projectsTab({ projects, project }) : ""}
 
 function normalizeTab(raw) {
   const tab = String(raw || "fronta");
-  return ["fronta", "kontakt", "video", "projekty"].includes(tab) ? tab : "fronta";
+  return ["fronta", "kontakt", "video", "studio", "projekty"].includes(tab) ? tab : "fronta";
 }
 
 function queueTab({ project, projectId, leads, drafts, social, replies, threads, leadOptions, now, cap }) {
@@ -764,7 +798,41 @@ function videoTab({ projectId, videos }) {
 </select>
 <button type="submit">Vygenerovat a odeslat</button>
 </form>
-${videos.map((row) => `<article class="card"><p><strong>${esc(row.platform || "")}</strong> · ${esc(row.length_s || "")} s · ${esc(row.webhook_status || "uloženo")}</p><pre>${esc(row.scenario_text)}</pre>${row.webhook_error ? `<p class="warn">${esc(row.webhook_error)}</p>` : ""}</article>`).join("") || "<p>Zatím žádný video scénář.</p>"}`;
+${videos.map((row) => videoScenarioCard(row, projectId)).join("") || "<p>Zatím žádný video scénář.</p>"}`;
+}
+
+function videoScenarioCard(row, projectId) {
+  const networks = (() => {
+    try { return parseNetworks(JSON.parse(row.networks_json || "[]")); } catch { return parseNetworks(row.platform); }
+  })();
+  const boxes = VIDEO_NETWORKS.map((id) => `<label class="check"><input type="checkbox" name="network" value="${id}"${networks.includes(id) ? " checked" : ""}> ${id}</label>`).join("");
+  return `<article class="card">
+<p><strong>${esc(row.platform || "")}</strong> · ${esc(row.length_s || "")} s · ${esc(row.status || "draft")} · ${esc(row.webhook_status || "uloženo")}</p>
+<pre>${esc(row.scenario_text)}</pre>
+${row.webhook_error ? `<p class="warn">${esc(row.webhook_error)}</p>` : ""}
+<form method="post" action="/growth-cockpit/video/approve" class="stack">
+<input type="hidden" name="project_id" value="${esc(projectId)}">
+<input type="hidden" name="id" value="${esc(row.id)}">
+<label>Metricool blog id</label>
+<input name="metricool_blog_id" value="${esc(row.metricool_blog_id || defaultMetricoolBlogId(projectId))}">
+${boxes}
+<button type="submit" class="btn-ok">Schválit pro Video Factory</button>
+</form>
+</article>`;
+}
+
+function studioTab({ env, projectId, videos }) {
+  const studioUrl = String(env?.VIDEO_STUDIO_URL || "").trim();
+  const approved = (videos || []).filter((row) => row.status === "approved").length;
+  return `<h2>Video Studio</h2>
+<p class="muted">Video Factory si schválené scénáře stáhne z fronty. Nic se neposílá na vymyšlený webhook.</p>
+<article class="card">
+<p><strong>Fronta ke stažení</strong></p>
+<p>Schválené scénáře v tomto projektu: ${approved}</p>
+<p class="muted">GET /api/video-factory/queue · Authorization: Bearer ADMIN_SECRET</p>
+${studioUrl ? `<p><a href="${esc(studioUrl)}">Otevřít Video Studio</a></p><p><a href="${esc(studioUrl)}/download">Stáhnout MP4 v mobilu</a></p>` : `<p class="warn">Cloudflare Tunnel ještě neběží, odkaz na Studio zatím není.</p>`}
+</article>
+${(videos || []).map((row) => videoScenarioCard(row, projectId)).join("") || "<p>Zatím žádný video scénář.</p>"}`;
 }
 
 function projectsTab({ projects, project }) {
@@ -979,9 +1047,10 @@ async function saveVideoScenario(env, raw) {
     brand: raw.project_id === "burnorwish" ? "Burn or Wish" : "ViaLongeVita",
   });
   const id = crypto.randomUUID();
+  const networks = parseNetworks(raw.networks || spec.platform);
   await env.DB.prepare(
-    `INSERT INTO video_scenarios (id, project_id, article_slug, article_url, topic, style, length_s, voice, platform, scenario_text, webhook_status, webhook_error)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    `INSERT INTO video_scenarios (id, project_id, article_slug, article_url, topic, style, length_s, voice, platform, scenario_text, webhook_status, webhook_error, status, metricool_blog_id, networks_json)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?, ?)`
   ).bind(
     id,
     raw.project_id,
@@ -994,9 +1063,25 @@ async function saveVideoScenario(env, raw) {
     spec.platform,
     scenario,
     webhook.status || (webhook.ok ? "uloženo" : "webhook_error"),
-    webhook.error || null
+    webhook.error || null,
+    String(raw.metricool_blog_id || defaultMetricoolBlogId(raw.project_id)),
+    JSON.stringify(networks)
   ).run();
   return { id, scenario, webhook };
+}
+
+async function approveVideoScenario(request, env, url) {
+  const form = await request.formData();
+  const projectId = formProject(url, form);
+  const id = String(form.get("id") || "");
+  const networks = parseNetworks(form.getAll("network"));
+  const blogId = String(form.get("metricool_blog_id") || defaultMetricoolBlogId(projectId)).slice(0, 80);
+  await env.DB.prepare(
+    `UPDATE video_scenarios
+     SET status = 'approved', metricool_blog_id = ?, networks_json = ?
+     WHERE id = ? AND project_id = ?`
+  ).bind(blogId, JSON.stringify(networks), id, projectId).run();
+  return redirect(url, projectId, "Scénář je schválený pro Video Factory.", "studio");
 }
 
 async function insertThread(env, projectId, leadId, direction, subject, body, createdAt) {
@@ -1088,8 +1173,14 @@ async function ensureSchema(env) {
       scenario_text TEXT NOT NULL,
       webhook_status TEXT,
       webhook_error TEXT,
+      status TEXT NOT NULL DEFAULT 'draft',
+      metricool_blog_id TEXT,
+      networks_json TEXT,
       created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
     )`,
+    "ALTER TABLE video_scenarios ADD COLUMN status TEXT DEFAULT 'draft'",
+    "ALTER TABLE video_scenarios ADD COLUMN metricool_blog_id TEXT",
+    "ALTER TABLE video_scenarios ADD COLUMN networks_json TEXT",
   ];
   for (const sql of statements) {
     try { await env.DB.prepare(sql).run(); } catch { /* column or table already present */ }
@@ -1183,6 +1274,7 @@ button{width:100%;margin-top:.7rem;background:#c5b386;color:#0B0F17;border:0;pad
 .btn-edit{background:#2a3344;color:#f6f1e7}
 .btn-no{background:#5a2430;color:#f6f1e7}
 .tabs{display:grid;grid-template-columns:1fr 1fr;gap:.5rem;margin:0 0 1rem}
+.studio-card{display:block;margin:0 0 1rem;padding:1rem;border-radius:12px;background:#c5b386;color:#0B0F17;text-decoration:none;font-weight:700;text-align:center}
 .tab{display:block;padding:.85rem .7rem;border-radius:12px;background:#151b27;color:#f6f1e7;text-decoration:none;text-align:center;border:1px solid rgba(197,179,134,.28);min-height:48px}
 .tab.on{background:#c5b386;color:#0B0F17;font-weight:700}
 .switch select{max-width:100%}
