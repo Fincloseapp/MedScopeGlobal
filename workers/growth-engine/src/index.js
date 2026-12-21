@@ -30,7 +30,8 @@ import {
   pragueDate,
   randomSendGapMs,
   sanitizeEmail,
-  socialDraftsForArticle,
+  socialDraftsForProject,
+  SOCIAL_KIND_LABELS,
   warmupCap,
   SENDER_EMAIL,
 } from "./policy.mjs";
@@ -292,21 +293,21 @@ async function ingestArticle(request, env) {
   const project = await env.DB.prepare("SELECT id FROM projects WHERE id = ?").bind(projectId).first();
   if (!project) return Response.json({ ok: false, error: "neznámý projekt" }, { status: 404 });
   let inserted = 0;
-  for (const draft of socialDraftsForArticle({ slug, title, rubrika: body?.rubrika || "" })) {
+  for (const draft of socialDraftsForProject(projectId, { slug, title, rubrika: body?.rubrika || "" })) {
     const result = await env.DB.prepare(
       `INSERT OR IGNORE INTO social_drafts (id, project_id, article_slug, article_title, kind, body_text, status)
        VALUES (?, ?, ?, ?, ?, ?, 'draft')`
-    ).bind(crypto.randomUUID(), projectId, slug, title, draft.kind, draft.body_text).run();
+    ).bind(crypto.randomUUID(), projectId, draft.article_slug || slug, draft.article_title || title, draft.kind, draft.body_text).run();
     if (Number(result.meta?.changes || 0) > 0) inserted += 1;
   }
   const video = await saveVideoScenario(env, {
     project_id: projectId,
     topic: title,
     article_slug: slug,
-    article_url: `https://vialongevita.com/cs/article/${slug}`,
+    article_url: projectId === "burnorwish" ? "burnorwish.com" : `https://vialongevita.com/cs/article/${slug}`,
     style: "rychly_tip",
-    length_s: 30,
-    voice: "klidný ženský hlas",
+    length_s: projectId === "burnorwish" ? 60 : 30,
+    voice: projectId === "burnorwish" ? "calm English voice" : "klidný ženský hlas",
     platform: "tiktok",
   });
   return Response.json({ ok: true, inserted, video });
@@ -690,7 +691,7 @@ ${(leads || []).map((lead) => leadCard(lead, drafts, replies, threads, projectId
 </form>
 ${replies.map((row) => `<article class="card"><p><strong>${esc(row.organization || "")}</strong> · ${row.positive ? "kladná" : "bez příslibu"}</p><pre>${esc(row.body_text)}</pre></article>`).join("")}
 <h2>Sociální koncepty</h2>
-<p class="muted">Z každého nového článku: scénář TikTok na 30 sekund, B2B příspěvek na LinkedIn, newsletter. Schvaluje je člověk, cron je sám nepublikuje.</p>
+<p class="muted">${projectId === "burnorwish" ? "Burn or Wish: 50:50 English drafts for Video Factory, TikTok, Instagram Reels, YouTube Shorts, Pinterest, and X. Direct call to burnorwish.com. A person approves; cron does not publish." : "Z každého nového článku: scénář TikTok na 30 sekund, B2B příspěvek na LinkedIn, newsletter. Schvaluje je člověk, cron je sám nepublikuje."}</p>
 ${social.map((row) => socialCard(row, projectId)).join("") || "<p>Zatím žádný sociální koncept.</p>"}`;
 }
 
@@ -736,7 +737,7 @@ ${["firma_hr", "klinika_lazne", "lazne_wellness", "pojistovna", "stat_kraj_mesto
 
 function videoTab({ projectId, videos }) {
   return `<h2>Viral Video Factory</h2>
-<p class="muted">Scénář se uloží do kokpitu. Webhook se zavolá jen když je nastavený. Veřejný text zůstává u značky ViaLongeVita.</p>
+<p class="muted">${projectId === "burnorwish" ? "Scripts stay in the cockpit. The webhook is called only when a live endpoint is configured. Public copy points to burnorwish.com." : "Scénář se uloží do kokpitu. Webhook se zavolá jen když je nastavený. Veřejný text zůstává u značky ViaLongeVita."}</p>
 <form method="post" action="/growth-cockpit/video" class="stack">
 <input type="hidden" name="project_id" value="${esc(projectId)}">
 <label>Téma nebo URL článku</label>
@@ -851,7 +852,7 @@ ${row.last_error ? `<p class="warn">${esc(row.last_error)}</p>` : ""}
 }
 
 function socialCard(row, projectId) {
-  const label = row.kind === "tiktok" ? "TikTok, 30 s" : row.kind === "linkedin" ? "LinkedIn, B2B" : "Newsletter";
+  const label = SOCIAL_KIND_LABELS[row.kind] || row.kind;
   return `<article class="card">
 <p><strong>${label}</strong> · ${esc(row.article_title || "")}</p>
 <form method="post" action="/growth-cockpit/drafts/edit" class="stack">
@@ -969,12 +970,13 @@ async function createVideoScenario(request, env, url) {
 async function saveVideoScenario(env, raw) {
   const spec = normalizeVideoInput(raw);
   if (!spec.topic && spec.article_url) spec.topic = spec.article_url;
+  spec.project_id = raw.project_id;
   const scenario = videoScenarioText(spec);
   const webhook = await postVideoWebhook(env, {
     project_id: raw.project_id,
     ...spec,
     scenario_text: scenario,
-    brand: "ViaLongeVita",
+    brand: raw.project_id === "burnorwish" ? "Burn or Wish" : "ViaLongeVita",
   });
   const id = crypto.randomUUID();
   await env.DB.prepare(
@@ -1118,6 +1120,29 @@ async function ensureSchema(env) {
       await env.DB.prepare("ALTER TABLE outbox_drafts_v3 RENAME TO outbox_drafts").run();
       await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_outbox_project ON outbox_drafts(project_id, status)").run();
       await env.DB.prepare("CREATE UNIQUE INDEX IF NOT EXISTS idx_outbox_step ON outbox_drafts(project_id, lead_id, step)").run();
+    }
+  } catch { /* keep the current table if rebuild cannot finish */ }
+  try {
+    const social = await env.DB.prepare("SELECT sql FROM sqlite_master WHERE name = 'social_drafts'").first();
+    if (social?.sql && !String(social.sql).includes("'pinterest'")) {
+      await env.DB.prepare(`CREATE TABLE social_drafts_v2 (
+        id TEXT PRIMARY KEY,
+        project_id TEXT NOT NULL,
+        article_slug TEXT,
+        article_title TEXT,
+        kind TEXT NOT NULL CHECK (kind IN ('tiktok', 'linkedin', 'newsletter', 'video', 'reels', 'shorts', 'pinterest', 'x')),
+        body_text TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'draft',
+        created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+      )`).run();
+      await env.DB.prepare(`INSERT INTO social_drafts_v2
+        (id, project_id, article_slug, article_title, kind, body_text, status, created_at)
+        SELECT id, project_id, article_slug, article_title, kind, body_text, status, created_at
+        FROM social_drafts`).run();
+      await env.DB.prepare("DROP TABLE social_drafts").run();
+      await env.DB.prepare("ALTER TABLE social_drafts_v2 RENAME TO social_drafts").run();
+      await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_social_project ON social_drafts(project_id, status)").run();
+      await env.DB.prepare("CREATE UNIQUE INDEX IF NOT EXISTS idx_social_article ON social_drafts(project_id, article_slug, kind)").run();
     }
   } catch { /* keep the current table if rebuild cannot finish */ }
   env.__vlvSchemaReady = true;

@@ -529,6 +529,103 @@ Redakce ViaLongeVita`;
   ];
 }
 
+export const BURNORWISH_SITE = "burnorwish.com";
+export const SOCIAL_KIND_LABELS = {
+  tiktok: "TikTok, 30 s",
+  linkedin: "LinkedIn, B2B",
+  newsletter: "Newsletter",
+  video: "Video Factory script",
+  reels: "Instagram Reels",
+  shorts: "YouTube Shorts",
+  pinterest: "Pinterest",
+  x: "X",
+};
+
+const BURNORWISH_PAIN = [
+  { slug: "pain-secret", title: "Burn the Pain or Past — a secret", theme: "a secret you still carry" },
+  { slug: "pain-breakup", title: "Burn the Pain or Past — breakup", theme: "a breakup that still owns the night" },
+  { slug: "pain-anxiety", title: "Burn the Pain or Past — 3 a.m. anxiety", theme: "3 a.m. anxiety" },
+];
+
+const BURNORWISH_WISH = [
+  { slug: "wish-change", title: "Plant Your Wish — a new start", theme: "a new start" },
+  { slug: "wish-love", title: "Plant Your Wish — love", theme: "love" },
+  { slug: "wish-abundance", title: "Plant Your Wish — abundance", theme: "abundance" },
+];
+
+function painCopy(theme, channel) {
+  return `${channel}
+
+Hook 0–2s: Stop carrying ${theme}.
+
+Space A: Burn the Pain or Past. A 60-second sensory burn — breath, hold, fire canvas, then ash.
+Zero-trace: words are overwritten on-device. Nothing private is stored.
+Every paid ritual plants one real tree via Tree-Nation.
+
+Open ${BURNORWISH_SITE} and choose Space A.`;
+}
+
+function wishCopy(theme, channel) {
+  return `${channel}
+
+Hook: Your RAS needs a sensory lock before a wish for ${theme} can stick.
+
+Space B: Plant Your Wish. Say it in the present tense.
+21-day neuro-sensory practice — seed visual, hold, then roots.
+Every paid ritual plants one real tree via Tree-Nation.
+
+Open ${BURNORWISH_SITE} and choose Space B.`;
+}
+
+export function burnorwishSeedDrafts() {
+  return [
+    { group: "pain", kind: "video", article_slug: BURNORWISH_PAIN[0].slug, article_title: BURNORWISH_PAIN[0].title, body_text: painCopy(BURNORWISH_PAIN[0].theme, "Video Factory script, 60 seconds. Space A sensory burn.") },
+    { group: "pain", kind: "tiktok", article_slug: BURNORWISH_PAIN[1].slug, article_title: BURNORWISH_PAIN[1].title, body_text: painCopy(BURNORWISH_PAIN[1].theme, "TikTok, 30 seconds. Pain, breakup, 3 a.m. loop.") },
+    { group: "pain", kind: "reels", article_slug: BURNORWISH_PAIN[2].slug, article_title: BURNORWISH_PAIN[2].title, body_text: painCopy(BURNORWISH_PAIN[2].theme, "Instagram Reels. Guilt, secret, 3 a.m. anxiety.") },
+    { group: "wish", kind: "shorts", article_slug: BURNORWISH_WISH[0].slug, article_title: BURNORWISH_WISH[0].title, body_text: wishCopy(BURNORWISH_WISH[0].theme, "YouTube Shorts. Wish for change or a new start.") },
+    { group: "wish", kind: "pinterest", article_slug: BURNORWISH_WISH[1].slug, article_title: BURNORWISH_WISH[1].title, body_text: wishCopy(BURNORWISH_WISH[1].theme, "Pinterest pin. Wish for love or calm.") },
+    { group: "wish", kind: "x", article_slug: BURNORWISH_WISH[2].slug, article_title: BURNORWISH_WISH[2].title, body_text: wishCopy(BURNORWISH_WISH[2].theme, "X post. Wish for abundance.") },
+  ];
+}
+
+export function burnorwishGroupForSlug(slug) {
+  const text = String(slug || "");
+  let hash = 0;
+  for (const ch of text) hash = (hash + ch.charCodeAt(0)) % 2;
+  return hash === 0 ? "pain" : "wish";
+}
+
+export function burnorwishDraftsForArticle(article) {
+  const title = String(article?.title || "Burn or Wish").trim();
+  const slug = String(article?.slug || "burnorwish").trim();
+  const group = burnorwishGroupForSlug(slug);
+  const channels = [
+    ["video", "Video Factory script, 60 seconds."],
+    ["tiktok", "TikTok, 30 seconds."],
+    ["reels", "Instagram Reels."],
+    ["shorts", "YouTube Shorts."],
+    ["pinterest", "Pinterest pin."],
+    ["x", "X post."],
+  ];
+  return channels.map(([kind, channel], index) => {
+    const usePain = group === "pain" ? index % 2 === 0 : index % 2 === 1;
+    return {
+      kind,
+      group: usePain ? "pain" : "wish",
+      article_slug: slug,
+      article_title: title,
+      body_text: usePain
+        ? painCopy(title, `${channel} Theme: pain, secret, breakup, guilt, or 3 a.m. anxiety.`)
+        : wishCopy(title, `${channel} Theme: wish for change, love, calm, abundance, or a new start.`),
+    };
+  });
+}
+
+export function socialDraftsForProject(projectId, article) {
+  if (String(projectId) === "burnorwish") return burnorwishDraftsForArticle(article);
+  return socialDraftsForArticle(article);
+}
+
 export function parseTiers(json) {
   try {
     const data = JSON.parse(String(json || "[]"));

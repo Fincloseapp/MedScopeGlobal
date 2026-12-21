@@ -30,7 +30,31 @@ export function normalizeVideoInput(raw) {
   };
 }
 
+export function burnorwishVideoScenarioText(input) {
+  const spec = normalizeVideoInput({ ...input, length_s: input?.length_s || 60 });
+  const title = spec.topic || spec.article_slug || "Burn or Wish";
+  const slug = spec.article_slug || title;
+  let hash = 0;
+  for (const ch of String(slug)) hash = (hash + ch.charCodeAt(0)) % 2;
+  const pain = hash === 0;
+  if (pain) {
+    return `Video Factory script, ${spec.length_s} s. Space A.
+Topic: ${title}
+
+0–2 s: Stop carrying ${title}.
+2–50 s: 60-second sensory burn — breath, hold, fire canvas, ash. Zero-trace shred. Nothing private is stored.
+Close: One real tree via Tree-Nation. Open burnorwish.com and choose Space A.`;
+  }
+  return `Video Factory script, ${spec.length_s} s. Space B.
+Topic: ${title}
+
+0–2 s: Your RAS needs a sensory lock before this wish can stick.
+2–50 s: Present-tense wish. Seed visual. 21-day neuro-sensory practice.
+Close: One real tree via Tree-Nation. Open burnorwish.com and choose Space B.`;
+}
+
 export function videoScenarioText(input) {
+  if (String(input?.project_id || "") === "burnorwish") return burnorwishVideoScenarioText(input);
   const spec = normalizeVideoInput(input);
   const title = spec.topic || spec.article_slug || "nové téma redakce";
   const link = spec.article_url || (spec.article_slug ? `vialongevita.com/cs/article/${spec.article_slug}` : "vialongevita.com/cs");
