@@ -39,7 +39,7 @@ import {
 } from "./policy.mjs";
 import { lookupAresQuery } from "./ares.mjs";
 import { extractPlainText, isWatchedMailbox, mailboxOf } from "./inbound.mjs";
-import { defaultMetricoolBlogId, normalizeVideoInput, parseNetworks, postVideoWebhook, queueScenario, videoScenarioText, VIDEO_NETWORKS } from "./video.mjs";
+import { BURN_TOPIC_CHIPS, BURN_TOPIC_PLACEHOLDER, VLV_TOPIC_PLACEHOLDER, countArticleMentions, defaultMetricoolBlogId, nextBurnChip, normalizeVideoInput, parseMagazineRss, parseNetworks, postVideoWebhook, queueScenario, strongestProtocol, videoFactoryHelp, videoScenarioText, withMentions, VIDEO_NETWORKS } from "./video.mjs";
 
 export default {
   async fetch(request, env) {
@@ -87,6 +87,9 @@ export default {
       }
       if (path === "/growth-cockpit/video" && request.method === "POST") {
         return createVideoScenario(request, env, url);
+      }
+      if (path === "/growth-cockpit/video/auto" && request.method === "POST") {
+        return autoVideoScenario(request, env, url);
       }
       if (path === "/growth-cockpit/video/approve" && request.method === "POST") {
         return approveVideoScenario(request, env, url);
@@ -740,6 +743,7 @@ async function cockpit(env, url) {
     const href = `/growth-cockpit?project=${encodeURIComponent(projectId)}&tab=${id}`;
     return `<a class="tab${tab === id ? " on" : ""}" href="${href}">${label}</a>`;
   }).join("");
+  const articles = tab === "video" ? await loadMagazineArticles() : [];
   const studio = tab === "studio" ? await studioTab({ env, projectId, videos }) : "";
   return html(
     "Kokpit růstu",
@@ -753,13 +757,13 @@ async function cockpit(env, url) {
 <form method="get" action="/growth-cockpit" class="switch">
 <label>Projekt</label>
 <input type="hidden" name="tab" value="${esc(tab)}">
-<select name="project" onchange="this.form.submit()">${options}</select>
+<select name="project" onchange="vlvProjectChanged(this)">${options}</select>
 <noscript><button type="submit">Zobrazit</button></noscript>
 </form>
 <nav class="tabs" aria-label="Sekce kokpitu">${tabs}</nav>
 ${tab === "fronta" ? queueTab({ project, projectId, leads, drafts, social, replies, threads, leadOptions, now, cap }) : ""}
 ${tab === "kontakt" ? contactTab({ projectId, leads, lookupQ, lookupBlock }) : ""}
-${tab === "video" ? videoTab({ projectId, videos }) : ""}
+${tab === "video" ? videoTab({ projectId, videos, articles }) : ""}
 ${studio}
 ${tab === "projekty" ? projectsTab({ projects, project }) : ""}
 <form method="post" action="/growth-cockpit/logout"><button type="submit">Odhlásit</button></form>`,
@@ -899,13 +903,22 @@ ${["firma_hr", "klinika_lazne", "lazne_wellness", "pojistovna", "stat_kraj_mesto
 </article>`).join("") || `<p>Žádný výsledek pro ${esc(query)}.</p>`;
 }
 
-function videoTab({ projectId, videos }) {
+function videoTab({ projectId, videos, articles }) {
+  const burn = projectId === "burnorwish";
+  const voice = burn ? "calm English voice" : "klidný ženský hlas";
+  const chips = BURN_TOPIC_CHIPS.map((chip) => `<button type="button" class="chip" data-topic="${esc(chip.topic)}" data-url="">${esc(chip.label)}</button>`).join("");
+  const articleButtons = (articles || []).map((row) => `<button type="button" class="chip" data-topic="${esc(row.title)}" data-url="${esc(row.url)}">${esc(row.title)}</button>`).join("");
+  const articleList = articleButtons || `<p class="muted">Magazín teď nejde načíst. Téma můžete napsat ručně.</p>`;
   return `<h2>Viral Video Factory</h2>
-<p class="muted">${projectId === "burnorwish" ? "Scripts stay in the cockpit. The webhook is called only when a live endpoint is configured. Public copy points to burnorwish.com." : "Scénář se uloží do kokpitu. Webhook se zavolá jen když je nastavený. Veřejný text zůstává u značky ViaLongeVita."}</p>
-<form method="post" action="/growth-cockpit/video" class="stack">
+<p class="muted" data-video-project="burnorwish"${burn ? "" : " hidden"}>${esc(videoFactoryHelp("burnorwish"))}</p>
+<p class="muted" data-video-project="vialongevita"${burn ? " hidden" : ""}>${esc(videoFactoryHelp("vialongevita"))}</p>
+<form method="post" action="/growth-cockpit/video" class="stack video-form">
 <input type="hidden" name="project_id" value="${esc(projectId)}">
-<label>Téma nebo URL článku</label>
-<input name="topic" required placeholder="Spánek po směně nebo https://vialongevita.com/cs/article/...">
+<label>Téma nebo článek z magazínu</label>
+<input id="video-topic" name="topic" required placeholder="${esc(burn ? BURN_TOPIC_PLACEHOLDER : VLV_TOPIC_PLACEHOLDER)}">
+<input id="video-article-url" type="hidden" name="article_url" value="">
+<div data-video-project="burnorwish"${burn ? "" : " hidden"}>${chips}</div>
+<div data-video-project="vialongevita"${burn ? " hidden" : ""}>${articleList}</div>
 <label>Styl</label>
 <select name="style">
 <option value="mytus_fakt">mýtus vs. fakt</option>
@@ -919,7 +932,7 @@ function videoTab({ projectId, videos }) {
 <option value="60">60 s</option>
 </select>
 <label>Hlas</label>
-<input name="voice" value="klidný ženský hlas">
+<input id="video-voice" name="voice" value="${esc(voice)}">
 <label>Platforma</label>
 <select name="platform">
 <option value="tiktok">TikTok</option>
@@ -927,6 +940,10 @@ function videoTab({ projectId, videos }) {
 <option value="shorts">Shorts</option>
 </select>
 <button type="submit">Vygenerovat a odeslat</button>
+</form>
+<form method="post" action="/growth-cockpit/video/auto" class="video-auto">
+<input type="hidden" name="project_id" value="${esc(projectId)}">
+<button type="submit">✨ Navrhnout &amp; Vygenerovat automaticky</button>
 </form>
 ${videos.map((row) => videoScenarioCard(row, projectId)).join("") || "<p>Zatím žádný video scénář.</p>"}`;
 }
@@ -1212,11 +1229,14 @@ async function createVideoScenario(request, env, url) {
   const form = await request.formData();
   const projectId = formProject(url, form);
   const topicRaw = String(form.get("topic") || "").trim();
-  const articleUrl = /^https?:\/\//i.test(topicRaw) ? topicRaw : "";
+  const postedUrl = String(form.get("article_url") || "").trim();
+  const articleUrl = /^https?:\/\//i.test(postedUrl) ? postedUrl : (/^https?:\/\//i.test(topicRaw) ? topicRaw : "");
+  const slug = (articleUrl.match(/\/article\/([^/?#]+)/) || [])[1] || "";
   const saved = await saveVideoScenario(env, {
     project_id: projectId,
-    topic: articleUrl ? "" : topicRaw,
+    topic: articleUrl && topicRaw === articleUrl ? "" : topicRaw,
     article_url: articleUrl,
+    article_slug: slug,
     style: String(form.get("style") || "rychly_tip"),
     length_s: Number(form.get("length_s") || 30),
     voice: String(form.get("voice") || ""),
@@ -1228,10 +1248,65 @@ async function createVideoScenario(request, env, url) {
   return redirect(url, projectId, note, "video");
 }
 
+async function autoVideoScenario(request, env, url) {
+  const form = await request.formData();
+  const projectId = formProject(url, form);
+  const burn = projectId === "burnorwish";
+  let raw;
+  if (burn) {
+    const last = await env.DB.prepare(
+      "SELECT topic, scenario_text FROM video_scenarios WHERE project_id = ? ORDER BY created_at DESC LIMIT 1"
+    ).bind(projectId).first();
+    const chip = nextBurnChip(`${last?.topic || ""} ${last?.scenario_text || ""}`);
+    raw = {
+      project_id: projectId,
+      topic: chip.topic,
+      kind: chip.kind,
+      style: "emocionalni_pribeh",
+      length_s: 60,
+      voice: "calm English voice",
+      platform: "tiktok",
+      status: "approved",
+    };
+  } else {
+    const pick = strongestProtocol(await loadMagazineArticles());
+    if (!pick) throw new Error("Magazín teď nenabízí článek pro scénář.");
+    raw = {
+      project_id: projectId,
+      topic: pick.title,
+      article_url: pick.url,
+      article_slug: pick.slug,
+      style: "rychly_tip",
+      length_s: 30,
+      voice: "klidný ženský hlas",
+      platform: "tiktok",
+      status: "approved",
+    };
+  }
+  await saveVideoScenario(env, raw);
+  return redirect(url, projectId, "Scénář je ve frontě Video Studia.", "video");
+}
+
+async function loadMagazineArticles() {
+  try {
+    const [rssRes, homeRes] = await Promise.all([
+      fetch("https://vialongevita.com/feed-cs.xml", { signal: AbortSignal.timeout(4000) }),
+      fetch("https://vialongevita.com/cs", { signal: AbortSignal.timeout(4000) }),
+    ]);
+    const rss = rssRes.ok ? await rssRes.text() : "";
+    const home = homeRes.ok ? await homeRes.text() : "";
+    return withMentions(parseMagazineRss(rss), countArticleMentions(home)).slice(0, 12);
+  } catch {
+    return [];
+  }
+}
+
 async function saveVideoScenario(env, raw) {
   const spec = normalizeVideoInput(raw);
   if (!spec.topic && spec.article_url) spec.topic = spec.article_url;
   spec.project_id = raw.project_id;
+  if (raw.kind === "pain" || raw.kind === "wish") spec.kind = raw.kind;
+  if (raw.article_slug) spec.article_slug = String(raw.article_slug);
   const scenario = videoScenarioText(spec);
   const webhook = await postVideoWebhook(env, {
     project_id: raw.project_id,
@@ -1241,9 +1316,10 @@ async function saveVideoScenario(env, raw) {
   });
   const id = crypto.randomUUID();
   const networks = parseNetworks(raw.networks || spec.platform);
+  const status = raw.status === "approved" ? "approved" : "draft";
   await env.DB.prepare(
     `INSERT INTO video_scenarios (id, project_id, article_slug, article_url, topic, style, length_s, voice, platform, scenario_text, webhook_status, webhook_error, status, metricool_blog_id, networks_json)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?, ?)`
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   ).bind(
     id,
     raw.project_id,
@@ -1257,6 +1333,7 @@ async function saveVideoScenario(env, raw) {
     scenario,
     webhook.status || (webhook.ok ? "uloženo" : "webhook_error"),
     webhook.error || null,
+    status,
     String(raw.metricool_blog_id || defaultMetricoolBlogId(raw.project_id)),
     JSON.stringify(networks)
   ).run();
@@ -1450,6 +1527,7 @@ function html(title, body, options = {}) {
   return new Response(`<!doctype html><html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex, nofollow"><meta name="theme-color" content="#0B0F17"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="VLV Growth"><link rel="manifest" href="/growth-cockpit/manifest.webmanifest"><link rel="apple-touch-icon" href="/growth-cockpit/apple-touch-icon.png"><title>${esc(title)} | ViaLongeVita Growth</title>
 <style>
 html,body{margin:0;overflow-x:hidden;background:#0B0F17;color:#f6f1e7;font:17px/1.5 system-ui,sans-serif}
+[hidden]{display:none !important}
 main{max-width:46rem;margin:auto;padding:1rem 1rem 5.5rem}
 h1,h2{font-weight:650;line-height:1.25;overflow-wrap:anywhere}
 .card,.kpis article{background:#151b27;border:1px solid rgba(197,179,134,.45);padding:1rem;margin:0 0 1rem;border-radius:12px}
@@ -1471,6 +1549,7 @@ input,select,textarea,button,a.big,a.file,a.tab,a.reply-alert{max-width:100%}
 input,select,textarea,button{font:1rem/1.4 system-ui,sans-serif;width:100%;box-sizing:border-box}
 input,select,textarea{padding:.7rem .75rem;border:1px solid #8ea0b8;background:#0f141e;color:#f6f1e7;border-radius:10px}
 button,a.big,a.reply-alert{display:flex;align-items:center;justify-content:center;width:100%;margin-top:.7rem;background:#e6d7b0;color:#0B0F17;border:0;padding:.85rem 1rem;cursor:pointer;border-radius:12px;font-weight:800;min-height:48px;text-decoration:none;text-align:center;box-sizing:border-box}
+button.chip{justify-content:flex-start;text-align:left;background:#151b27;color:#f6f1e7;border:1px solid #e6d7b0;font-weight:650}
 button:disabled{opacity:.55;cursor:not-allowed}
 .btn-ok{background:#e6d7b0;color:#0B0F17}
 .btn-now{background:#1faa59;color:#04140c}
@@ -1506,7 +1585,38 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;font:1rem/1.45 system-ui,sans-se
 a{color:#e6d7b0}
 :focus-visible{outline:3px solid #f6f1e7;outline-offset:2px}
 </style></head><body><main>${front}${front ? "" : `<p class="muted">ViaLongeVita · kokpit růstu</p>`}<h1>${esc(title)}</h1>${body}</main>
-<script>if("serviceWorker" in navigator){navigator.serviceWorker.register("/growth-cockpit/sw.js",{scope:"/growth-cockpit"}).catch(function(){});}</script>
+<script>
+function vlvProjectChanged(select){
+  var project=select.value==="burnorwish"?"burnorwish":"vialongevita";
+  var topic=document.getElementById("video-topic");
+  if(topic){
+    topic.placeholder=project==="burnorwish"?"${BURN_TOPIC_PLACEHOLDER}":"${VLV_TOPIC_PLACEHOLDER}";
+    topic.value="";
+  }
+  var article=document.getElementById("video-article-url");
+  if(article) article.value="";
+  document.querySelectorAll("[data-video-project]").forEach(function(node){
+    node.hidden=node.getAttribute("data-video-project")!==project;
+  });
+  document.querySelectorAll("form.video-form input[name=project_id], form.video-auto input[name=project_id]").forEach(function(input){
+    input.value=project;
+  });
+  var voice=document.getElementById("video-voice");
+  if(voice&&(voice.value==="klidný ženský hlas"||voice.value==="calm English voice")){
+    voice.value=project==="burnorwish"?"calm English voice":"klidný ženský hlas";
+  }
+  if(select.form) select.form.submit();
+}
+document.addEventListener("click",function(event){
+  var chip=event.target.closest&&event.target.closest("[data-topic]");
+  if(!chip) return;
+  var topic=document.getElementById("video-topic");
+  var article=document.getElementById("video-article-url");
+  if(topic) topic.value=chip.getAttribute("data-topic")||"";
+  if(article) article.value=chip.getAttribute("data-url")||"";
+});
+if("serviceWorker" in navigator){navigator.serviceWorker.register("/growth-cockpit/sw.js",{scope:"/growth-cockpit"}).catch(function(){});}
+</script>
 </body></html>`, {
     headers: {
       "content-type": "text/html; charset=utf-8",
