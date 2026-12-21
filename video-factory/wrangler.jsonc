@@ -1,0 +1,23 @@
+{
+  // Publishes a text-free base loop that is already in R2. The PC is not in this path.
+  // No KV id is committed. This worker does not use KV.
+  // npx wrangler kv namespace create JOBS
+  //
+  // Secrets stay out of git:
+  //   npx wrangler secret put AUTOPILOT_TOKEN
+  //   npx wrangler secret put AUTO_PUBLISH_WEBHOOK_URL
+  "name": "synaptica-video-autopilot",
+  "main": "worker/autopilot-worker.ts",
+  "compatibility_date": "2026-12-13",
+  "workers_dev": true,
+  "r2_buckets": [
+    {
+      "binding": "VIDEOS_BUCKET",
+      "bucket_name": "synaptica-videos"
+    }
+  ],
+  // 05:00 UTC. The tick writes batches/burnorwish/<stamp>.json and batches/vialongevita/<stamp>.json, then posts both.
+  "triggers": {
+    "crons": ["0 5 * * *"]
+  }
+}

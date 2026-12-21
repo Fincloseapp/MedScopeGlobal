@@ -1,0 +1,13 @@
+node_modules/
+output/
+.remotion/
+*.tsbuildinfo
+.cache/
+*.mp4
+*.wav
+*.mp3
+.dev.vars
+.wrangler/
+.env
+.env.*
+!.env.example
