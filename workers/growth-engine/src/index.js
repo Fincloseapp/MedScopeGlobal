@@ -17,8 +17,10 @@ import {
   derivePipeline,
   followupDraft,
   inFollowupCronWindow,
+  czechCount,
   inImmediateSendWindow,
   inQueuedSendWindow,
+  radarSendSentence,
   inquiryDraft,
   offerDraft,
   pipelineLabel,
@@ -37,7 +39,7 @@ import {
 } from "./policy.mjs";
 import { lookupAresQuery } from "./ares.mjs";
 import { extractPlainText, isWatchedMailbox, mailboxOf } from "./inbound.mjs";
-import { normalizeVideoInput, postVideoWebhook, videoScenarioText } from "./video.mjs";
+import { defaultMetricoolBlogId, normalizeVideoInput, parseNetworks, postVideoWebhook, queueScenario, videoScenarioText, VIDEO_NETWORKS } from "./video.mjs";
 
 export default {
   async fetch(request, env) {
@@ -52,6 +54,9 @@ export default {
       }
       if (path === "/api/articles" && request.method === "POST") {
         return ingestArticle(request, env);
+      }
+      if (path === "/api/video-factory/queue" && request.method === "GET") {
+        return videoFactoryQueue(request, env);
       }
       if (path === "/api/leads/lookup-ares" && (request.method === "GET" || request.method === "POST")) {
         if (!(await authorized(request, env))) {
@@ -83,6 +88,9 @@ export default {
       if (path === "/growth-cockpit/video" && request.method === "POST") {
         return createVideoScenario(request, env, url);
       }
+      if (path === "/growth-cockpit/video/approve" && request.method === "POST") {
+        return approveVideoScenario(request, env, url);
+      }
       if (path === "/growth-cockpit/prepare" && request.method === "POST") {
         const projectId = formProject(url, await request.formData());
         const made = await prepareDrafts(env, projectId);
@@ -96,6 +104,15 @@ export default {
       }
       if (path === "/growth-cockpit/drafts/reject" && request.method === "POST") {
         return rejectDraft(request, env, url);
+      }
+      if (path === "/growth-cockpit/drafts/pause" && request.method === "POST") {
+        return pauseDraft(request, env, url);
+      }
+      if (path === "/growth-cockpit/drafts/delete" && request.method === "POST") {
+        return deleteDraft(request, env, url);
+      }
+      if (path === "/growth-cockpit/metricool.csv" && request.method === "GET") {
+        return metricoolCsv(env, url);
       }
       if (path === "/growth-cockpit/replies" && request.method === "POST") {
         return recordReply(request, env, url);
@@ -280,6 +297,31 @@ async function deliverMail(env, project, draft) {
   return { ok: true };
 }
 
+async function adminBearerOk(request, env) {
+  const expected = String(env.ADMIN_SECRET || "");
+  if (!expected) return false;
+  const header = String(request.headers.get("authorization") || "");
+  const token = header.toLowerCase().startsWith("bearer ") ? header.slice(7).trim() : "";
+  return Boolean(token) && timingSafeEqual(token, expected);
+}
+
+async function videoFactoryQueue(request, env) {
+  if (!(await adminBearerOk(request, env))) {
+    return Response.json({ ok: false, error: "unauthorized" }, { status: 401 });
+  }
+  if (!env.DB) return Response.json({ ok: false, error: "D1 chybí" }, { status: 500 });
+  const rows = (await env.DB.prepare(
+    `SELECT * FROM video_scenarios
+     WHERE project_id IN ('vialongevita', 'burnorwish') AND status = 'approved'
+     ORDER BY created_at ASC`
+  ).all()).results || [];
+  return Response.json({
+    ok: true,
+    mode: "pull",
+    scenarios: rows.map((row) => queueScenario(row)),
+  });
+}
+
 async function ingestArticle(request, env) {
   if (!(await bearerOk(request, env))) {
     return Response.json({ ok: false, error: "unauthorized" }, { status: 401 });
@@ -457,6 +499,68 @@ async function rejectDraft(request, env, url) {
   return redirect(url, projectId, "Koncept je zamítnutý.");
 }
 
+async function pauseDraft(request, env, url) {
+  const form = await request.formData();
+  const projectId = formProject(url, form);
+  const id = String(form.get("id") || "");
+  const row = await env.DB.prepare(
+    "SELECT status, sent_at FROM outbox_drafts WHERE id = ? AND project_id = ?"
+  ).bind(id, projectId).first();
+  if (!row || row.status !== "approved" || row.sent_at) {
+    throw new Error("Pozastavit lze jen schválený dopis, který ještě neodešel.");
+  }
+  await env.DB.prepare(
+    "UPDATE outbox_drafts SET status = 'draft', approved_at = NULL WHERE id = ? AND project_id = ? AND status = 'approved' AND sent_at IS NULL"
+  ).bind(id, projectId).run();
+  return redirect(url, projectId, "Dopis je znovu koncept. Neodešel.");
+}
+
+async function deleteDraft(request, env, url) {
+  const form = await request.formData();
+  const projectId = formProject(url, form);
+  const id = String(form.get("id") || "");
+  const row = await env.DB.prepare(
+    "SELECT status, sent_at FROM outbox_drafts WHERE id = ? AND project_id = ?"
+  ).bind(id, projectId).first();
+  if (!row || row.status !== "draft" || row.sent_at) {
+    throw new Error("Smazat lze jen koncept, který ještě nebyl schválený ani odeslaný.");
+  }
+  await env.DB.prepare(
+    "DELETE FROM outbox_drafts WHERE id = ? AND project_id = ? AND status = 'draft' AND sent_at IS NULL"
+  ).bind(id, projectId).run();
+  return redirect(url, projectId, "Koncept je smazaný. Nic se neodeslalo.");
+}
+
+async function metricoolCsv(env, url) {
+  const projectId = url.searchParams.get("project") || "vialongevita";
+  const rows = (await env.DB.prepare(
+    "SELECT * FROM video_scenarios WHERE project_id = ? ORDER BY created_at DESC LIMIT 80"
+  ).bind(projectId).all()).results || [];
+  const lines = ["blog_id,project_id,network,caption,video_path"];
+  for (const row of rows) {
+    let networks = [];
+    try { networks = parseNetworks(JSON.parse(row.networks_json || "[]")); } catch { networks = parseNetworks(row.platform); }
+    if (!networks.length) networks = [row.platform || "tiktok"];
+    const caption = String(row.topic || row.scenario_text || "").split("\n")[0].slice(0, 500);
+    const videoPath = `video-${String(row.id || "").slice(0, 8)}.mp4`;
+    for (const network of networks) {
+      lines.push([row.metricool_blog_id || defaultMetricoolBlogId(projectId), projectId, network, caption, videoPath].map(csvCell).join(","));
+    }
+  }
+  return new Response(`${lines.join("\n")}\n`, {
+    headers: {
+      "content-type": "text/csv; charset=utf-8",
+      "content-disposition": "attachment; filename=\"metricool-cockpit.csv\"",
+      "cache-control": "no-store",
+      "x-robots-tag": "noindex, nofollow",
+    },
+  });
+}
+
+function csvCell(value) {
+  return `"${String(value ?? "").replace(/"/g, "\"\"")}"`;
+}
+
 async function handleInboundEmail(message, env) {
   if (!isWatchedMailbox(message.to)) {
     message.setReject("Tato adresa na growth workeru nepřijímá poštu.");
@@ -630,11 +734,13 @@ async function cockpit(env, url) {
     ["fronta", "Fronta & Odesílání"],
     ["kontakt", "Přidat kontakt"],
     ["video", "Viral Video Factory"],
+    ["studio", "Video Studio"],
     ["projekty", "Projekty"],
   ].map(([id, label]) => {
     const href = `/growth-cockpit?project=${encodeURIComponent(projectId)}&tab=${id}`;
     return `<a class="tab${tab === id ? " on" : ""}" href="${href}">${label}</a>`;
   }).join("");
+  const studio = tab === "studio" ? await studioTab({ env, projectId, videos }) : "";
   return html(
     "Kokpit růstu",
     `${notice ? `<p class="note">${esc(notice)}</p>` : ""}
@@ -654,14 +760,72 @@ async function cockpit(env, url) {
 ${tab === "fronta" ? queueTab({ project, projectId, leads, drafts, social, replies, threads, leadOptions, now, cap }) : ""}
 ${tab === "kontakt" ? contactTab({ projectId, leads, lookupQ, lookupBlock }) : ""}
 ${tab === "video" ? videoTab({ projectId, videos }) : ""}
+${studio}
 ${tab === "projekty" ? projectsTab({ projects, project }) : ""}
-<form method="post" action="/growth-cockpit/logout"><button type="submit">Odhlásit</button></form>`
+<form method="post" action="/growth-cockpit/logout"><button type="submit">Odhlásit</button></form>`,
+    { front: helpModal() + actionRadar({ now, drafts, leads, replies }) }
   );
 }
 
 function normalizeTab(raw) {
   const tab = String(raw || "fronta");
-  return ["fronta", "kontakt", "video", "projekty"].includes(tab) ? tab : "fronta";
+  return ["fronta", "kontakt", "video", "studio", "projekty"].includes(tab) ? tab : "fronta";
+}
+
+function actionRadar({ now, drafts, leads, replies }) {
+  const approved = (drafts || []).filter((row) => row.status === "approved" && !row.sent_at);
+  const names = [];
+  for (const row of approved) {
+    if (row.organization && !names.includes(row.organization)) names.push(row.organization);
+  }
+  const waitingDrafts = (drafts || []).filter((row) => row.status === "draft");
+  const replyLead = (replies || []).find((row) => row.lead_id)?.lead_id
+    || (leads || []).find((row) => row.status === "replied" || row.status === "positive" || row.positive_reply_at)?.id
+    || "";
+  return `<section class="radar" aria-label="Co udělat teď">
+<div class="radar-head">
+<p class="radar-send">${esc(radarSendSentence(now, names))}</p>
+<button type="button" class="help" onclick="document.getElementById('how').showModal()">? Jak to funguje</button>
+</div>
+<p class="radar-drafts">Ke schválení čeká ${esc(czechCount(waitingDrafts.length, "koncept", "koncepty", "konceptů"))}.</p>
+<a class="big" href="#ke-schvaleni">Projít ke schválení</a>
+${replyLead ? `<a class="reply-alert" href="#lead-${esc(replyLead)}">🔥 Máš novou odpověď od klienta — klikni pro reakci</a>` : ""}
+</section>`;
+}
+
+function helpModal() {
+  return `<dialog id="how">
+<h2>Jak to funguje</h2>
+<ol>
+<li>Přidej firmu podle IČO nebo názvu. Kokpit se zeptá ARES a uloží kontakt. Sám nic neodešle.</li>
+<li>Přečti e-mail a schval ho. V pracovní den od 8:00 do 16:30 odejde hned. Mimo to okno počká a odejde další pracovní den v 8:30.</li>
+<li>Když klient odpoví Kláře Dvořákové, nahoře svítí upozornění. Otevři kartu a napiš reakci. Další dopis s nabídkou vznikne až po kladné odpovědi.</li>
+<li>Schval scénář Burn or Wish nebo ViaLongeVita. Ve Video Studio stáhni MP4 do mobilu a CSV do Metricool.</li>
+</ol>
+<form method="dialog"><button type="submit">Zavřít</button></form>
+</dialog>`;
+}
+
+function clientStep(lead, leadDrafts, leadReplies) {
+  if (Number(lead?.contract_value_czk) > 0 || lead?.pipeline === "uzavreny_kontrakt" || lead?.pipeline === "uzavreno") return 5;
+  if ((leadReplies || []).length || lead?.status === "replied" || lead?.status === "positive" || lead?.positive_reply_at) return 4;
+  if ((leadDrafts || []).some((row) => row.status === "sent")) return 3;
+  if ((leadDrafts || []).some((row) => row.status === "approved" && !row.sent_at)) return 2;
+  return 1;
+}
+
+function stepperHtml(step) {
+  const labels = [
+    "1. Koncept",
+    "2. Schváleno (čeká na 8:30)",
+    "3. Odesláno",
+    "4. Odpověděli",
+    "5. Kontrakt",
+  ];
+  return `<ol class="stepper">${labels.map((label, index) => {
+    const on = index + 1 === step;
+    return `<li class="step${on ? " on" : ""}"${on ? " aria-current=\"step\"" : ""}>${label}</li>`;
+  }).join("")}</ol>`;
 }
 
 function queueTab({ project, projectId, leads, drafts, social, replies, threads, leadOptions, now, cap }) {
@@ -675,8 +839,8 @@ ${project ? `<p class="muted">Od: ${esc(project.outreach_from)} · Odpovědi: ${
 <input type="hidden" name="project_id" value="${esc(projectId)}">
 <button type="submit" class="btn-ok">Hromadně schválit koncepty ve frontě</button>
 </form>
-<h2>Karty leadů</h2>
-${(leads || []).map((lead) => leadCard(lead, drafts, replies, threads, projectId)).join("") || "<p>Zatím žádný lead.</p>"}
+<h2 id="ke-schvaleni">Karty klientů</h2>
+${(leads || []).map((lead) => leadCard(lead, drafts, replies, threads, projectId, now)).join("") || "<p>Zatím žádný lead.</p>"}
 <h2>Odpovědi klientů</h2>
 <form method="post" action="/growth-cockpit/replies" class="stack">
 <input type="hidden" name="project_id" value="${esc(projectId)}">
@@ -764,7 +928,64 @@ function videoTab({ projectId, videos }) {
 </select>
 <button type="submit">Vygenerovat a odeslat</button>
 </form>
-${videos.map((row) => `<article class="card"><p><strong>${esc(row.platform || "")}</strong> · ${esc(row.length_s || "")} s · ${esc(row.webhook_status || "uloženo")}</p><pre>${esc(row.scenario_text)}</pre>${row.webhook_error ? `<p class="warn">${esc(row.webhook_error)}</p>` : ""}</article>`).join("") || "<p>Zatím žádný video scénář.</p>"}`;
+${videos.map((row) => videoScenarioCard(row, projectId)).join("") || "<p>Zatím žádný video scénář.</p>"}`;
+}
+
+function videoScenarioCard(row, projectId) {
+  const networks = (() => {
+    try { return parseNetworks(JSON.parse(row.networks_json || "[]")); } catch { return parseNetworks(row.platform); }
+  })();
+  const boxes = VIDEO_NETWORKS.map((id) => `<label class="check"><input type="checkbox" name="network" value="${id}"${networks.includes(id) ? " checked" : ""}> ${id}</label>`).join("");
+  return `<article class="card">
+<p><strong>${esc(row.platform || "")}</strong> · ${esc(row.length_s || "")} s · ${esc(row.status || "draft")} · ${esc(row.webhook_status || "uloženo")}</p>
+<pre>${esc(row.scenario_text)}</pre>
+${row.webhook_error ? `<p class="warn">${esc(row.webhook_error)}</p>` : ""}
+<form method="post" action="/growth-cockpit/video/approve" class="stack">
+<input type="hidden" name="project_id" value="${esc(projectId)}">
+<input type="hidden" name="id" value="${esc(row.id)}">
+<label>Metricool blog id</label>
+<input name="metricool_blog_id" value="${esc(row.metricool_blog_id || defaultMetricoolBlogId(projectId))}">
+${boxes}
+<button type="submit" class="btn-ok">Schválit pro Video Factory</button>
+</form>
+</article>`;
+}
+
+async function studioSnapshot(env) {
+  const base = String(env?.VIDEO_STUDIO_URL || "").trim().replace(/\/$/, "");
+  if (!base) return { online: false, files: [] };
+  try {
+    const health = await fetch(`${base}/health`, { signal: AbortSignal.timeout(2500) });
+    if (!health.ok) return { online: false, files: [] };
+    const page = await fetch(base, { signal: AbortSignal.timeout(2500) });
+    const text = await page.text();
+    const files = [];
+    for (const match of text.matchAll(/\/download\/([^"'<>\s]+)\/(video-\d+\.mp4)/gi)) {
+      const brand = decodeURIComponent(match[1]);
+      const file = decodeURIComponent(match[2]);
+      const href = `${base}/download/${encodeURIComponent(brand)}/${encodeURIComponent(file)}`;
+      if (!files.some((row) => row.href === href)) files.push({ file, href });
+    }
+    return { online: true, files };
+  } catch {
+    return { online: false, files: [] };
+  }
+}
+
+async function studioTab({ env, projectId, videos }) {
+  const snap = await studioSnapshot(env);
+  const list = snap.files.length
+    ? snap.files.map((row) => `<li><a class="file" href="${esc(row.href)}">${esc(row.file)}</a></li>`).join("")
+    : "<li>Zatím žádné vyrenderované video.</li>";
+  const mp4 = snap.online && snap.files[0]
+    ? `<a class="big" href="${esc(snap.files[0].href)}">Stáhnout MP4 do mobilu</a>`
+    : `<button type="button" class="big" disabled>Stáhnout MP4 do mobilu</button>`;
+  return `<h2>Video Studio</h2>
+<p class="status ${snap.online ? "ok" : "wait"}">${snap.online ? "Online" : "Čeká na spuštění PC"}</p>
+<ul class="videos">${list}</ul>
+${mp4}
+<a class="big" href="/growth-cockpit/metricool.csv?project=${encodeURIComponent(projectId)}">Stáhnout CSV pro Metricool</a>
+${(videos || []).map((row) => videoScenarioCard(row, projectId)).join("")}`;
 }
 
 function projectsTab({ projects, project }) {
@@ -787,17 +1008,30 @@ ${project ? `<p class="muted">Publikum: ${esc(project.audience || "neuvedeno")} 
 </form>`;
 }
 
-function leadCard(lead, drafts, replies, threads, projectId) {
+function leadCard(lead, drafts, replies, threads, projectId, now) {
   const leadDrafts = (drafts || []).filter((row) => row.lead_id === lead.id);
   const leadReplies = (replies || []).filter((row) => row.lead_id === lead.id);
   const pipeline = derivePipeline(lead, leadDrafts, leadReplies);
+  const step = clientStep(lead, leadDrafts, leadReplies);
   const history = threadForLead(lead, leadDrafts, leadReplies, threads);
   const options = PIPELINE_STATES.map(([code, label]) => `<option value="${code}"${code === pipeline ? " selected" : ""}>${label}</option>`).join("");
-  return `<details class="card">
-<summary><strong>${esc(lead.organization)}</strong> · ${esc(pipelineLabel(pipeline))}${lead.email ? ` · ${esc(lead.email)}` : " · e-mail chybí"}</summary>
-<p class="muted">${esc(lead.role_target || "")}${lead.segment ? ` · ${esc(lead.segment)}` : ""}</p>
-<h3>Zprávy</h3>
-${history.map((row) => `<article class="msg"><p class="muted">${esc(row.created_at || "")} · ${row.direction === "received" ? "Přijato" : "Odesláno"}${row.subject ? ` · ${esc(row.subject)}` : ""}</p><pre>${esc(row.body_text)}</pre></article>`).join("") || "<p>Zatím žádná odeslaná ani přijatá zpráva.</p>"}
+  const pending = leadDrafts.filter((row) => row.status !== "sent").map((row) => ({
+    direction: "sent",
+    subject: row.subject,
+    body_text: row.body_text,
+    created_at: row.status === "approved" ? "Schváleno, čeká na odeslání" : "Koncept",
+  }));
+  const conversation = [...pending, ...history];
+  const actions = leadDrafts.filter((row) => row.status === "draft" || (row.status === "approved" && !row.sent_at)).map((row) => draftActions(row, projectId, now)).join("");
+  return `<article class="card client" id="lead-${esc(lead.id)}">
+<details>
+<summary>
+${stepperHtml(step)}
+<strong>${esc(lead.organization)}</strong>
+<span>${lead.email ? esc(lead.email) : "e-mail chybí"}</span>
+</summary>
+<h3>Celá konverzace</h3>
+${conversation.map((row) => `<article class="msg"><p class="muted">${esc(row.created_at || "")} · ${row.direction === "received" ? "Přijato" : "Odesláno"}${row.subject ? ` · ${esc(row.subject)}` : ""}</p><pre>${esc(row.body_text)}</pre></article>`).join("") || "<p>Zatím žádná odeslaná ani přijatá zpráva.</p>"}
 <form method="post" action="/growth-cockpit/leads/card" class="stack">
 <input type="hidden" name="project_id" value="${esc(projectId)}">
 <input type="hidden" name="lead_id" value="${esc(lead.id)}">
@@ -809,8 +1043,9 @@ ${history.map((row) => `<article class="msg"><p class="muted">${esc(row.created_
 <input name="contract_value_czk" inputmode="numeric" value="${esc(lead.contract_value_czk ?? "")}">
 <button type="submit" class="btn-edit">Uložit kartu</button>
 </form>
-${leadDrafts.filter((row) => row.status !== "sent").map((row) => draftCard(row, projectId)).join("")}
-</details>`;
+</details>
+${actions}
+</article>`;
 }
 
 function threadForLead(lead, drafts, replies, threads) {
@@ -831,24 +1066,41 @@ function threadForLead(lead, drafts, replies, threads) {
   return [...sent, ...received].sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)));
 }
 
-function draftCard(row, projectId) {
-  const locked = row.status === "sent";
-  return `<article class="card">
-<p><strong>${esc(row.organization)}</strong> · krok ${row.step} · ${esc(row.status)}${row.lead_email ? ` · ${esc(row.lead_email)}` : ""}</p>
+function draftActions(row, projectId, now) {
+  if (row.status === "approved") {
+    return `<form method="post" action="/growth-cockpit/drafts/pause">
+<input type="hidden" name="project_id" value="${esc(projectId)}">
+<input type="hidden" name="id" value="${esc(row.id)}">
+<button type="submit" class="btn-pause">Pozastavit (vrátit do konceptů)</button>
+</form>`;
+  }
+  if (row.status !== "draft") return "";
+  const immediate = inImmediateSendWindow(now);
+  const approveLabel = immediate ? "Schválit a odeslat ihned" : "Schválit (odešle se v 8:30)";
+  return `<form method="post" action="/growth-cockpit/drafts/approve">
+<input type="hidden" name="project_id" value="${esc(projectId)}">
+<input type="hidden" name="id" value="${esc(row.id)}">
+<button type="submit" class="btn-now">${approveLabel}</button>
+</form>
+<details class="edit">
+<summary>Upravit text</summary>
 <form method="post" action="/growth-cockpit/drafts/edit" class="stack">
 <input type="hidden" name="project_id" value="${esc(projectId)}">
 <input type="hidden" name="id" value="${esc(row.id)}">
 <input type="hidden" name="kind" value="email">
 <label>Předmět</label>
-<input name="subject" value="${esc(row.subject)}" ${locked ? "readonly" : ""}>
+<input name="subject" value="${esc(row.subject)}">
 <label>Text</label>
-<textarea name="body_text" rows="12" ${locked ? "readonly" : ""}>${esc(row.body_text)}</textarea>
-<pre>${esc(row.body_text)}</pre>
-${locked ? "" : "<button type=\"submit\" class=\"btn-edit\">Upravit</button>"}
+<textarea name="body_text" rows="12">${esc(row.body_text)}</textarea>
+<button type="submit" class="btn-edit">Uložit text</button>
 </form>
-${locked ? "" : `<div class="actions"><form method="post" action="/growth-cockpit/drafts/approve"><input type="hidden" name="project_id" value="${esc(projectId)}"><input type="hidden" name="id" value="${esc(row.id)}"><button type="submit" class="btn-ok">Schválit a odeslat</button></form><form method="post" action="/growth-cockpit/drafts/reject"><input type="hidden" name="project_id" value="${esc(projectId)}"><input type="hidden" name="id" value="${esc(row.id)}"><input type="hidden" name="kind" value="email"><button type="submit" class="btn-no">Zamítnout</button></form></div>`}
-${row.last_error ? `<p class="warn">${esc(row.last_error)}</p>` : ""}
-</article>`;
+</details>
+<form method="post" action="/growth-cockpit/drafts/delete" onsubmit="return confirm('Smazat tento koncept? Nic se neodešle.')">
+<input type="hidden" name="project_id" value="${esc(projectId)}">
+<input type="hidden" name="id" value="${esc(row.id)}">
+<button type="submit" class="btn-no">Smazat</button>
+</form>
+${row.last_error ? `<p class="warn">${esc(row.last_error)}</p>` : ""}`;
 }
 
 function socialCard(row, projectId) {
@@ -979,9 +1231,10 @@ async function saveVideoScenario(env, raw) {
     brand: raw.project_id === "burnorwish" ? "Burn or Wish" : "ViaLongeVita",
   });
   const id = crypto.randomUUID();
+  const networks = parseNetworks(raw.networks || spec.platform);
   await env.DB.prepare(
-    `INSERT INTO video_scenarios (id, project_id, article_slug, article_url, topic, style, length_s, voice, platform, scenario_text, webhook_status, webhook_error)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    `INSERT INTO video_scenarios (id, project_id, article_slug, article_url, topic, style, length_s, voice, platform, scenario_text, webhook_status, webhook_error, status, metricool_blog_id, networks_json)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?, ?)`
   ).bind(
     id,
     raw.project_id,
@@ -994,9 +1247,25 @@ async function saveVideoScenario(env, raw) {
     spec.platform,
     scenario,
     webhook.status || (webhook.ok ? "uloženo" : "webhook_error"),
-    webhook.error || null
+    webhook.error || null,
+    String(raw.metricool_blog_id || defaultMetricoolBlogId(raw.project_id)),
+    JSON.stringify(networks)
   ).run();
   return { id, scenario, webhook };
+}
+
+async function approveVideoScenario(request, env, url) {
+  const form = await request.formData();
+  const projectId = formProject(url, form);
+  const id = String(form.get("id") || "");
+  const networks = parseNetworks(form.getAll("network"));
+  const blogId = String(form.get("metricool_blog_id") || defaultMetricoolBlogId(projectId)).slice(0, 80);
+  await env.DB.prepare(
+    `UPDATE video_scenarios
+     SET status = 'approved', metricool_blog_id = ?, networks_json = ?
+     WHERE id = ? AND project_id = ?`
+  ).bind(blogId, JSON.stringify(networks), id, projectId).run();
+  return redirect(url, projectId, "Scénář je schválený pro Video Factory.", "studio");
 }
 
 async function insertThread(env, projectId, leadId, direction, subject, body, createdAt) {
@@ -1088,8 +1357,14 @@ async function ensureSchema(env) {
       scenario_text TEXT NOT NULL,
       webhook_status TEXT,
       webhook_error TEXT,
+      status TEXT NOT NULL DEFAULT 'draft',
+      metricool_blog_id TEXT,
+      networks_json TEXT,
       created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
     )`,
+    "ALTER TABLE video_scenarios ADD COLUMN status TEXT DEFAULT 'draft'",
+    "ALTER TABLE video_scenarios ADD COLUMN metricool_blog_id TEXT",
+    "ALTER TABLE video_scenarios ADD COLUMN networks_json TEXT",
   ];
   for (const sql of statements) {
     try { await env.DB.prepare(sql).run(); } catch { /* column or table already present */ }
@@ -1161,39 +1436,67 @@ function loginPage(url, error) {
   );
 }
 
-function html(title, body) {
+function html(title, body, options = {}) {
+  const front = options.front || "";
   return new Response(`<!doctype html><html lang="cs"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex, nofollow"><meta name="theme-color" content="#0B0F17"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="VLV Growth"><link rel="manifest" href="/growth-cockpit/manifest.webmanifest"><link rel="apple-touch-icon" href="/growth-cockpit/apple-touch-icon.png"><title>${esc(title)} | ViaLongeVita Growth</title>
 <style>
-body{margin:0;background:#0B0F17;color:#f6f1e7;font:17px/1.5 system-ui,sans-serif}
-main{max-width:40rem;margin:auto;padding:1rem 1rem 5.5rem}
-h1,h2{font-weight:650;line-height:1.25}
-.card,.kpis article,details.card{background:#151b27;border:1px solid rgba(197,179,134,.28);padding:1rem;margin:0 0 1rem;border-radius:12px}
-details.card summary{cursor:pointer;font-weight:650}
-.msg{border-top:1px solid rgba(197,179,134,.18);padding:.6rem 0}
+html,body{margin:0;overflow-x:hidden;background:#0B0F17;color:#f6f1e7;font:17px/1.5 system-ui,sans-serif}
+main{max-width:46rem;margin:auto;padding:1rem 1rem 5.5rem}
+h1,h2{font-weight:650;line-height:1.25;overflow-wrap:anywhere}
+.card,.kpis article{background:#151b27;border:1px solid rgba(197,179,134,.45);padding:1rem;margin:0 0 1rem;border-radius:12px}
+.client summary{cursor:pointer;display:block;min-height:44px}
+.client summary::-webkit-details-marker{display:none}
+.client summary strong,.client summary span{display:block;overflow-wrap:anywhere}
+.msg{border-top:1px solid rgba(197,179,134,.28);padding:.6rem 0}
 .kpis{display:grid;grid-template-columns:1fr 1fr;gap:.7rem;margin:0 0 1rem}
 .kpis article{margin:0}
-.kpis p{margin:0 0 .35rem;color:#c5b386;font-size:.82rem}
+.kpis p{margin:0 0 .35rem;color:#e6d7b0;font-size:.82rem}
 .kpis strong{font-size:1.45rem}
+.radar{background:#151b27;border:2px solid #e6d7b0;border-radius:16px;padding:1rem;margin:0 0 1rem}
+.radar-head{display:flex;flex-wrap:wrap;gap:.6rem;align-items:flex-start;justify-content:space-between}
+.radar-send{flex:1 1 16rem;font-size:1.25rem;font-weight:750;margin:0}
+.radar-drafts{margin:.8rem 0 .2rem;font-size:1.05rem}
+.help{width:auto;min-height:48px;margin:0;padding:.7rem 1rem;flex:0 0 auto}
 label{display:block;margin:.7rem 0 .25rem;font:.85rem/1.3 system-ui,sans-serif}
+input,select,textarea,button,a.big,a.file,a.tab,a.reply-alert{max-width:100%}
 input,select,textarea,button{font:1rem/1.4 system-ui,sans-serif;width:100%;box-sizing:border-box}
-input,select,textarea{padding:.7rem .75rem;border:1px solid #3a4354;background:#0f141e;color:#f6f1e7;border-radius:10px}
-button{width:100%;margin-top:.7rem;background:#c5b386;color:#0B0F17;border:0;padding:1rem 1rem;cursor:pointer;border-radius:12px;font-weight:700;min-height:52px}
-.actions{display:grid;gap:.6rem;margin-top:.4rem}
-.btn-ok{background:#c5b386}
-.btn-edit{background:#2a3344;color:#f6f1e7}
-.btn-no{background:#5a2430;color:#f6f1e7}
-.tabs{display:grid;grid-template-columns:1fr 1fr;gap:.5rem;margin:0 0 1rem}
-.tab{display:block;padding:.85rem .7rem;border-radius:12px;background:#151b27;color:#f6f1e7;text-decoration:none;text-align:center;border:1px solid rgba(197,179,134,.28);min-height:48px}
-.tab.on{background:#c5b386;color:#0B0F17;font-weight:700}
+input,select,textarea{padding:.7rem .75rem;border:1px solid #8ea0b8;background:#0f141e;color:#f6f1e7;border-radius:10px}
+button,a.big,a.reply-alert{display:flex;align-items:center;justify-content:center;width:100%;margin-top:.7rem;background:#e6d7b0;color:#0B0F17;border:0;padding:.85rem 1rem;cursor:pointer;border-radius:12px;font-weight:800;min-height:48px;text-decoration:none;text-align:center;box-sizing:border-box}
+button:disabled{opacity:.55;cursor:not-allowed}
+.btn-ok{background:#e6d7b0;color:#0B0F17}
+.btn-now{background:#1faa59;color:#04140c}
+.btn-pause{background:#f0c14a;color:#1a1200}
+.btn-edit,.edit summary{background:#2a3344;color:#f6f1e7}
+.edit summary{display:flex;align-items:center;justify-content:center;min-height:48px;margin-top:.7rem;border-radius:12px;font-weight:800;cursor:pointer;list-style:none}
+.edit summary::-webkit-details-marker{display:none}
+.btn-no{background:#8d2434;color:#fff}
+.stepper{display:grid;grid-template-columns:minmax(0,1fr);gap:.35rem;margin:0 0 .7rem;padding:0;list-style:none}
+.step{min-height:44px;display:flex;align-items:center;padding:.4rem .55rem;border-radius:10px;border:1px solid #8ea0b8;color:#d5deea;overflow-wrap:anywhere}
+.step.on{background:#e6d7b0;color:#0B0F17;font-weight:800;border-color:#e6d7b0}
+.tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem;margin:0 0 1rem}
+.tab{display:flex;align-items:center;justify-content:center;padding:.85rem .7rem;border-radius:12px;background:#151b27;color:#f6f1e7;text-decoration:none;text-align:center;border:1px solid rgba(230,215,176,.45);min-height:48px;overflow-wrap:anywhere}
+.tab.on{background:#e6d7b0;color:#0B0F17;font-weight:800}
+.reply-alert{background:#8d2434;color:#fff;font-size:1.05rem}
+.status{font-weight:800;font-size:1.15rem}
+.status.ok{color:#8ef0b2}
+.status.wait{color:#f0c14a}
+.videos{padding:0;list-style:none}
+.videos .file{display:flex;align-items:center;min-height:48px;margin:.4rem 0;padding:.6rem .8rem;border-radius:12px;background:#151b27;color:#f6f1e7;text-decoration:none;border:1px solid #8ea0b8}
+dialog{width:min(36rem,calc(100vw - 1.5rem));max-width:calc(100vw - 1.5rem);background:#151b27;color:#f6f1e7;border:2px solid #e6d7b0;border-radius:16px;padding:1rem}
+dialog::backdrop{background:rgba(0,0,0,.78)}
+dialog ol{padding-left:1.2rem}
+dialog li{margin:.7rem 0}
 .switch select{max-width:100%}
-@media (max-width:420px){main{padding:1rem .8rem 5.5rem} .kpis{grid-template-columns:1fr}}
-.note{padding:.7rem .8rem;background:#1c2a22;border-left:3px solid #6f8f5c}
-.warn{color:#f0b4a4}
-.muted{color:#b7c0ce;font:.9rem/1.45 system-ui,sans-serif}
-pre{white-space:pre-wrap;font:1rem/1.45 system-ui,sans-serif;margin:.4rem 0 0}
+@media (max-width:420px){main{padding:.8rem .8rem 5.5rem} .kpis{grid-template-columns:1fr}}
+@media (min-width:800px){.stepper{grid-template-columns:repeat(5,minmax(0,1fr))}}
+.note{padding:.7rem .8rem;background:#1c2a22;border-left:3px solid #8ef0b2}
+.warn{color:#ffd0c6}
+.muted{color:#d5deea;font:.95rem/1.45 system-ui,sans-serif}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;font:1rem/1.45 system-ui,sans-serif;margin:.4rem 0 0}
 .check{font:.95rem/1.4 system-ui,sans-serif}
-a{color:#c5b386}
-</style></head><body><main><p class="muted">ViaLongeVita · kokpit růstu</p><h1>${esc(title)}</h1>${body}</main>
+a{color:#e6d7b0}
+:focus-visible{outline:3px solid #f6f1e7;outline-offset:2px}
+</style></head><body><main>${front}${front ? "" : `<p class="muted">ViaLongeVita · kokpit růstu</p>`}<h1>${esc(title)}</h1>${body}</main>
 <script>if("serviceWorker" in navigator){navigator.serviceWorker.register("/growth-cockpit/sw.js",{scope:"/growth-cockpit"}).catch(function(){});}</script>
 </body></html>`, {
     headers: {

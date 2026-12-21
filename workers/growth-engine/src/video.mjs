@@ -15,6 +15,48 @@ const PLATFORMS = {
   shorts: "Shorts",
 };
 
+export const VIDEO_NETWORKS = ["tiktok", "reels", "shorts", "pinterest", "x"];
+
+export function parseNetworks(raw) {
+  const values = Array.isArray(raw)
+    ? raw
+    : String(raw || "")
+        .split(/[,\s]+/)
+        .map((item) => item.trim().toLowerCase())
+        .filter(Boolean);
+  const picked = [...new Set(values.filter((item) => VIDEO_NETWORKS.includes(item)))];
+  return picked.length ? picked : ["tiktok", "reels", "shorts"];
+}
+
+export function defaultMetricoolBlogId(projectId) {
+  return String(projectId) === "burnorwish" ? "burnorwish" : "vialongevita";
+}
+
+export function queueScenario(row) {
+  let networks = [];
+  try {
+    networks = parseNetworks(JSON.parse(row.networks_json || "[]"));
+  } catch {
+    networks = parseNetworks(row.platform || "");
+  }
+  return {
+    id: row.id,
+    project_id: row.project_id,
+    topic: row.topic || "",
+    article_slug: row.article_slug || "",
+    article_url: row.article_url || "",
+    style: row.style || "",
+    length_s: Number(row.length_s || 30),
+    voice: row.voice || "",
+    platform: row.platform || "",
+    scenario_text: row.scenario_text || "",
+    status: row.status || "draft",
+    metricool_blog_id: row.metricool_blog_id || defaultMetricoolBlogId(row.project_id),
+    networks,
+    created_at: row.created_at || "",
+  };
+}
+
 export function normalizeVideoInput(raw) {
   const styleKey = String(raw?.style || "rychly_tip");
   const platformKey = String(raw?.platform || "tiktok").toLowerCase();

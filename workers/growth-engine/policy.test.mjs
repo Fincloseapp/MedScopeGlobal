@@ -14,6 +14,9 @@ import {
   inImmediateSendWindow,
   inQueuedSendWindow,
   inFollowupCronWindow,
+  nextAutoSendPhrase,
+  radarSendSentence,
+  czechCount,
   businessDaysBetween,
   followupDraft,
   replyDraft,
@@ -34,7 +37,7 @@ import {
   warmupCap,
 } from "./src/policy.mjs";
 import { mapAresSubject, normalizeIco, suggestSegment } from "./src/ares.mjs";
-import { videoScenarioText, burnorwishVideoScenarioText } from "./src/video.mjs";
+import { videoScenarioText, burnorwishVideoScenarioText, parseNetworks, queueScenario, defaultMetricoolBlogId } from "./src/video.mjs";
 import { extractPlainText, isWatchedMailbox, mailboxOf } from "./src/inbound.mjs";
 
 assert.equal(OUTREACH_DOMAIN, "redakce.vialongevita.com");
@@ -73,6 +76,18 @@ assert.equal(inImmediateSendWindow(fridayEvening), false);
 assert.equal(inFollowupCronWindow(new Date("2026-12-21T07:15:00Z")), true);
 assert.equal(inFollowupCronWindow(new Date("2026-12-21T07:00:00Z")), false);
 assert.equal(businessDaysBetween("2026-12-14T10:00:00Z", new Date("2026-12-21T10:00:00Z")), 5);
+assert.equal(nextAutoSendPhrase(new Date("2026-12-21T22:07:00Z")), "Zítra v 8:30");
+assert.equal(
+  radarSendSentence(new Date("2026-12-21T22:07:00Z"), ["ZEG Medical s.r.o."]),
+  "Zítra v 8:30 automaticky odejde 1 schválený e-mail (ZEG Medical)."
+);
+assert.equal(nextAutoSendPhrase(new Date("2026-12-22T06:00:00Z")), "Dnes v 8:30");
+assert.equal(nextAutoSendPhrase(new Date("2026-12-22T08:00:00Z")), "Dnes do 16:30");
+assert.equal(nextAutoSendPhrase(new Date("2026-12-18T16:00:00Z")), "V pondělí v 8:30");
+assert.equal(nextAutoSendPhrase(new Date("2026-12-19T10:00:00Z")), "V pondělí v 8:30");
+assert.equal(czechCount(1, "koncept", "koncepty", "konceptů"), "1 koncept");
+assert.equal(czechCount(3, "koncept", "koncepty", "konceptů"), "3 koncepty");
+assert.equal(czechCount(11, "koncept", "koncepty", "konceptů"), "11 konceptů");
 
 assert.equal(warmupCap("2026-12-18", new Date("2026-12-20T10:00:00Z"), 25), 6);
 assert.equal(warmupCap("2026-12-18", new Date("2026-12-28T10:00:00Z"), 25), 12);
@@ -201,6 +216,9 @@ assert.equal(BURNORWISH_SITE, "burnorwish.com");
 const burnVideo = burnorwishVideoScenarioText({ topic: "secret", article_slug: "pain-secret", project_id: "burnorwish" });
 assert.match(burnVideo, /burnorwish\.com/);
 assert.match(videoScenarioText({ topic: "secret", article_slug: "pain-secret", project_id: "burnorwish" }), /Space A|Space B/);
+assert.deepEqual(parseNetworks(["tiktok", "x", "nope"]), ["tiktok", "x"]);
+assert.equal(defaultMetricoolBlogId("burnorwish"), "burnorwish");
+assert.equal(queueScenario({ id: "1", project_id: "vialongevita", status: "approved", networks_json: "[\"reels\",\"shorts\"]", scenario_text: "x" }).networks.join(","), "reels,shorts");
 
 assert.equal(normalizeIco("6947"), "00006947");
 assert.equal(suggestSegment({ obchodniJmeno: "VZP", pravniForma: "325" }), "pojistovna");
