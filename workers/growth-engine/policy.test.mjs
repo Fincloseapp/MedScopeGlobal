@@ -37,7 +37,7 @@ import {
   warmupCap,
 } from "./src/policy.mjs";
 import { mapAresSubject, normalizeIco, suggestSegment } from "./src/ares.mjs";
-import { videoScenarioText, burnorwishVideoScenarioText, parseNetworks, queueScenario, defaultMetricoolBlogId } from "./src/video.mjs";
+import { videoScenarioText, burnorwishVideoScenarioText, parseNetworks, queueScenario, defaultMetricoolBlogId, nextBurnChip, strongestProtocol, videoFactoryHelp, parseMagazineRss, BURN_TOPIC_CHIPS, BURN_TOPIC_PLACEHOLDER, VLV_TOPIC_PLACEHOLDER } from "./src/video.mjs";
 import { extractPlainText, isWatchedMailbox, mailboxOf } from "./src/inbound.mjs";
 
 assert.equal(OUTREACH_DOMAIN, "redakce.vialongevita.com");
@@ -217,6 +217,22 @@ const burnVideo = burnorwishVideoScenarioText({ topic: "secret", article_slug: "
 assert.match(burnVideo, /burnorwish\.com/);
 assert.match(videoScenarioText({ topic: "secret", article_slug: "pain-secret", project_id: "burnorwish" }), /Space A|Space B/);
 assert.deepEqual(parseNetworks(["tiktok", "x", "nope"]), ["tiktok", "x"]);
+assert.equal(nextBurnChip("").topic, BURN_TOPIC_CHIPS[0].topic);
+assert.equal(nextBurnChip("3 a.m. overthinking & breakup pain").kind, "wish");
+assert.equal(nextBurnChip("21-day RAS lock to attract what you want").kind, "pain");
+assert.match(burnorwishVideoScenarioText({ topic: "3 a.m. overthinking", kind: "pain" }), /Space A/);
+assert.match(burnorwishVideoScenarioText({ topic: "21-day RAS lock", kind: "wish" }), /Space B/);
+assert.match(videoFactoryHelp("burnorwish"), /angličtina \(EN\)/);
+assert.match(videoFactoryHelp("vialongevita"), /čeština \(CZ\)/);
+assert.match(BURN_TOPIC_PLACEHOLDER, /21-day RAS wish ritual \(EN\)/);
+assert.match(VLV_TOPIC_PLACEHOLDER, /Večerní chutě po 40\. roce/);
+const magazine = parseMagazineRss(`<rss><channel><item><title>Starší protokol</title><link>https://vialongevita.com/cs/article/a-prot-old</link><pubDate>Sun, 01 Nov 2026 00:00:00 GMT</pubDate></item><item><title>Nový protokol</title><link>https://vialongevita.com/cs/article/vlv-prot-new</link><pubDate>Mon, 21 Dec 2026 07:07:52 GMT</pubDate></item></channel></rss>`);
+assert.equal(magazine[0].slug, "vlv-prot-new");
+assert.equal(strongestProtocol([
+  { title: "Nový protokol", url: "https://vialongevita.com/cs/article/vlv-prot-new", slug: "vlv-prot-new", publishedAt: "2026-12-21T07:07:52.000Z", mentions: 1 },
+  { title: "Starší protokol", url: "https://vialongevita.com/cs/article/a-prot-old", slug: "a-prot-old", publishedAt: "2026-11-01T00:00:00.000Z", mentions: 9 },
+  { title: "Běžný článek", url: "https://vialongevita.com/cs/article/plain", slug: "plain", publishedAt: "2026-12-22T00:00:00.000Z", mentions: 20 },
+]).slug, "a-prot-old");
 assert.equal(defaultMetricoolBlogId("burnorwish"), "burnorwish");
 assert.equal(queueScenario({ id: "1", project_id: "vialongevita", status: "approved", networks_json: "[\"reels\",\"shorts\"]", scenario_text: "x" }).networks.join(","), "reels,shorts");
 
