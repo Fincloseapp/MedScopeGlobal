@@ -79,7 +79,7 @@ function mapMagazineAppPath(pathname) {
     return locale ? `/${locale}${rest}` : rest;
   }
   if (rest === "/salon" || rest.startsWith("/salon/")) {
-    return locale ? `/${locale}/vialongevita${rest}` : `/vialongevita${rest}`;
+    return locale ? `/${locale}/kvizy` : "/cs/kvizy";
   }
   if (rest === "/trziste" || rest.startsWith("/trziste/")) {
     return locale ? `/${locale}/vialongevita${rest}` : `/vialongevita${rest}`;
