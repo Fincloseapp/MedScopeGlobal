@@ -711,7 +711,7 @@ async function serveFeeds(path, env) {
     const staticUrls = [
       `${ORIGIN}/cs`,
       `${ORIGIN}/en`,
-      `${ORIGIN}/cs/vialongevita/salon`,
+      `${ORIGIN}/cs/kvizy`,
       `${ORIGIN}/cs/vialongevita/trziste`,
       `${ORIGIN}/cs/predplatne`,
       `${ORIGIN}/cs/pruvodce`,

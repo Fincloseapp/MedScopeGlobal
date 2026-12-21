@@ -384,7 +384,7 @@ function vlvChromeHeader(locale = "cs", env) {
   const diary = diaryUrl(env);
   return `<header class="vlv-site-header" data-vlv-chrome="1">
 <div class="vlv-brandbar">${vlvHeaderLogo(lang, true)}</div>
-<nav aria-label="ViaLongeVita"><a href="${mag}">${cs ? "Magazín" : "Magazine"}</a><a href="${mag}/protokoly">${cs ? VLV_PROTO_NAV_CS : VLV_PROTO_NAV_EN}</a><a href="${origin}/${lang}/trziste">${cs ? "Tržiště" : "Market"}</a><a href="${origin}/${lang}/salon">${cs ? "Kvízy" : "Quizzes"}</a><a href="${origin}/${lang}/predplatne">${cs ? "Předplatné" : "Subscribe"}</a><a href="${origin}/${lang}/inzerce">${cs ? "Inzerce" : "Advertise"}</a><a href="${origin}/${lang}">${cs ? "Číslo" : "Issue"}</a><a href="${cs ? `${origin}/cs/stahnout` : `${origin}/en/download`}">${cs ? "Stáhnout" : "Download"}</a><a href="${diary}" data-vlv-diary-nav="1" target="_blank" rel="noopener noreferrer">${diaryNavLabel(cs ? "cs" : "en")}</a></nav>
+<nav aria-label="ViaLongeVita"><a href="${mag}">${cs ? "Magazín" : "Magazine"}</a><a href="${mag}/protokoly">${cs ? VLV_PROTO_NAV_CS : VLV_PROTO_NAV_EN}</a><a href="${origin}/${lang}/trziste">${cs ? "Tržiště" : "Market"}</a><a href="${origin}/${lang}/kvizy">${cs ? "Kvízy" : "Quizzes"}</a><a href="${origin}/${lang}/predplatne">${cs ? "Předplatné" : "Subscribe"}</a><a href="${origin}/${lang}/inzerce">${cs ? "Inzerce" : "Advertise"}</a><a href="${origin}/${lang}">${cs ? "Číslo" : "Issue"}</a><a href="${cs ? `${origin}/cs/stahnout` : `${origin}/en/download`}">${cs ? "Stáhnout" : "Download"}</a><a href="${diary}" data-vlv-diary-nav="1" target="_blank" rel="noopener noreferrer">${diaryNavLabel(cs ? "cs" : "en")}</a></nav>
 </header>`;
 }
 
@@ -535,9 +535,10 @@ function fixVlvArticleChrome(html, localeHint, env) {
   out = out.replace(/medscopeglobal\.com/gi, "vialongevita.com");
   out = out.replace(/info@medscopeglobal\.com/gi, "info@vialongevita.com");
   out = out.replace(/demo-([a-z0-9-]+)/gi, "$1");
-  // Clean nav: /{lang}/trziste and /{lang}/salon (keep /vialongevita/protokoly).
+  // Clean nav: /{lang}/trziste and quizzes at /{lang}/kvizy (keep /vialongevita/protokoly).
   out = out.replace(/\/(cs|en)\/vialongevita\/trziste/gi, "/$1/trziste");
-  out = out.replace(/\/(cs|en)\/vialongevita\/salon/gi, "/$1/salon");
+  out = out.replace(/\/(cs|en)\/vialongevita\/salon/gi, "/$1/kvizy");
+  out = out.replace(/\/(cs|en)\/salon/gi, "/$1/kvizy");
   out = out.replace(/\/assets\/vialongevita\/lockup\.png/gi, "/assets/magazine/vialongevita-email-lockup.jpg");
   out = out.replace(/\/assets\/vialongevita\/(?:assets\/vialongevita\/)+og-default\.png/gi, "/assets/vialongevita/og-default.png");
   out = out.replace(/(?<!\/assets\/vialongevita)\/og-default\.png/gi, "/assets/vialongevita/og-default.png");
@@ -5344,6 +5345,12 @@ Sitemap: https://vialongevita.com/sitemap.xml
       const legal = nativeLegalPage(locale, path.includes("privacy") ? "privacy" : "terms");
       if (request.method === "HEAD") return new Response(null, { status: 200, headers: legal.headers });
       return legal;
+    }
+
+    // 301: old quiz nav /{lang}/salon and /{lang}/vialongevita/salon → /{lang}/kvizy
+    if ((request.method === "GET" || request.method === "HEAD") && /^\/(cs|en)\/(?:vialongevita\/)?salon$/i.test(path)) {
+      const lang = /^\/en\//i.test(path) ? "en" : "cs";
+      return Response.redirect(`${ORIGIN}/${lang}/kvizy`, 301);
     }
 
     // 301: /{lang}/vialongevita → /{lang}; /{lang}/vialongevita/<rest> → /{lang}/<rest>
