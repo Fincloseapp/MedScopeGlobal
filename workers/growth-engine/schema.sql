@@ -54,7 +54,7 @@ CREATE TABLE IF NOT EXISTS social_drafts (
   project_id TEXT NOT NULL REFERENCES projects(id),
   article_slug TEXT,
   article_title TEXT,
-  kind TEXT NOT NULL CHECK (kind IN ('tiktok', 'linkedin', 'newsletter')),
+  kind TEXT NOT NULL CHECK (kind IN ('tiktok', 'linkedin', 'newsletter', 'video', 'reels', 'shorts', 'pinterest', 'x')),
   body_text TEXT NOT NULL,
   status TEXT NOT NULL DEFAULT 'draft',
   created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))

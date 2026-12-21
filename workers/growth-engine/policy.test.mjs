@@ -26,12 +26,15 @@ import {
   offerDraft,
   parseFromHeader,
   socialDraftsForArticle,
+  socialDraftsForProject,
+  burnorwishSeedDrafts,
+  BURNORWISH_SITE,
   spokenOrg,
   valueDraft,
   warmupCap,
 } from "./src/policy.mjs";
 import { mapAresSubject, normalizeIco, suggestSegment } from "./src/ares.mjs";
-import { videoScenarioText } from "./src/video.mjs";
+import { videoScenarioText, burnorwishVideoScenarioText } from "./src/video.mjs";
 import { extractPlainText, isWatchedMailbox, mailboxOf } from "./src/inbound.mjs";
 
 assert.equal(OUTREACH_DOMAIN, "redakce.vialongevita.com");
@@ -178,6 +181,26 @@ assert.deepEqual(social.map((row) => row.kind), ["tiktok", "linkedin", "newslett
 assert.match(social[0].body_text, /30 sekund/);
 assert.match(social[2].body_text, /49 Kč/);
 assert.doesNotMatch(social[2].body_text, /https:\/\//);
+
+const burnSeeds = burnorwishSeedDrafts();
+assert.equal(burnSeeds.length, 6);
+assert.equal(burnSeeds.filter((row) => row.group === "pain").length, 3);
+assert.equal(burnSeeds.filter((row) => row.group === "wish").length, 3);
+assert.deepEqual(burnSeeds.map((row) => row.kind), ["video", "tiktok", "reels", "shorts", "pinterest", "x"]);
+for (const row of burnSeeds) {
+  assert.match(row.body_text, /burnorwish\.com/);
+  assert.doesNotMatch(row.body_text, /https?:\/\//);
+}
+assert.match(burnSeeds[0].body_text, /0–2s|Space A|zero-trace|Tree-Nation/i);
+assert.match(burnSeeds[3].body_text, /RAS|Space B|21-day|seed/i);
+const generated = socialDraftsForProject("burnorwish", { slug: "night-loop", title: "Night loop" });
+assert.equal(generated.length, 6);
+assert.equal(generated.filter((row) => row.group === "pain").length, 3);
+assert.equal(generated.filter((row) => row.group === "wish").length, 3);
+assert.equal(BURNORWISH_SITE, "burnorwish.com");
+const burnVideo = burnorwishVideoScenarioText({ topic: "secret", article_slug: "pain-secret", project_id: "burnorwish" });
+assert.match(burnVideo, /burnorwish\.com/);
+assert.match(videoScenarioText({ topic: "secret", article_slug: "pain-secret", project_id: "burnorwish" }), /Space A|Space B/);
 
 assert.equal(normalizeIco("6947"), "00006947");
 assert.equal(suggestSegment({ obchodniJmeno: "VZP", pravniForma: "325" }), "pojistovna");
