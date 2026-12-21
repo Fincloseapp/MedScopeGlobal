@@ -21,6 +21,7 @@ database_id = "71154d3c-288e-45be-befd-94e58dda6ebf"
 [vars]
 ADMIN_NOTIFY_EMAIL = "dawe.zegzul@seznam.cz"
 OWNER_NOTIFY_EMAIL = "dawe.zegzul@seznam.cz"
+VIDEO_STUDIO_URL = "https://pot-correlation-stylus-vitamins.trycloudflare.com"
 
 # Secrets: RESEND_API_KEY, ADMIN_SECRET
 # Optional: GROWTH_INGEST_SECRET, VIDEO_FACTORY_WEBHOOK_URL, VIDEO_FACTORY_API_KEY

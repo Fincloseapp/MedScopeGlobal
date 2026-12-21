@@ -148,6 +148,50 @@ export function inQueuedSendWindow(now) {
   return mins >= 8 * 60 + 30 && mins <= 16 * 60 + 30;
 }
 
+const WEEKDAY_PHRASE = {
+  Mon: "V pondělí",
+  Tue: "V úterý",
+  Wed: "Ve středu",
+  Thu: "Ve čtvrtek",
+  Fri: "V pátek",
+};
+
+/** Next automatic send of already approved mail, in plain Czech. */
+export function nextAutoSendPhrase(now) {
+  const mins = pragueMinutes(now);
+  if (isWeekday(now) && mins >= 8 * 60 + 30 && mins <= 16 * 60 + 30) return "Dnes do 16:30";
+  if (isWeekday(now) && mins < 8 * 60 + 30) return "Dnes v 8:30";
+  let cursor = new Date(now.getTime());
+  for (let i = 1; i <= 7; i += 1) {
+    cursor = new Date(cursor.getTime() + 24 * 60 * 60 * 1000);
+    const next = pragueParts(cursor);
+    if (!["Mon", "Tue", "Wed", "Thu", "Fri"].includes(next.weekday)) continue;
+    if (i === 1) return "Zítra v 8:30";
+    return `${WEEKDAY_PHRASE[next.weekday]} v 8:30`;
+  }
+  return "V pondělí v 8:30";
+}
+
+export function radarSendSentence(now, organizations) {
+  const names = (organizations || []).map((name) => spokenOrg(name)).filter(Boolean);
+  const when = nextAutoSendPhrase(now);
+  if (!names.length) {
+    const tail = when.replace(/^V /, "v ").replace(/^Dnes/, "dnes").replace(/^Zítra/, "zítra");
+    return `Ve frontě není žádný schválený e-mail. Nejbližší automatické odeslání je ${tail}.`;
+  }
+  const count = names.length;
+  const noun = count === 1 ? "schválený e-mail" : count < 5 ? "schválené e-maily" : "schválených e-mailů";
+  const verb = count === 1 ? "odejde" : "odejdou";
+  return `${when} automaticky ${verb} ${count} ${noun} (${names.join(", ")}).`;
+}
+
+export function czechCount(count, one, few, many) {
+  const value = Math.abs(Number(count) || 0);
+  if (value === 1) return `1 ${one}`;
+  if (value > 1 && value < 5) return `${value} ${few}`;
+  return `${value} ${many}`;
+}
+
 /** Follow-up drafts are prepared Mon–Fri from 08:15 Europe/Prague. */
 export function inFollowupCronWindow(now) {
   if (!isWeekday(now)) return false;
