@@ -1,4 +1,5 @@
 {
+  "ignorePatterns": ["video-factory/**"],
   "extends": "next/core-web-vitals",
   "overrides": [
     {

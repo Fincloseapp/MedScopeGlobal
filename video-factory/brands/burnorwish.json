@@ -1,0 +1,23 @@
+{
+  "id": "burnorwish",
+  "name": "Burn or Wish",
+  "domain": "burnorwish.com",
+  "url": "https://burnorwish.com",
+  "template": "ritual-split",
+  "colors": {
+    "bg": "#070709",
+    "ember": "#EF4444",
+    "gold": "#F59E0B",
+    "text": "#FAFAFA",
+    "muted": "#A1A1AA",
+    "surface": "#121216",
+    "leaf": "#FDE68A"
+  },
+  "fonts": {
+    "display": "Inter",
+    "body": "Inter",
+    "mono": "JetBrains Mono"
+  },
+  "endCard": "0 Bytes Saved • 1 Tree Planted • burnorwish.com",
+  "watermark": "burnorwish.com"
+}

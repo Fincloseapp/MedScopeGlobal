@@ -1,0 +1,102 @@
+{
+  "id": "vialongevita-issue",
+  "brand": "vialongevita",
+  "lang": "cs",
+  "template": "editorial-shock",
+  "aim": "magazine",
+  "endCard": "Celý protokol a návod najdeš na vialongevita.com →",
+  "eyebrow": "KLINICKÝ PROTOKOL",
+  "kicker": "NÁVOD",
+  "minSeconds": 14,
+  "maxSeconds": 14,
+  "videos": [
+    {
+      "visual": "exercise-squat-longevity",
+      "hook": "Pohovka bere sílu dřív než věk.",
+      "tension": "Dřep vrací nohy, které celý den sedí.",
+      "payoff": "Návod je v protokolu, video není trenér.",
+      "typed": "Pohovka bere sílu dřív než věk.",
+      "highlights": ["sílu"],
+      "caption": "Pohovka bere sílu dřív než věk.",
+      "firstComment": "Chcete návod k dřepu, který drží sílu do stáří?",
+      "hashtags": ["#dlouhovekost", "#zdravi", "#spanek", "#cviceni", "#biohackingcz", "#vialongevita"]
+    },
+    {
+      "visual": "exercise-squat-longevity",
+      "hook": "Jeden dřep denně ještě není dlouhověkost.",
+      "tension": "Protokol staví dřep jako krátký návyk.",
+      "payoff": "Síla nohou se čte, nekupuje se v dávce.",
+      "typed": "Jeden dřep denně ještě není dlouhověkost.",
+      "highlights": ["dřep"],
+      "caption": "Jeden dřep denně ještě není dlouhověkost.",
+      "firstComment": "Chcete protokol, kde je dřep návyk a ne trest?",
+      "hashtags": ["#dlouhovekost", "#zdravi", "#spanek", "#cviceni", "#biohackingcz", "#vialongevita"]
+    },
+    {
+      "visual": "vagus-breath-nerve",
+      "hook": "Plytký dech drží tělo v pohotovosti.",
+      "tension": "Dlouhý výdech mluví k bloudivému nervu.",
+      "payoff": "Dech z videa není léčba. Je to čtení.",
+      "typed": "Plytký dech drží tělo v pohotovosti.",
+      "highlights": ["dech"],
+      "caption": "Plytký dech drží tělo v pohotovosti.",
+      "firstComment": "Chcete čtení o výdechu a bloudivém nervu, ne léčbu z videa?",
+      "hashtags": ["#dlouhovekost", "#zdravi", "#spanek", "#cviceni", "#biohackingcz", "#vialongevita"]
+    },
+    {
+      "visual": "vagus-breath-nerve",
+      "hook": "Nerv nespí, když mělký dech nespí.",
+      "tension": "Protokol učí výdech před dalším stimulantem.",
+      "payoff": "Úzkost z jednoho nádechu video neslíbí.",
+      "typed": "Nerv nespí, když mělký dech nespí.",
+      "highlights": ["dech"],
+      "caption": "Nerv nespí, když mělký dech nespí.",
+      "firstComment": "Chcete protokol dechu bez slibu, že úzkost zmizí?",
+      "hashtags": ["#dlouhovekost", "#zdravi", "#spanek", "#cviceni", "#biohackingcz", "#vialongevita"]
+    },
+    {
+      "visual": "circadian-brain-scan",
+      "hook": "Mozek v noci chce tmu, ne další obrazovku.",
+      "tension": "Ranní světlo srovnává cirkadiánní hodiny mozku.",
+      "payoff": "Sken z videa není diagnóza mozku.",
+      "typed": "Mozek v noci chce tmu, ne další obrazovku.",
+      "highlights": ["tmu"],
+      "caption": "Mozek v noci chce tmu, ne další obrazovku.",
+      "firstComment": "Chcete protokol tmy a ranního světla, ne diagnózu z videa?",
+      "hashtags": ["#dlouhovekost", "#zdravi", "#spanek", "#cviceni", "#biohackingcz", "#vialongevita"]
+    },
+    {
+      "visual": "circadian-brain-scan",
+      "hook": "Pozdní světlo krade ranní jasnou hlavu.",
+      "tension": "Protokol skládá tmu a světlo do rytmu.",
+      "payoff": "Melatonin nechte na rozhovor s lékařem.",
+      "typed": "Pozdní světlo krade ranní jasnou hlavu.",
+      "highlights": ["světlo"],
+      "caption": "Pozdní světlo krade ranní jasnou hlavu.",
+      "firstComment": "Chcete rytmus světla a tmy, a melatonin nechat lékaři?",
+      "hashtags": ["#dlouhovekost", "#zdravi", "#spanek", "#cviceni", "#biohackingcz", "#vialongevita"]
+    },
+    {
+      "visual": "vascular-flow-pulse",
+      "hook": "Tuhé cévy nečekají na další narozeniny.",
+      "tension": "Chůze a spánek drží klidnější průtok.",
+      "payoff": "Video neslibuje, že se tep srovná.",
+      "typed": "Tuhé cévy nečekají na další narozeniny.",
+      "highlights": ["cévy"],
+      "caption": "Tuhé cévy nečekají na další narozeniny.",
+      "firstComment": "Chcete čtení o chůzi a průtoku, bez slibu o tepu?",
+      "hashtags": ["#dlouhovekost", "#zdravi", "#spanek", "#cviceni", "#biohackingcz", "#vialongevita"]
+    },
+    {
+      "visual": "vascular-flow-pulse",
+      "hook": "Pulz bez chůze je jen číslo na hodinkách.",
+      "tension": "Protokol mluví o průtoku jako o návyku.",
+      "payoff": "Článek není lék na srdce ani cévy.",
+      "typed": "Pulz bez chůze je jen číslo na hodinkách.",
+      "highlights": ["Pulz"],
+      "caption": "Pulz bez chůze je jen číslo na hodinkách.",
+      "firstComment": "Chcete protokol průtoku jako návyk, ne jako lék?",
+      "hashtags": ["#dlouhovekost", "#zdravi", "#spanek", "#cviceni", "#biohackingcz", "#vialongevita"]
+    }
+  ]
+}
